@@ -416,7 +416,17 @@
     const base = runDonchian(X, opts, 0);
     const combos = { 0: summarize(base, risk) }, only = { trail: { 0: { n: 0 } }, filters: { 0: { n: 0 } } };
     const top = { c: [], trail: [], filters: [] };
-    const push = (list, m, st) => { if (st.n < minN) return; list.push([m, st]); list.sort((p, q) => q[1].avgR - p[1].avgR); if (list.length > 5) list.pop(); };
+    // combinations with identical results (e.g. RSI never blocks a breakout) are listed once, with the fewest filters
+    const same = (a, b) => a.n === b.n && Math.abs(a.avgR - b.avgR) < 1e-9 && Math.abs(a.dd - b.dd) < 1e-9;
+    const addTo = (list, m, st, cmp) => {
+      const i = list.findIndex(([, s]) => same(s, st));
+      if (i >= 0) { if (bits(m) < bits(list[i][0])) list[i] = [m, st]; return; }
+      list.push([m, st]); list.sort(cmp); if (list.length > 5) list.pop();
+    };
+    const push = (list, m, st) => { if (st.n < minN) return; addTo(list, m, st, (p, q) => q[1].avgR - p[1].avgR); };
+    // among profitable combinations (60+ trades, above +0R with Donchian, +0.15R filters-only): smallest drawdown, most trades
+    const lowDD = { c: [], trail: [], filters: [] }, most = { c: [], trail: [], filters: [] }, goodR = { c: 0, trail: 0.15, filters: 0.15 };
+    const pushBy = addTo;
     const store = (m, e) => { combos[m] = e.c; only.trail[m] = e.trail; only.filters[m] = e.filters; };
     let tested = 0;
     for (let m = 1; m < 1 << KEYS.length; m++) {
@@ -425,15 +435,21 @@
       const e = evalMask(m); tested++;
       if (nb <= 2) store(m, e);
       push(top.c, m, e.c); push(top.trail, m, e.trail); push(top.filters, m, e.filters);
+      for (const k of ["c", "trail", "filters"]) {
+        const st = e[k];
+        if (st.n < minN || !(st.avgR > goodR[k])) continue;
+        pushBy(lowDD[k], m, st, (p, q) => p[1].dd - q[1].dd || q[1].avgR - p[1].avgR);
+        pushBy(most[k], m, st, (p, q) => q[1].n - p[1].n || q[1].avgR - p[1].avgR);
+      }
     }
     for (const m of opts.extra || []) if (combos[m] == null) store(m, evalMask(m));
-    for (const k of ["c", "trail", "filters"]) for (const [m, st] of top[k]) if (combos[m] == null) store(m, evalMask(m));
+    for (const L of [top, lowDD, most]) for (const k of ["c", "trail", "filters"]) for (const [m] of L[k]) if (combos[m] == null) store(m, evalMask(m));
     // pass rate of each filter among the plain Donchian signals
     const pass = KEYS.map((f, b) => { const n = base.length; return n ? base.filter((t) => t.mask & (1 << b)).length / n : 0; });
     // share of candles on which each filter agrees (long)
     const M = masks(X, opts.sides || "long"), from = Math.max(210, X.c.findIndex((x) => x.t >= (opts.startT || 0)));
     const on = KEYS.map((f, b) => { let a = 0, n = 0; for (let k = from; k < X.c.length; k++) { n++; if (M.L[k] & (1 << b)) a++; } return n ? a / n : 0; });
-    return { combos, pass, base, hasVol: X.hasVol, ctx: X, only, on, top, tested, evalMask };
+    return { combos, pass, base, hasVol: X.hasVol, ctx: X, only, on, top, lowDD, most, tested, evalMask };
   }
 
   const api = { FILTERS, KEYS, study, checks, context, runDonchian, runFiltersOnly, replayFilters, masks, oscRating, oscLabel, summarize, maskOf, TF_SEC };

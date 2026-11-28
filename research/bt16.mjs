@@ -23,5 +23,11 @@ for (const n of [2, 4, 6, 10, 12]) { await p.click(`#dfSw input[data-b="${n - 1}
 const rows = await p.$$eval("#dfTable tr", (x) => x.map((e) => e.innerText.replace(/\s+/g, " ")));
 console.log(rows.join("\n"));
 console.log("BEST:", (await p.textContent("#dfBest")).replace(/\s+/g, " "));
+console.log("LOWDD:", (await p.textContent("#dfLowDD")).replace(/\s+/g, " "));
+console.log("MOST:", (await p.textContent("#dfMost")).replace(/\s+/g, " "));
+await p.click("#dfModeDc"); await p.waitForTimeout(500);
+console.log("DC BEST:", (await p.textContent("#dfBest")).replace(/\s+/g, " "));
+console.log("DC LOWDD:", (await p.textContent("#dfLowDD")).replace(/\s+/g, " "));
+console.log("DC MOST:", (await p.textContent("#dfMost")).replace(/\s+/g, " "));
 await p.locator("#dfCard").screenshot({ path: "snaps/df16.jpg", type: "jpeg", quality: 85 });
 await b.close();
