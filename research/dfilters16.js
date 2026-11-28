@@ -233,6 +233,9 @@
     out.vwap = dir > 0 ? x.c > X.vwH[k] : x.c < X.vwL[k];
     out.bb = k >= 25 && (dir > 0 ? x.c > X.bbMid[k] : x.c < X.bbMid[k]) && X.bbW[k] > X.bbW[k - 5];
     out.ichimoku = k >= 78 && (dir > 0 ? x.c > Math.max(X.spA[k - 26], X.spB[k - 26]) : x.c < Math.min(X.spA[k - 26], X.spB[k - 26]));
+    // Donchian breakout (the entry of the live rule since 28 Nov 2026): close beyond the 20-candle high / low before it
+    out.brkLevel = dir > 0 ? X.hi20[k] : X.lo20[k];
+    out.breakout = dir > 0 ? x.c > out.brkLevel : x.c < out.brkLevel;
     X.cache.set(key, out);
     return out;
   }
@@ -392,6 +395,59 @@
     };
   }
 
+  // live replay of "Donchian + filters" (the addis-4H rule since 28 Nov 2026): a closed candle beyond the 20-candle
+  // high/low (Donchian breakout) is taken only if every filter in `need` agrees (and opts.allow, e.g. the 50-day side).
+  // Fill at the next open, stop 2×ATR, trailed to the 10-candle low/high. Same events as replayFilters.
+  function replayDonchian(X, opts = {}) {
+    const { c } = X;
+    const need = opts.need || 0, plus = opts.plus || 0, sides = opts.sides || "long", warm = opts.warm == null ? 210 : opts.warm;
+    const events = [], trades = [];
+    let pos = null, pending = null;
+    const closePos = (k, price, how) => {
+      const r = pos.dir * (price - pos.entry) / pos.risk;
+      trades.push({ dir: pos.dir, t: c[pos.entryIdx].t, exitT: c[k].t, entry: pos.entry, stop0: pos.stop0, exit: price, how, r, aplus: pos.aplus });
+      events.push({ k, t: c[k].t, type: "exit", dir: pos.dir, price, entry: pos.entry, r, how, aplus: pos.aplus });
+      pos = null;
+    };
+    for (let k = 1; k < c.length; k++) {
+      const x = c[k];
+      if (pending && !pos) {
+        if (pending.dir > 0 ? x.o > pending.stop : x.o < pending.stop) {
+          pos = { dir: pending.dir, entry: x.o, entryIdx: k, stop: pending.stop, stop0: pending.stop, risk: Math.abs(x.o - pending.stop), aplus: pending.aplus };
+          events.push({ k, t: x.t, type: "filled", dir: pos.dir, price: x.o, stop: pos.stop });
+        } else events.push({ k, t: x.t, type: "skipped", dir: pending.dir, price: x.o, stop: pending.stop });
+        pending = null;
+      }
+      if (pos) {
+        if (pos.dir > 0 && x.l <= pos.stop) closePos(k, Math.min(x.o, pos.stop), "stop");
+        else if (pos.dir < 0 && x.h >= pos.stop) closePos(k, Math.max(x.o, pos.stop), "stop");
+      }
+      if (k < warm) continue;
+      const A = X.atr[k];
+      if (pos) {
+        const next = pos.dir > 0 ? Math.max(pos.stop, X.lo10[k]) : Math.min(pos.stop, X.hi10[k]);
+        if (next !== pos.stop) { events.push({ k, t: x.t, type: "stop", dir: pos.dir, from: pos.stop, stop: next, price: x.c }); pos.stop = next; }
+        continue;
+      }
+      for (const dir of sides === "both" ? [1, -1] : [1]) {
+        if (dir > 0 ? !(x.c > X.hi20[k]) : !(x.c < X.lo20[k])) continue;
+        const ck = checks(X, k, dir), m = maskOf(ck);
+        if ((m & need) !== need) continue;
+        if (opts.allow && !opts.allow(k, dir)) continue;
+        const aplus = plus ? (m & plus) === plus : false;
+        pending = { dir, stop: dir > 0 ? x.c - 2 * A : x.c + 2 * A, aplus };
+        events.push({ k, t: x.t, type: "signal", dir, price: x.c, stop: pending.stop, atr: A, checks: ck, aplus, level: dir > 0 ? X.hi20[k] : X.lo20[k] });
+        break;
+      }
+    }
+    const k = c.length - 1;
+    return {
+      events, trades, pending, last: c[k], atr: X.atr[k], hi20: X.hi20[k], lo20: X.lo20[k],
+      position: pos ? { dir: pos.dir, entry: pos.entry, entryT: c[pos.entryIdx].t, stop: pos.stop, stop0: pos.stop0, risk: pos.risk, aplus: pos.aplus, openR: pos.dir * (c[k].c - pos.entry) / pos.risk } : null,
+      now: checks(X, k, 1),
+    };
+  }
+
   function summarize(trades, riskPct) {
     const n = trades.length;
     if (!n) return { n: 0 };
@@ -424,8 +480,9 @@
       list.push([m, st]); list.sort(cmp); if (list.length > 5) list.pop();
     };
     const push = (list, m, st) => { if (st.n < minN) return; addTo(list, m, st, (p, q) => q[1].avgR - p[1].avgR); };
-    // among profitable combinations (60+ trades, above +0R with Donchian, +0.15R filters-only): smallest drawdown, most trades
-    const lowDD = { c: [], trail: [], filters: [] }, most = { c: [], trail: [], filters: [] }, goodR = { c: 0, trail: 0.15, filters: 0.15 };
+    // among good combinations (60+ trades; with Donchian: beat plain Donchian by 0.05R; filters-only: +0.15R or more): smallest drawdown, most trades
+    const plainR = combos[0].n ? combos[0].avgR : 0;
+    const lowDD = { c: [], trail: [], filters: [] }, most = { c: [], trail: [], filters: [] }, goodR = { c: plainR + 0.05, trail: 0.15, filters: 0.15 };
     const pushBy = addTo;
     const store = (m, e) => { combos[m] = e.c; only.trail[m] = e.trail; only.filters[m] = e.filters; };
     let tested = 0;
@@ -452,7 +509,7 @@
     return { combos, pass, base, hasVol: X.hasVol, ctx: X, only, on, top, lowDD, most, tested, evalMask };
   }
 
-  const api = { FILTERS, KEYS, study, checks, context, runDonchian, runFiltersOnly, replayFilters, masks, oscRating, oscLabel, summarize, maskOf, TF_SEC };
+  const api = { FILTERS, KEYS, study, checks, context, runDonchian, runFiltersOnly, replayFilters, replayDonchian, masks, oscRating, oscLabel, summarize, maskOf, TF_SEC };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.DonchianFilters = api;
 })(typeof window !== "undefined" ? window : globalThis);
