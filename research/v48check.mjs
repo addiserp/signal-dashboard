@@ -7,7 +7,7 @@ const b = await chromium.launch({ channel: "chrome" });
 const p = await (await b.newContext({ ...devices["Pixel 5"] })).newPage();
 const errs = []; p.on("pageerror", (e) => errs.push(e.message));
 await p.goto("file://" + resolve("docs/index.html"));
-await p.click('#views button[data-view="signals"]').catch(() => {});
+await p.click('#views button[data-view="bos"]').catch(() => {});
 await p.waitForTimeout(20000);
 console.log("dcTop:", (await p.textContent("#dcTop").catch(() => "")).replace(/\s+/g, " ").slice(0, 400));
 console.log("ntCard:", (await p.textContent("#ntCard").catch(() => "")).replace(/\s+/g, " ").slice(0, 300));
