@@ -2,7 +2,7 @@
 
 Every 15 minutes (after step 5 below), GitHub checks the latest **closed 4H candle** for each enabled symbol and sends you a Telegram message from the **filter system** built on the app's own indicators:
 
-- **🟢 BUY signal** — **Trend lines + Volume + Oscillators** all agree on a closed 4H candle (after they did not all agree on the candle before)
+- **🟢 BUY signal** — a 4H candle **closes above the 20-candle high** (Donchian breakout) while **Trend lines + Volume + Oscillators** all agree on that candle (rule since 28 Nov 2026; `"entry": "filters"` in config.json brings back the older rule)
   - Trend lines: price is above the 4H down ray and the 4H up ray still holds
   - Volume: the candle's volume is above its 20-candle average
   - Oscillators: the TradingView-style oscillators summary is Buy or Strong buy (Sell or Strong sell for sells)
