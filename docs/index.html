@@ -3451,8 +3451,9 @@ function bsCards(ov, vol, price, tfLabel, R) {
       list.push([m, st]); list.sort(cmp); if (list.length > 5) list.pop();
     };
     const push = (list, m, st) => { if (st.n < minN) return; addTo(list, m, st, (p, q) => q[1].avgR - p[1].avgR); };
-    // among profitable combinations (60+ trades, above +0R with Donchian, +0.15R filters-only): smallest drawdown, most trades
-    const lowDD = { c: [], trail: [], filters: [] }, most = { c: [], trail: [], filters: [] }, goodR = { c: 0, trail: 0.15, filters: 0.15 };
+    // among good combinations (60+ trades; with Donchian: beat plain Donchian by 0.05R; filters-only: +0.15R or more): smallest drawdown, most trades
+    const plainR = combos[0].n ? combos[0].avgR : 0;
+    const lowDD = { c: [], trail: [], filters: [] }, most = { c: [], trail: [], filters: [] }, goodR = { c: plainR + 0.05, trail: 0.15, filters: 0.15 };
     const pushBy = addTo;
     const store = (m, e) => { combos[m] = e.c; only.trail[m] = e.trail; only.filters[m] = e.filters; };
     let tested = 0;
@@ -4057,15 +4058,15 @@ function dfRender(out) {
     ? `No filter combination with 60+ trades reached +0.15R per trade here (${tried} tested) — on this data the filters alone don't make a tradable system.`
     : `No combination with 60+ trades beat plain Donchian by more than 0.05R per trade here (${tried} tested).`;
   // two more lists: the profitable combinations with the smallest drawdown, and with the most trades
-  const goodTxt = mode === "only" ? "+0.15R" : "+0R";
+  const goodTxt = mode === "only" ? "+0.15R per trade" : `plain Donchian (${btFmtR(dc.avgR)}) by more than 0.05R per trade`;
   const box = (id, title, list, line) => {
     const b = document.getElementById(id);
     if (!f.lowDD) { b.innerHTML = `<b>${title}</b>: tap Run backtest again to fill this list.`; return; }
     const ms = (list || []).filter((mm) => C[mm] != null);
     b.innerHTML = ms.length
-      ? `<b>${title}</b> <span class="neutral">— combinations with 60+ trades that made more than ${goodTxt} per trade</span><ol class="df-top">` +
+      ? `<b>${title}</b> <span class="neutral">— combinations with 60+ trades that ${mode === "only" ? "made more than" : "beat"} ${goodTxt}</span><ol class="df-top">` +
         ms.map((mm) => { const s = dfRow(C[mm]); return `<li><b>${nameOf(mm)}</b> — ${line(s)} <a href="#" data-m="${mm}">Use</a></li>`; }).join("") + `</ol>`
-      : `<b>${title}</b>: no combination with 60+ trades made more than ${goodTxt} per trade here.`;
+      : `<b>${title}</b>: no combination with 60+ trades ${mode === "only" ? "made more than" : "beat"} ${goodTxt} here.`;
   };
   box("dfLowDD", "🛡️ Lowest max drawdown", f.lowDD && f.lowDD[tk], (s) => `max drawdown <b>−${s.dd.toFixed(1)}%</b>, ${s.n} trades, ${btFmtR(s.avgR)} per trade, account ${s.ret >= 0 ? "+" : ""}${s.ret.toFixed(0)}%`);
   box("dfMost", "🔁 Most trades", f.most && f.most[tk], (s) => `<b>${s.n} trades</b>, ${btFmtR(s.avgR)} per trade, win ${(s.winRate * 100).toFixed(0)}%, max drawdown −${s.dd.toFixed(1)}%`);
