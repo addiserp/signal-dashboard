@@ -1,14 +1,3 @@
-// Donchian breakout + optional filters built from the app's own indicators.
-// Every filter is checked on the breakout candle using only data that was known when it closed:
-//   structure – 1D market structure (latest BOS/CHoCH on closed daily candles) points the same way
-//   rays      – 4H trend rays: price is above the down ray (broken) and has not broken the up ray
-//   liquidity – untaken buy-side liquidity (4H/1D swing high) above, and no open bearish 4H FVG
-//               just overhead (within 1.5×ATR)            [mirror for shorts]
-//   volume    – breakout candle volume above its 20-candle average
-//   fib       – not in premium: close at or below 0.79 of the last 60-day range   [mirror for shorts]
-//   osc       – TradingView-style oscillators summary is Buy or Strong buy (11 oscillators)
-// Entries, stops and exits are exactly the Donchian system: close above the 20-candle high, fill at
-// the next open, stop 2×ATR(20), trail to the 10-candle low, stop fills at the stop (or the open on a gap).
 (function (root) {
   "use strict";
   const SE = root.StructureEngine || (typeof require !== "undefined" ? require("./structure.js") : null);
@@ -22,9 +11,19 @@
     volume: { name: "Volume", text: "Signal candle volume above its 20-candle average" },
     fib: { name: "Fib", text: "Not in premium — at or below 0.79 of the 60-day range" },
     osc: { name: "Oscillators", text: "Oscillators summary is Buy or Strong buy" },
+    above50: { name: "50-day average", text: "Last daily close above its 50-day average (below for sells)" },
+    above200: { name: "200-day average", text: "Last daily close above its 200-day average (below for sells)" },
+    ema: { name: "EMA 20/50", text: "EMA 20 above EMA 50 on the test timeframe" },
+    supertrend: { name: "Supertrend", text: "Supertrend (10, 3) is green (red for sells)" },
+    adx: { name: "ADX trend strength", text: "ADX(14) above 20 — trending, not sideways" },
+    rsi: { name: "RSI", text: "RSI(14) above 50 (below for sells)" },
+    macd: { name: "MACD", text: "MACD (12, 26) above its signal line (below for sells)" },
+    vwap: { name: "VWAP from high", text: "Close above the VWAP anchored at the 200-candle high (from the low for sells)" },
+    bb: { name: "Bollinger Bands", text: "Close above the middle band (20, 2) and the bands widening" },
+    ichimoku: { name: "Ichimoku cloud", text: "Close above the cloud (below for sells)" },
   };
   const KEYS = Object.keys(FILTERS);
-  const TF_SEC = { "4h": 14400, "1d": 86400 };
+  const TF_SEC = { "5m": 300, "15m": 900, "30m": 1800, "1h": 3600, "4h": 14400, "1d": 86400, "1w": 604800 };
 
   // ---------- series helpers ----------
   const sma = (a, n) => { const o = new Array(a.length).fill(NaN); let s = 0; for (let i = 0; i < a.length; i++) { s += a[i]; if (i >= n) s -= a[i - n]; if (i >= n - 1) o[i] = s / n; } return o; };
@@ -107,7 +106,57 @@
     const swD = D.swings.map((w) => ({ ...w, known: dc[Math.min(dc.length - 1, w.i + pd)].t + 86400 }));
     const vol = c.map((x) => x.v || 0);
     const hasVol = vol.some((x) => x > 0);
-    return { c, dc, sec, tf, sw4, dEv, swD, atr: atrSeries(c, 20), vol, hasVol, osc: oscRating(c), cache: new Map() };
+    return Object.assign({ c, dc, sec, tf, sw4, dEv, swD, atr: atrSeries(c, 20), vol, hasVol, osc: oscRating(c), cache: new Map() }, indicators(c, dc, hasVol));
+  }
+
+  // series for the extra indicator filters (each value uses only candles up to that index)
+  function indicators(c, dc, hasVol) {
+    const n = c.length, C = c.map((x) => x.c), dC = dc.map((x) => x.c);
+    const o = { dS50: sma(dC, 50), dS200: sma(dC, 200), e20: ema(C, 20), e50: ema(C, 50), rsi: rsiSeries(C, 14) };
+    const e12 = ema(C, 12), e26 = ema(C, 26);
+    o.macd = e12.map((x, i) => x - e26[i]); o.sig = ema(o.macd, 9);
+    // Donchian windows: 20-candle high/low before k, 10-candle low/high up to k
+    o.hi20 = new Float64Array(n); o.lo20 = new Float64Array(n); o.lo10 = new Float64Array(n); o.hi10 = new Float64Array(n);
+    for (let k = 0; k < n; k++) {
+      let h = -Infinity, l = Infinity; for (let m = Math.max(0, k - 20); m < k; m++) { h = Math.max(h, c[m].h); l = Math.min(l, c[m].l); }
+      o.hi20[k] = h; o.lo20[k] = l;
+      h = -Infinity; l = Infinity; for (let m = Math.max(0, k - 9); m <= k; m++) { h = Math.max(h, c[m].h); l = Math.min(l, c[m].l); }
+      o.hi10[k] = h; o.lo10[k] = l;
+    }
+    // true range, ADX(14), Supertrend(10, 3)
+    const tr = c.map((x, i) => i ? Math.max(x.h - x.l, Math.abs(x.h - c[i - 1].c), Math.abs(x.l - c[i - 1].c)) : x.h - x.l);
+    const pdm = c.map((x, i) => { if (!i) return 0; const u = x.h - c[i - 1].h, d = c[i - 1].l - x.l; return u > d && u > 0 ? u : 0; });
+    const mdm = c.map((x, i) => { if (!i) return 0; const u = x.h - c[i - 1].h, d = c[i - 1].l - x.l; return d > u && d > 0 ? d : 0; });
+    const trR = rma(tr, 14), pR = rma(pdm, 14), mR = rma(mdm, 14);
+    const dx = trR.map((t, i) => { const p = t ? 100 * pR[i] / t : 0, m = t ? 100 * mR[i] / t : 0; return p + m ? 100 * Math.abs(p - m) / (p + m) : 0; });
+    o.adx = rma(dx.map((x) => isNaN(x) ? 0 : x), 14);
+    const a10 = rma(tr, 10); o.st = new Int8Array(n);
+    let fu = Infinity, fl = -Infinity, d = 1;
+    for (let i = 0; i < n; i++) {
+      const m = (c[i].h + c[i].l) / 2, A = isNaN(a10[i]) ? tr[i] : a10[i], ub = m + 3 * A, lb = m - 3 * A;
+      const pc = i ? C[i - 1] : C[0];
+      fu = ub < fu || pc > fu ? ub : fu; fl = lb > fl || pc < fl ? lb : fl;
+      if (d === 1 && C[i] < fl) d = -1; else if (d === -1 && C[i] > fu) d = 1;
+      o.st[i] = d;
+    }
+    // Bollinger (20, 2): middle band and width
+    o.bbMid = sma(C, 20); o.bbW = new Float64Array(n);
+    for (let i = 19; i < n; i++) { let v = 0; for (let j = i - 19; j <= i; j++) v += (C[j] - o.bbMid[i]) ** 2; o.bbW[i] = 4 * Math.sqrt(v / 20) / o.bbMid[i]; }
+    // VWAP anchored at the highest high / lowest low of the last 200 candles
+    const PV = new Float64Array(n + 1), V = new Float64Array(n + 1);
+    for (let i = 0; i < n; i++) { const w = hasVol ? (c[i].v || 0) : 1; PV[i + 1] = PV[i] + w * (c[i].h + c[i].l + c[i].c) / 3; V[i + 1] = V[i] + w; }
+    o.vwH = new Float64Array(n); o.vwL = new Float64Array(n);
+    for (let k = 0; k < n; k++) {
+      let jh = k, jl = k;
+      for (let j = Math.max(0, k - 199); j <= k; j++) { if (c[j].h >= c[jh].h) jh = j; if (c[j].l <= c[jl].l) jl = j; }
+      const vw = (j) => V[k + 1] - V[j] > 0 ? (PV[k + 1] - PV[j]) / (V[k + 1] - V[j]) : C[k];
+      o.vwH[k] = vw(jh); o.vwL[k] = vw(jl);
+    }
+    // Ichimoku (9, 26, 52): cloud spans, plotted 26 candles ahead
+    const mid = (i, p) => (hh(c, i, p, (y) => y.h) + ll(c, i, p, (y) => y.l)) / 2;
+    o.spA = new Float64Array(n); o.spB = new Float64Array(n);
+    for (let i = 0; i < n; i++) { o.spA[i] = (mid(i, 9) + mid(i, 26)) / 2; o.spB[i] = mid(i, 52); }
+    return o;
   }
 
   // last daily index whose candle had closed by time t
@@ -170,6 +219,23 @@
     // 6) oscillators summary
     out.osc = dir > 0 ? X.osc[k] > 0.1 : X.osc[k] < -0.1;
     out.oscRating = X.osc[k];
+    // 7–16) extra indicators
+    {
+      const di = dailyIdx(dc, tClose);
+      const dAv = (A) => di < 0 || !(A[di] > 0) ? true : dir > 0 ? dc[di].c > A[di] : dc[di].c < A[di];
+      out.above50 = dAv(X.dS50); out.above200 = dAv(X.dS200);
+    }
+    out.ema = dir > 0 ? X.e20[k] > X.e50[k] : X.e20[k] < X.e50[k];
+    out.supertrend = X.st[k] === dir;
+    out.adx = X.adx[k] > 20;
+    out.rsi = dir > 0 ? X.rsi[k] > 50 : X.rsi[k] < 50;
+    out.macd = dir > 0 ? X.macd[k] > X.sig[k] : X.macd[k] < X.sig[k];
+    out.vwap = dir > 0 ? x.c > X.vwH[k] : x.c < X.vwL[k];
+    out.bb = k >= 25 && (dir > 0 ? x.c > X.bbMid[k] : x.c < X.bbMid[k]) && X.bbW[k] > X.bbW[k - 5];
+    out.ichimoku = k >= 78 && (dir > 0 ? x.c > Math.max(X.spA[k - 26], X.spB[k - 26]) : x.c < Math.min(X.spA[k - 26], X.spB[k - 26]));
+    // Donchian breakout (the entry of the live rule since 28 Nov 2026): close beyond the 20-candle high / low before it
+    out.brkLevel = dir > 0 ? X.hi20[k] : X.lo20[k];
+    out.breakout = dir > 0 ? x.c > out.brkLevel : x.c < out.brkLevel;
     X.cache.set(key, out);
     return out;
   }
@@ -201,13 +267,10 @@
       if (k < warm || x.t < startT || k === c.length - 1) continue;
       const A = X.atr[k];
       if (pos) {
-        let lo = Infinity, hi = -Infinity;
-        for (let m = k - 9; m <= k; m++) { lo = Math.min(lo, c[m].l); hi = Math.max(hi, c[m].h); }
-        pos.stop = pos.dir > 0 ? Math.max(pos.stop, lo) : Math.min(pos.stop, hi);
+        pos.stop = pos.dir > 0 ? Math.max(pos.stop, X.lo10[k]) : Math.min(pos.stop, X.hi10[k]);
         continue;
       }
-      let hi = -Infinity, lo = Infinity;
-      for (let m = k - 20; m < k; m++) { hi = Math.max(hi, c[m].h); lo = Math.min(lo, c[m].l); }
+      const hi = X.hi20[k], lo = X.lo20[k];
       for (const dir of sides === "both" ? [1, -1] : [1]) {
         if (dir > 0 ? !(x.c > hi) : !(x.c < lo)) continue;
         const mask = maskOf(checks(X, k, dir));
@@ -261,9 +324,7 @@
       if (pos) {
         if (exit === "filters") { if (!ok(k, pos.dir)) exitNext = true; }
         else {
-          let lo = Infinity, hi = -Infinity;
-          for (let m = k - 9; m <= k; m++) { lo = Math.min(lo, c[m].l); hi = Math.max(hi, c[m].h); }
-          pos.stop = pos.dir > 0 ? Math.max(pos.stop, lo) : Math.min(pos.stop, hi);
+          pos.stop = pos.dir > 0 ? Math.max(pos.stop, X.lo10[k]) : Math.min(pos.stop, X.hi10[k]);
         }
         continue;
       }
@@ -334,6 +395,59 @@
     };
   }
 
+  // live replay of "Donchian + filters" (the addis-4H rule since 28 Nov 2026): a closed candle beyond the 20-candle
+  // high/low (Donchian breakout) is taken only if every filter in `need` agrees (and opts.allow, e.g. the 50-day side).
+  // Fill at the next open, stop 2×ATR, trailed to the 10-candle low/high. Same events as replayFilters.
+  function replayDonchian(X, opts = {}) {
+    const { c } = X;
+    const need = opts.need || 0, plus = opts.plus || 0, sides = opts.sides || "long", warm = opts.warm == null ? 210 : opts.warm;
+    const events = [], trades = [];
+    let pos = null, pending = null;
+    const closePos = (k, price, how) => {
+      const r = pos.dir * (price - pos.entry) / pos.risk;
+      trades.push({ dir: pos.dir, t: c[pos.entryIdx].t, exitT: c[k].t, entry: pos.entry, stop0: pos.stop0, exit: price, how, r, aplus: pos.aplus });
+      events.push({ k, t: c[k].t, type: "exit", dir: pos.dir, price, entry: pos.entry, r, how, aplus: pos.aplus });
+      pos = null;
+    };
+    for (let k = 1; k < c.length; k++) {
+      const x = c[k];
+      if (pending && !pos) {
+        if (pending.dir > 0 ? x.o > pending.stop : x.o < pending.stop) {
+          pos = { dir: pending.dir, entry: x.o, entryIdx: k, stop: pending.stop, stop0: pending.stop, risk: Math.abs(x.o - pending.stop), aplus: pending.aplus };
+          events.push({ k, t: x.t, type: "filled", dir: pos.dir, price: x.o, stop: pos.stop });
+        } else events.push({ k, t: x.t, type: "skipped", dir: pending.dir, price: x.o, stop: pending.stop });
+        pending = null;
+      }
+      if (pos) {
+        if (pos.dir > 0 && x.l <= pos.stop) closePos(k, Math.min(x.o, pos.stop), "stop");
+        else if (pos.dir < 0 && x.h >= pos.stop) closePos(k, Math.max(x.o, pos.stop), "stop");
+      }
+      if (k < warm) continue;
+      const A = X.atr[k];
+      if (pos) {
+        const next = pos.dir > 0 ? Math.max(pos.stop, X.lo10[k]) : Math.min(pos.stop, X.hi10[k]);
+        if (next !== pos.stop) { events.push({ k, t: x.t, type: "stop", dir: pos.dir, from: pos.stop, stop: next, price: x.c }); pos.stop = next; }
+        continue;
+      }
+      for (const dir of sides === "both" ? [1, -1] : [1]) {
+        if (dir > 0 ? !(x.c > X.hi20[k]) : !(x.c < X.lo20[k])) continue;
+        const ck = checks(X, k, dir), m = maskOf(ck);
+        if ((m & need) !== need) continue;
+        if (opts.allow && !opts.allow(k, dir)) continue;
+        const aplus = plus ? (m & plus) === plus : false;
+        pending = { dir, stop: dir > 0 ? x.c - 2 * A : x.c + 2 * A, aplus };
+        events.push({ k, t: x.t, type: "signal", dir, price: x.c, stop: pending.stop, atr: A, checks: ck, aplus, level: dir > 0 ? X.hi20[k] : X.lo20[k] });
+        break;
+      }
+    }
+    const k = c.length - 1;
+    return {
+      events, trades, pending, last: c[k], atr: X.atr[k], hi20: X.hi20[k], lo20: X.lo20[k],
+      position: pos ? { dir: pos.dir, entry: pos.entry, entryT: c[pos.entryIdx].t, stop: pos.stop, stop0: pos.stop0, risk: pos.risk, aplus: pos.aplus, openR: pos.dir * (c[k].c - pos.entry) / pos.risk } : null,
+      now: checks(X, k, 1),
+    };
+  }
+
   function summarize(trades, riskPct) {
     const n = trades.length;
     if (!n) return { n: 0 };
@@ -343,31 +457,59 @@
     return { n, winRate: wins / n, avgR: sum / n, totalR: sum, pf: gl ? gp / gl : 99, ret: eq - 100, dd };
   }
 
-  // every combination of the six switches (64 runs), so the switches in the app update instantly
+  // every combination of up to 4 switches (2,516 with 16 filters); keeps the 1- and 2-filter results,
+  // the top 5 per mode, and can evaluate any other combination on demand (evalMask)
+  const bits = (m) => { let b = 0; while (m) { b += m & 1; m >>>= 1; } return b; };
   function study(data, opts = {}) {
     const tf = opts.tf || "4h";
     if (!data[tf] || data[tf].length < 260) throw new Error("not enough candles for " + tf);
-    const X = context(data, tf);
-    const combos = [];
-    let base = null, lastTrades = null;
-    for (let need = 0; need < 1 << KEYS.length; need++) {
-      const tr = runDonchian(X, opts, need);
-      if (need === 0) base = tr;
-      combos.push(summarize(tr, opts.risk || 1));
-      if (need === (opts.show || 0)) lastTrades = tr;
+    const X = context(data, tf), risk = opts.risk || 1, maxOn = opts.maxOn || 4, minN = opts.minN || 60;
+    const evalMask = (m) => ({
+      c: summarize(runDonchian(X, opts, m), risk),
+      trail: m ? summarize(runFiltersOnly(X, opts, m, "trail"), risk) : { n: 0 },
+      filters: m ? summarize(runFiltersOnly(X, opts, m, "filters"), risk) : { n: 0 },
+    });
+    const base = runDonchian(X, opts, 0);
+    const combos = { 0: summarize(base, risk) }, only = { trail: { 0: { n: 0 } }, filters: { 0: { n: 0 } } };
+    const top = { c: [], trail: [], filters: [] };
+    // combinations with identical results (e.g. RSI never blocks a breakout) are listed once, with the fewest filters
+    const same = (a, b) => a.n === b.n && Math.abs(a.avgR - b.avgR) < 1e-9 && Math.abs(a.dd - b.dd) < 1e-9;
+    const addTo = (list, m, st, cmp) => {
+      const i = list.findIndex(([, s]) => same(s, st));
+      if (i >= 0) { if (bits(m) < bits(list[i][0])) list[i] = [m, st]; return; }
+      list.push([m, st]); list.sort(cmp); if (list.length > 5) list.pop();
+    };
+    const push = (list, m, st) => { if (st.n < minN) return; addTo(list, m, st, (p, q) => q[1].avgR - p[1].avgR); };
+    // among good combinations (60+ trades; with Donchian: beat plain Donchian by 0.05R; filters-only: +0.15R or more): smallest drawdown, most trades
+    const plainR = combos[0].n ? combos[0].avgR : 0;
+    const lowDD = { c: [], trail: [], filters: [] }, most = { c: [], trail: [], filters: [] }, goodR = { c: plainR + 0.05, trail: 0.15, filters: 0.15 };
+    const pushBy = addTo;
+    const store = (m, e) => { combos[m] = e.c; only.trail[m] = e.trail; only.filters[m] = e.filters; };
+    let tested = 0;
+    for (let m = 1; m < 1 << KEYS.length; m++) {
+      const nb = bits(m);
+      if (nb > maxOn) continue;
+      const e = evalMask(m); tested++;
+      if (nb <= 2) store(m, e);
+      push(top.c, m, e.c); push(top.trail, m, e.trail); push(top.filters, m, e.filters);
+      for (const k of ["c", "trail", "filters"]) {
+        const st = e[k];
+        if (st.n < minN || !(st.avgR > goodR[k])) continue;
+        pushBy(lowDD[k], m, st, (p, q) => p[1].dd - q[1].dd || q[1].avgR - p[1].avgR);
+        pushBy(most[k], m, st, (p, q) => q[1].n - p[1].n || q[1].avgR - p[1].avgR);
+      }
     }
+    for (const m of opts.extra || []) if (combos[m] == null) store(m, evalMask(m));
+    for (const L of [top, lowDD, most]) for (const k of ["c", "trail", "filters"]) for (const [m] of L[k]) if (combos[m] == null) store(m, evalMask(m));
     // pass rate of each filter among the plain Donchian signals
     const pass = KEYS.map((f, b) => { const n = base.length; return n ? base.filter((t) => t.mask & (1 << b)).length / n : 0; });
-    // filters only (no Donchian), with both exits
-    const only = { trail: [], filters: [] };
-    for (const ex of ["trail", "filters"]) for (let need = 0; need < 1 << KEYS.length; need++) only[ex].push(summarize(runFiltersOnly(X, opts, need, ex), opts.risk || 1));
     // share of candles on which each filter agrees (long)
     const M = masks(X, opts.sides || "long"), from = Math.max(210, X.c.findIndex((x) => x.t >= (opts.startT || 0)));
     const on = KEYS.map((f, b) => { let a = 0, n = 0; for (let k = from; k < X.c.length; k++) { n++; if (M.L[k] & (1 << b)) a++; } return n ? a / n : 0; });
-    return { combos, pass, base, trades: lastTrades, hasVol: X.hasVol, ctx: X, only, on };
+    return { combos, pass, base, hasVol: X.hasVol, ctx: X, only, on, top, lowDD, most, tested, evalMask };
   }
 
-  const api = { FILTERS, KEYS, study, checks, context, runDonchian, runFiltersOnly, replayFilters, masks, oscRating, oscLabel, summarize, maskOf };
+  const api = { FILTERS, KEYS, study, checks, context, runDonchian, runFiltersOnly, replayFilters, replayDonchian, masks, oscRating, oscLabel, summarize, maskOf, TF_SEC };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.DonchianFilters = api;
 })(typeof window !== "undefined" ? window : globalThis);
