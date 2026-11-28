@@ -5,6 +5,7 @@ import android.app.Activity;
 import android.content.Intent;
 import android.graphics.Color;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -14,6 +15,10 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
 import androidx.webkit.WebViewAssetLoader;
+import androidx.webkit.WebViewCompat;
+import androidx.webkit.WebViewFeature;
+
+import java.util.Collections;
 
 /**
  * Full-screen WebView that runs the dashboard from the app's own files.
@@ -68,8 +73,37 @@ public class MainActivity extends Activity {
         });
         web.setWebChromeClient(new WebChromeClient());
 
+        // 🔔 phone notifications: the page's settings card sends "notify:on", "notify:off" or "check".
+        // Only the app's own page may send them (TradingView frames can't).
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
+            WebViewCompat.addWebMessageListener(web, "AndroidApp", Collections.singleton("https://" + HOST),
+                    (view, message, origin, isMainFrame, reply) -> {
+                        if (isMainFrame) onPageMessage(message.getData());
+                    });
+        }
+
         if (savedInstanceState != null) web.restoreState(savedInstanceState);
         else web.loadUrl(HOME);
+    }
+
+    private void onPageMessage(String m) {
+        if (m == null) return;
+        runOnUiThread(() -> {
+            if (m.equals("notify:on")) {
+                Signals.ensureChannel(this);
+                if (Build.VERSION.SDK_INT >= 33 && !Signals.allowed(this))
+                    requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 7);
+                Signals.enable(this);
+                Signals.runOnce(this);
+            } else if (m.equals("notify:off")) {
+                Signals.disable(this);
+            } else if (m.equals("check")) {
+                Signals.ensureChannel(this);
+                if (Build.VERSION.SDK_INT >= 33 && !Signals.allowed(this))
+                    requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 7);
+                Signals.runOnce(this);
+            }
+        });
     }
 
     @Override

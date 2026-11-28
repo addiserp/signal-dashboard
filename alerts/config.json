@@ -1,5 +1,6 @@
 {
   "system": "filters",
+  "entry": "donchian",
   "filters": [
     "rays",
     "volume",
@@ -14,7 +15,7 @@
   "leverage": 5,
   "feePct": 0.05,
   "fundingPct": 0.01,
-  "liveSince": "2026-11-25",
+  "liveSince": "2026-11-28",
   "dailySummaryHourUTC": 5,
   "stopUpdates": true,
   "earlyWarning": false,
@@ -23,7 +24,7 @@
       "name": "BTCUSDT",
       "enabled": true,
       "sides": "both",
-      "tested": "Backtest 2019–2026 (4H, buys above / sells below the 50-day average): buys +0.76R/trade, sells +0.15R/trade",
+      "tested": "Backtest 2018–2026 (4H, Donchian breakout + filters, 50-day side): buys +0.93R/trade, sells +0.22R/trade",
       "sources": [
         {
           "type": "binance-spot",
@@ -39,8 +40,8 @@
     {
       "name": "ZECUSDT",
       "enabled": true,
-      "sides": "both",
-      "tested": "Backtest 2019–2026 (4H, buys above / sells below the 50-day average): buys +0.48R/trade, sells +0.09R/trade",
+      "sides": "long",
+      "tested": "Backtest 2019–2026 (4H, Donchian breakout + filters, above the 50-day average): buys +0.51R/trade (sells tested at 0R, so buys only)",
       "sources": [
         {
           "type": "binance-spot",
@@ -57,7 +58,7 @@
       "name": "ETHUSDT",
       "enabled": true,
       "sides": "both",
-      "tested": "Backtest 2019–2026 (4H, buys above / sells below the 50-day average): buys +0.46R/trade, sells +0.12R/trade",
+      "tested": "Backtest 2018–2026 (4H, Donchian breakout + filters, 50-day side): buys +0.40R/trade, sells +0.33R/trade",
       "sources": [
         {
           "type": "binance-spot",

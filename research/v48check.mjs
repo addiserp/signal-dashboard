@@ -1,0 +1,22 @@
+// v48 smoke test: Signals tab (new rule card + notifications card), live screen checks (n/4), no page errors.
+import { chromium, devices } from "playwright";
+import { mkdirSync } from "node:fs";
+import { resolve } from "node:path";
+mkdirSync("snaps", { recursive: true });
+const b = await chromium.launch({ channel: "chrome" });
+const p = await (await b.newContext({ ...devices["Pixel 5"] })).newPage();
+const errs = []; p.on("pageerror", (e) => errs.push(e.message));
+await p.goto("file://" + resolve("docs/index.html"));
+await p.click('#views button[data-view="signals"]').catch(() => {});
+await p.waitForTimeout(20000);
+console.log("dcTop:", (await p.textContent("#dcTop").catch(() => "")).replace(/\s+/g, " ").slice(0, 400));
+console.log("ntCard:", (await p.textContent("#ntCard").catch(() => "")).replace(/\s+/g, " ").slice(0, 300));
+await p.locator("#dcCard").screenshot({ path: "snaps/v48-dc.jpg", type: "jpeg", quality: 85 }).catch((e) => console.log("shot", e.message));
+const lp = await (await b.newContext({ viewport: { width: 1920, height: 1080 } })).newPage();
+lp.on("pageerror", (e) => errs.push("live: " + e.message));
+await lp.goto("file://" + resolve("docs/index.html") + "?live=1&syms=BTCUSDT");
+await lp.waitForTimeout(30000);
+console.log("live sys:", (await lp.textContent("#lvSys").catch(() => "")).replace(/\s+/g, " ").slice(0, 400));
+await lp.screenshot({ path: "snaps/v48-live.jpg", type: "jpeg", quality: 80 });
+console.log("errors:", errs.length ? errs.join(" | ") : "none");
+await b.close();

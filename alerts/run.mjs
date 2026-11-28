@@ -1,7 +1,8 @@
 // Addis 4H — 4H alerts to Telegram.
-// System "filters" (default): BUY when Trend lines + Volume + Oscillators agree on a closed 4H candle and the daily close is above
-// its 50-day average; SELL (symbols with sides "both") is the mirror below the 50-day average (rule of 25 Nov 2026),
-// ⭐ A+ when the 1D Structure agrees too. Stop 2×ATR, trailed to the 10-candle low.
+// System "filters" (default) with "entry": "donchian" (rule of 28 Nov 2026): BUY when a closed 4H candle is above the 20-candle high
+// (Donchian breakout) while Trend lines + Volume + Oscillators agree and the daily close is above its 50-day average; SELL (symbols
+// with sides "both") is the mirror below the 20-candle low and the 50-day average. ⭐ A+ when the 1D Structure agrees too.
+// Stop 2×ATR, trailed to the 10-candle low/high. ("entry": "filters" = the older rule: enter when the filters start to agree.)
 // System "donchian": the older Donchian breakout (set "system": "donchian" in config.json).
 // Runs on GitHub Actions (every 15 min when triggered by cron-job.org; GitHub's own schedule is often
 // hours late). For each enabled symbol it downloads recent 4H candles, replays the Donchian system
@@ -28,6 +29,7 @@ const bits = (names) => (names || []).reduce((m, n) => { const b = F.KEYS.indexO
 const NEED = bits(cfg.filters || ["rays", "volume", "osc"]), PLUS = bits(cfg.aplus || ["structure"]);
 const NEED_NAMES = F.KEYS.filter((k, b) => NEED & (1 << b)).map((k) => F.FILTERS[k].name);
 const SYS_NAME = SYSTEM === "filters" ? "addis-4H Signals" : "4H Donchian";
+const ENTRY = cfg.entry || "donchian";          // "donchian": breakout + filters · "filters": filters start agreeing
 const MODE = (process.env.MODE || "auto").toLowerCase();
 // trim spaces / line breaks that sneak in when pasting secrets
 const TOKEN = (process.env.TELEGRAM_BOT_TOKEN || "").trim();
@@ -186,8 +188,9 @@ function lateSignalAdvice(ev, res, livePrice) {
 }
 
 const tick = (ok) => ok ? "✅" : "❌";
-function checksLine(ck) {
-  const main = F.KEYS.filter((k, b) => NEED & (1 << b)).map((k) => `${tick(ck[k])} ${F.FILTERS[k].name}`).join(" · ");
+function checksLine(ck, dir = 1) {
+  const brk = ENTRY === "donchian" && ck.brkLevel != null ? `${tick(ck.breakout)} Breakout (close ${dir > 0 ? "above the 20-candle high" : "below the 20-candle low"} ${fmt(ck.brkLevel)}) · ` : "";
+  const main = brk + F.KEYS.filter((k, b) => NEED & (1 << b)).map((k) => `${tick(ck[k])} ${F.FILTERS[k].name}`).join(" · ");
   const plus = F.KEYS.filter((k, b) => PLUS & (1 << b)).map((k) => `${tick(ck[k])} ${F.FILTERS[k].name}`).join(" · ");
   return main + (plus ? `\nA+ check: ${plus}` : "");
 }
@@ -198,10 +201,11 @@ function eventMessage(sym, ev, res, source, livePrice) {
   const lateHead = late ? `⏰ <b>Late alert</b> — the 4H candle closed at ${eat(closeT)}, ${ago(closeT)} ago.\n` : "";
   if (ev.type === "signal" && SYSTEM === "filters") {
     const side = ev.dir > 0 ? "BUY" : "SELL";
-    const short = ev.dir < 0 ? `\n⚠️ Sells tested much weaker than buys (≈ +0.1R vs +0.5R per trade) — consider half size.` : "";
-    const head = ev.aplus ? `⭐ <b>A+ ${side} setup</b> — all filters agree, including the 1D structure` : `<b>${side} signal</b> — ${NEED_NAMES.join(" + ")} agree`;
+    const short = ev.dir < 0 ? `\n⚠️ Sells usually test weaker than buys — consider half size.` : "";
+    const what = (ENTRY === "donchian" ? ["Breakout"] : []).concat(NEED_NAMES).join(" + ");
+    const head = ev.aplus ? `⭐ <b>A+ ${side} setup</b> — ${what} + 1D structure agree` : `<b>${side} signal</b> — ${what} agree`;
     return `${lateHead}${ev.dir > 0 ? "🟢" : "🔻"} ${tag} — ${head}
-${checksLine(ev.checks)}
+${checksLine(ev.checks, ev.dir)}
 Close <b>${fmt(ev.price)}</b>
 ${late ? `Planned entry: next candle open at ${eat(closeT)}` : `Enter: market order now (next candle opened ${eat(closeT)})`}
 Stop: <b>${fmt(ev.stop)}</b> (2×ATR, ${pct(ev.stop, ev.price)}), then trail to the 10-candle ${ev.dir > 0 ? "low" : "high"}${sizeLine(ev.price, ev.stop, ev.dir)}${late ? lateSignalAdvice(ev, res, livePrice) : ""}${short}
@@ -253,7 +257,8 @@ function statusLine(sym, res, source) {
     if (res.trendNow && !res.trendNow.above && (res.trendNow.len || 200) === 200) return `• <b>${sym.name}</b>: no trade, price ${fmt(res.last.c)}. Below its 200-day average (${fmt(res.trendNow.sma)}) — no signals until it's back above.`;
     const watch = res.trendNow && res.trendNow.len === 50 ? ` ${res.side < 0 ? "📉 Below" : "📈 Above"} its 50-day average (${fmt(res.trendNow.sma)}) — watching for <b>${res.side < 0 ? "sells" : "buys"}</b>.` : "";
     const n = F.KEYS.filter((k, b) => NEED & (1 << b)).filter((k) => ck[k]).length;
-    return `• <b>${sym.name}</b>: no trade, price ${fmt(res.last.c)}. Filters now: ${F.KEYS.filter((k, b) => (NEED | PLUS) & (1 << b)).map((k) => `${tick(ck[k])} ${F.FILTERS[k].name}`).join(" · ")} (${n}/${NEED_NAMES.length} needed agree)${watch}`;
+    const lvl = ENTRY === "donchian" ? ` ${res.side < 0 ? `A sell needs a 4H close below <b>${fmt(res.lo20)}</b>` : `A buy needs a 4H close above <b>${fmt(res.hi20)}</b>`} (${pct(res.side < 0 ? res.lo20 : res.hi20, res.last.c)} away) with the filters agreeing.` : "";
+    return `• <b>${sym.name}</b>: no trade, price ${fmt(res.last.c)}. Filters now: ${F.KEYS.filter((k, b) => (NEED | PLUS) & (1 << b)).map((k) => `${tick(ck[k])} ${F.FILTERS[k].name}`).join(" · ")} (${n}/${NEED_NAMES.length} needed agree)${watch}${lvl}`;
   }
   if (p) return `• <b>${sym.name}</b>: ${p.aplus ? "⭐ A+ " : ""}in a ${p.dir > 0 ? "long" : "short"} since ${when(p.entryT)} — entry ${fmt(p.entry)}, stop <b>${fmt(p.stop)}</b>, now ${fmt(res.last.c)} (${R(p.openR)})`;
   if (res.pending) return `• <b>${sym.name}</b>: signal on the last candle — enter at market, stop ${fmt(res.pending.stop)}`;
@@ -342,7 +347,7 @@ for (const sym of cfg.symbols.filter((s) => s.enabled)) {
       T2 = trendN(data.daily, 50);
       allow = (k, dir) => { const st = T2.at(data.c[k].t + TF_SEC); return !!st && (dir > 0 ? st.above : !st.above); };
     }
-    res = F.replayFilters(X, { need: NEED, plus: PLUS, sides: sym.sides || "long", allow });
+    res = (ENTRY === "donchian" ? F.replayDonchian : F.replayFilters)(X, { need: NEED, plus: PLUS, sides: sym.sides || "long", allow });
     if (T2) {
       res.trendNow = T2.at(now);
       for (const ev of res.events) if (ev.type === "signal") ev.trend = T2.at(ev.t + TF_SEC);
