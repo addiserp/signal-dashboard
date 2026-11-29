@@ -1,5 +1,5 @@
 // Service worker: keeps the app shell available, never caches market data
-const CACHE = "signals-v48b";
+const CACHE = "signals-v48c";
 const SHELL = [
   "./", "./index.html", "./manifest.webmanifest",
   "./icons/icon-192.png", "./icons/icon-512.png", "./icons/maskable-512.png", "./icons/apple-touch-icon.png",

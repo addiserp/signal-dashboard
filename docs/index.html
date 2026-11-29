@@ -4344,7 +4344,6 @@ if (LIVE_MODE) (function liveMode() {
     document.head.appendChild(fl);
   }
   const ROT_MIN = Math.max(1, +(P.get("rotate") || 5));
-  const TG = (P.get("tg") || "addistrad").replace(/^@/, "");
   const SINCE = Math.floor(Date.parse((P.get("since") || "2026-11-28") + "T00:00:00Z") / 1000);
   const want = (P.get("syms") || "BTCUSDT,XAUUSDT,NVDAUSDT,SPCXUSDT,NEARUSDT").split(",").map((x) => x.trim().toUpperCase()).filter(Boolean);
   const F = DonchianFilters, NEED = 2 | 8 | 32, PLUS = 1;
