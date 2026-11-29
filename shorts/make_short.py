@@ -33,7 +33,7 @@ for f in sorted(os.listdir(snaps)):
     if f.endswith(".jpg"): crops(f[:-4])
 img = lambda key: f"{key}.png"   # e.g. "BTCUSDT-4h-chart", "BTCUSDT-4h-dxy", "BTCUSDT-4h-sys"
 
-CSS = '''<link rel="stylesheet" href="common.css"><style>
+CSS = '''<meta charset="utf-8"><link rel="stylesheet" href="common.css"><style>
 body{width:1080px;height:1920px;position:relative;background:radial-gradient(120% 70% at 50% 25%,#13233d 0%,#070b12 62%)}
 .top{position:absolute;left:60px;right:140px;top:200px;display:flex;justify-content:space-between;align-items:center}
 .top .logo{font-size:40px}.top .logo img{width:76px;height:76px}
@@ -75,7 +75,6 @@ scenes.append(f'''<html><head>{CSS}</head><body>{TOP}<div style="position:absolu
   <img src="logo.png" style="width:240px;height:240px;border-radius:22%;box-shadow:0 30px 90px rgba(56,189,248,.35)">
   <h1 style="font-size:84px;margin-top:50px">Watch <span class="y">LIVE</span> 24/7</h1>
   <div class="sub" style="font-size:44px">{cta.get("line", "Trend lines, structure &amp; liquidity<br>drawn on every chart")}</div>
-  <div style="display:inline-block;margin-top:40px;background:#229ed9;font-size:44px;font-weight:900;padding:20px 34px;border-radius:22px">📲 Telegram: t.me/addistrad</div>
   <div style="font-size:40px;font-weight:800;margin-top:36px">Charts never lie · follow for daily updates 🔔</div></div></body></html>'''); durs.append(5)
 
 th = spec["thumb"]
