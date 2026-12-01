@@ -126,9 +126,20 @@ async function sosoFlows() {
   return list.map((x) => ({ t: Date.parse(String(x.date).slice(0, 10) + "T00:00:00Z") / 1000, musd: +(x.totalNetInflow ?? x.total_net_inflow ?? x.netInflow) / 1e6 }))
     .filter((x) => Number.isFinite(x.t) && Number.isFinite(x.musd)).sort((a, b) => a.t - b.t);
 }
+// grade/etf-flows.json is saved by tools/etf-sync on the owner's PC (GitHub's servers are blocked by Cloudflare)
+function pcFlows() {
+  try {
+    const j = JSON.parse(fs.readFileSync(new URL("./etf-flows.json", import.meta.url)));
+    const rows = (j.rows || []).map((x) => ({ t: Date.parse(x.date + "T00:00:00Z") / 1000, musd: +x.netInflowUSD / 1e6 })).filter((x) => Number.isFinite(x.t) && Number.isFinite(x.musd)).sort((a, b) => a.t - b.t);
+    if (rows.length) { rows.src = `${j.source || "PC sync"} (PC sync)`; log(`  ETF flows: grade/etf-flows.json, ${rows.length} days to ${j.latest}`); }
+    return rows;
+  } catch (e) { if (e.code !== "ENOENT") log("  etf-flows.json:", e.message); return []; }
+}
 async function etfFlows() {
   const soso = await sosoFlows();
   if (soso.length) { log(`  ETF flows: SoSoValue, ${soso.length} days`); soso.src = "SoSoValue"; return soso; }
+  const pc = pcFlows();
+  if (pc.length) return pc;
   const html = await tryStep("farside", async () => { const r = await fetch("https://farside.co.uk/bitcoin-etf-flow-all-data/", { headers: UA }); if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.text(); });
   const rows = html ? parseFarside(html) : [];
   if (html && !rows.length) log("  farside: page loaded but no rows parsed");

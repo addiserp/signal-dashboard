@@ -1,0 +1,13 @@
+# 02:40 and 13:40 UTC (05:40 and 16:40 Addis Ababa). US ETF flows for the previous day are usually out by 02:00 UTC;
+# the afternoon run catches late updates. Persistent=true runs a missed check as soon as the PC is on again.
+[Unit]
+Description=Addis 4H ETF flow sync, twice a day
+
+[Timer]
+OnCalendar=*-*-* 02:40:00 UTC
+OnCalendar=*-*-* 13:40:00 UTC
+Persistent=true
+RandomizedDelaySec=120
+
+[Install]
+WantedBy=timers.target

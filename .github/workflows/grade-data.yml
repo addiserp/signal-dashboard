@@ -7,7 +7,7 @@ on:
     - cron: "25 0 * * *"
   push:
     branches: [main]
-    paths: ["grade/manual.json"]      # re-score right after you edit the hand-entered inputs
+    paths: ["grade/manual.json", "grade/etf-flows.json"]   # re-score after you edit hand inputs or the PC saves ETF flows
   workflow_dispatch:
     inputs:
       backfill:

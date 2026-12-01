@@ -1,0 +1,10 @@
+# Runs etf_sync.py once; started by etf-sync.timer. See README.md for install.
+[Unit]
+Description=Addis 4H ETF flow sync (SoSoValue -> GitHub)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/addis4h-etf
+ExecStart=/usr/bin/python3 %h/addis4h-etf/etf_sync.py
