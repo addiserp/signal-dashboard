@@ -1,6 +1,7 @@
 // Daily Market Grade for Bitcoin (0–100), from the "Bitcoin Market Study & Daily Market Grade" doc.
 // Seven parts, each scored 0–100 by fixed point rules, then weighted:
 //   Trend 25% · Flows 20% · Derivatives & sentiment 15% · Macro 15% · Momentum 10% · Cycle 10% · Event risk 5%
+// Rules v2 (Dec 2026): continuous scores — clamp + linear interpolation — so the grade moves smoothly instead of jumping.
 // An input we have no data for earns half of its points and is flagged, so a missing feed never swings the grade.
 // Used by the dashboard (Grade tab) and by grade/collect.mjs (daily GitHub job that stores the history).
 (function (root) {
@@ -60,16 +61,20 @@
       I.date = new Date(daily[n - 1].t * 1000).toISOString().slice(0, 10);
       I.price = c[n - 1];
       I.ma50 = sma(c, 50); I.ma200 = sma(c, 200);
-      I.ma50Prev = sma(c, 50, n - 10);
+      I.ma50Prev = sma(c, 50, n - 7);                       // 50-day MA 7 days ago
       I.priceChg7d = n > 7 ? (c[n - 1] / c[n - 8] - 1) * 100 : null;
       const r = rsiSeries(c);
-      I.rsiD = r[n - 1]; I.rsiD5 = r[n - 6];
+      I.rsiD = r[n - 1]; I.rsiD3 = r[n - 4];
     }
     if (weekly && weekly.length > 20) {
       const c = weekly.map((k) => k.c), n = c.length;
       I.ma200w = sma(c, 200);
       const r = rsiSeries(c);
-      I.rsiW = r[n - 1]; I.rsiWPrev = r[n - 2];
+      I.rsiW = r[n - 1];
+      // consecutive higher (+) or lower (−) weekly closes
+      let k = 0; const up = c[n - 1] > c[n - 2];
+      for (let i = n - 1; i > 0 && (up ? c[i] > c[i - 1] : c[i] < c[i - 1]); i--) k++;
+      I.weekStreak = up ? k : -k;
     }
     // all-time high: weekly history finds the week, daily history the exact day when it reaches back that far
     const all = [].concat(weekly || [], daily || []);
@@ -102,75 +107,75 @@
   }
   function band(x, rules) { for (const [test, p] of rules) if (test(x)) return p; return 0; }
 
+  const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
+  const r1 = (x) => Math.round(x * 10) / 10;
+
   function score(I, opts = {}) {
     const now = opts.now ? new Date(opts.now) : new Date();
     const P = {};
+    const has = (...k) => k.every((x) => ok(I[x]));
 
-    // Trend (100): >50d 30 · >200d 30 · >200w 20 · 50d rising (vs 10 days ago) 20
+    // 1. Trend: >50d 30 · >200d 25 · >200w 20 · 50d MA up vs 7 days ago 10 · weekly streak clamp(7.5 + 2.5×streak, 0, 15)
     P.trend = [
-      item("Price above 50-day MA", 30, ok(I.price) && ok(I.ma50) ? (I.price > I.ma50 ? 30 : 0) : null, `${fmt(I.price)} vs ${fmt(I.ma50)}`),
-      item("Price above 200-day MA", 30, ok(I.price) && ok(I.ma200) ? (I.price > I.ma200 ? 30 : 0) : null, `vs ${fmt(I.ma200)}`),
-      item("Price above 200-week MA", 20, ok(I.price) && ok(I.ma200w) ? (I.price > I.ma200w ? 20 : 0) : null, `vs ${fmt(I.ma200w)}`),
-      item("50-day MA rising (vs 10 days ago)", 20, ok(I.ma50) && ok(I.ma50Prev) ? (I.ma50 > I.ma50Prev ? 20 : 0) : null, `${fmt(I.ma50Prev)} → ${fmt(I.ma50)}`),
+      item("Price above 50-day MA", 30, has("price", "ma50") ? (I.price > I.ma50 ? 30 : 0) : null, `${fmt(I.price)} vs ${fmt(I.ma50)}`),
+      item("Price above 200-day MA", 25, has("price", "ma200") ? (I.price > I.ma200 ? 25 : 0) : null, `vs ${fmt(I.ma200)}`),
+      item("Price above 200-week MA", 20, has("price", "ma200w") ? (I.price > I.ma200w ? 20 : 0) : null, `vs ${fmt(I.ma200w)}`),
+      item("50-day MA higher than 7 days ago", 10, has("ma50", "ma50Prev") ? (I.ma50 > I.ma50Prev ? 10 : 0) : null, `${fmt(I.ma50Prev)} → ${fmt(I.ma50)}`),
+      item("Weekly close streak (±3 weeks = full / none)", 15, has("weekStreak") ? clamp(7.5 + I.weekStreak * 2.5, 0, 15) : null,
+        has("weekStreak") ? (I.weekStreak > 0 ? `${I.weekStreak} higher` : I.weekStreak < 0 ? `${-I.weekStreak} lower` : "flat") + " weekly closes" : "—"),
     ];
 
-    // Flows (100): ETF 5-day 50/35/15/0 · stablecoins 30-day 30/20/10/0 · coins leaving exchanges 20
+    // 2. Flows: ETF 5-day clamp(30 + F/1500×30, 0, 60) ($M) · stablecoins 30-day clamp(20 + C/3×20, 0, 40) (%)
     P.flows = [
-      item("Spot ETF net flow, 5 days", 50, ok(I.etf5d) ? band(I.etf5d, [[(x) => x > 500e6, 50], [(x) => x > 0, 35], [(x) => x > -500e6, 15]]) : null, usdM(I.etf5d)),
-      item("Stablecoin supply, 30-day change", 30, ok(I.stable30d) ? band(I.stable30d, [[(x) => x > 2, 30], [(x) => x > 0, 20], [(x) => x > -2, 10]]) : null, pct(I.stable30d)),
-      item("Coins leaving exchanges (7-day netflow < 0)", 20, ok(I.exchNetflow7d) ? (I.exchNetflow7d < 0 ? 20 : 0) : null, ok(I.exchNetflow7d) ? fmt(I.exchNetflow7d) + " BTC" : "—"),
+      item("Spot ETF net flow, 5 days (−$1.5B → 0, +$1.5B → 60)", 60, has("etf5d") ? clamp(30 + I.etf5d / 1e6 / 1500 * 30, 0, 60) : null, usdM(I.etf5d)),
+      item("Stablecoin supply, 30 days (−3% → 0, +3% → 40)", 40, has("stable30d") ? clamp(20 + I.stable30d / 3 * 20, 0, 40) : null, pct(I.stable30d)),
     ];
 
-    // Derivatives & sentiment (100): funding z 40/25/10/0 · Fear & Greed 30/20/15/10/0 · open interest 30/15/0
-    const fg = I.fng, fg7 = I.fng7;
-    const oi = I.oiChg7d, pc = I.priceChg7d;
+    // 3. Derivatives & sentiment (contrarian): F&G 50×(1−FG/100) · funding z clamp(17.5 − z/1.5×17.5, 0, 35) · OI clamp(7.5 − ΔOI/10×7.5, 0, 15)
     P.deriv = [
-      item("Funding vs last 90 days (z-score)", 40, ok(I.fundingZ) ? band(I.fundingZ, [[(z) => z <= -1.28, 40], [(z) => z <= 0, 25], [(z) => z <= 1.28, 10]]) : null, ok(I.fundingZ) ? "z " + (+I.fundingZ).toFixed(2) : "—"),
-      item("Fear & Greed", 30, ok(fg) ? (fg <= 20 ? (ok(fg7) && fg > fg7 ? 30 : 20) : fg <= 50 ? 15 : fg <= 75 ? 10 : 0) : null, ok(fg) ? `${fg}${ok(fg7) ? " (7 days ago " + fg7 + ")" : ""}` : "—"),
-      item("Open interest, 7 days", 30, ok(oi) && ok(pc) ? (oi < 0 && pc < 0 ? 30 : oi > 0 && pc < 0 ? 0 : 15) : null, `OI ${pct(oi)} · price ${pct(pc)}`),
+      item("Fear & Greed, contrarian (0 → 50, 100 → 0)", 50, has("fng") ? clamp(50 * (1 - I.fng / 100), 0, 50) : null, has("fng") ? String(I.fng) : "—"),
+      item("Funding vs last 90 days (z −1.5 → 35, +1.5 → 0)", 35, has("fundingZ") ? clamp(17.5 - I.fundingZ / 1.5 * 17.5, 0, 35) : null, has("fundingZ") ? "z " + (+I.fundingZ).toFixed(2) : "—"),
+      item("Open interest, 7 days (−10% → 15, +10% → 0)", 15, has("oiChg7d") ? clamp(7.5 - I.oiChg7d / 10 * 7.5, 0, 15) : null, pct(I.oiChg7d)),
     ];
 
-    // Macro (100): next FOMC 20/10/0 · DXY < 50d 20 · 10Y falling (20 days) 20 · QQQ > 50d 20 · VIX 20/10/0
-    const fomc = { cut: 20, hold: 10, hike: 0 }[I.fomcPriced];
+    // 4. Macro: DXY < 50d 25 · 10Y 14-day change clamp(12.5 − bps/25×12.5, 0, 25) · QQQ > 50d 25 · VIX clamp(25×(25−VIX)/10, 0, 25)
     P.macro = [
-      item("Next FOMC priced (cut / hold / hike)", 20, fomc === undefined ? null : fomc, I.fomcPriced || "—"),
-      item("Dollar index below its 50-day MA", 20, ok(I.dxy) && ok(I.dxyMa50) ? (I.dxy < I.dxyMa50 ? 20 : 0) : null, `${fmt(I.dxy, 2)} vs ${fmt(I.dxyMa50, 2)}`),
-      item("US 10-year yield lower than 20 days ago", 20, ok(I.us10y) && ok(I.us10yPrev) ? (I.us10y < I.us10yPrev ? 20 : 0) : null, `${fmt(I.us10yPrev, 2)}% → ${fmt(I.us10y, 2)}%`),
-      item("QQQ above its 50-day MA", 20, ok(I.qqq) && ok(I.qqqMa50) ? (I.qqq > I.qqqMa50 ? 20 : 0) : null, `${fmt(I.qqq, 2)} vs ${fmt(I.qqqMa50, 2)}`),
-      item("VIX below 20 (20–25 half)", 20, ok(I.vix) ? (I.vix < 20 ? 20 : I.vix <= 25 ? 10 : 0) : null, fmt(I.vix, 1)),
+      item("Dollar index below its 50-day MA", 25, has("dxy", "dxyMa50") ? (I.dxy < I.dxyMa50 ? 25 : 0) : null, `${fmt(I.dxy, 2)} vs ${fmt(I.dxyMa50, 2)}`),
+      item("US 10-year yield, 14-day change (−25 bp → 25, +25 bp → 0)", 25, has("us10yChg14") ? clamp(12.5 - I.us10yChg14 / 25 * 12.5, 0, 25) : null,
+        has("us10yChg14") ? (I.us10yChg14 > 0 ? "+" : "") + (+I.us10yChg14).toFixed(0) + " bp" : "—"),
+      item("QQQ above its 50-day MA", 25, has("qqq", "qqqMa50") ? (I.qqq > I.qqqMa50 ? 25 : 0) : null, `${fmt(I.qqq, 2)} vs ${fmt(I.qqqMa50, 2)}`),
+      item("VIX (15 → 25, 25 → 0)", 25, has("vix") ? clamp(25 * (25 - I.vix) / 10, 0, 25) : null, fmt(I.vix, 1)),
     ];
 
-    // Momentum (100): daily RSI > 50 30 · weekly RSI > 50 30 · daily RSI up (5 days) 20 · weekly RSI up 20
+    // 5. Momentum: daily RSI clamp(40×(RSI−30)/40) · weekly RSI clamp(40×(RSI−35)/30) · turn bonus 20 / 10 / 0
+    const dR = has("rsiD", "rsiD3") ? I.rsiD - I.rsiD3 : null;
     P.momentum = [
-      item("Daily RSI(14) above 50", 30, ok(I.rsiD) ? (I.rsiD > 50 ? 30 : 0) : null, fmt(I.rsiD, 1)),
-      item("Weekly RSI(14) above 50", 30, ok(I.rsiW) ? (I.rsiW > 50 ? 30 : 0) : null, fmt(I.rsiW, 1)),
-      item("Daily RSI higher than 5 days ago", 20, ok(I.rsiD) && ok(I.rsiD5) ? (I.rsiD > I.rsiD5 ? 20 : 0) : null, `${fmt(I.rsiD5, 1)} → ${fmt(I.rsiD, 1)}`),
-      item("Weekly RSI higher than last week", 20, ok(I.rsiW) && ok(I.rsiWPrev) ? (I.rsiW > I.rsiWPrev ? 20 : 0) : null, `${fmt(I.rsiWPrev, 1)} → ${fmt(I.rsiW, 1)}`),
+      item("Daily RSI(14) (30 → 0, 70 → 40)", 40, has("rsiD") ? clamp(40 * (I.rsiD - 30) / 40, 0, 40) : null, fmt(I.rsiD, 1)),
+      item("Weekly RSI(14) (35 → 0, 65 → 40)", 40, has("rsiW") ? clamp(40 * (I.rsiW - 35) / 30, 0, 40) : null, fmt(I.rsiW, 1)),
+      item("Turn up (RSI < 45 and +3 in 3 days = 20, rising = 10)", 20, dR === null ? null : I.rsiD < 45 && dR > 3 ? 20 : dR > 0 ? 10 : 0,
+        dR === null ? "—" : `${dR > 0 ? "+" : ""}${dR.toFixed(1)} in 3 days`),
     ];
 
-    // Cycle (100): days since ATH 40/20/0 · MVRV 40/30/15/5/0 · within 20% of realized price 20
-    const d = I.daysSinceAth, mv = I.mvrv;
-    const rp = ok(I.realizedPrice) ? I.realizedPrice : ok(mv) && ok(I.price) && mv > 0 ? I.price / mv : null;
+    // 6. Cycle: days since ATH 50/35/25/10/0 · MVRV clamp(50×(3−MVRV)/2, 0, 50)
+    const d = I.daysSinceAth;
     P.cycle = [
-      item("Days since all-time high (bottom window 300–450)", 40, ok(d) ? (d >= 300 && d <= 450 ? 40 : (d >= 200 && d < 300) || (d > 450 && d <= 550) ? 20 : 0) : null, ok(d) ? `day ${d}` : "—"),
-      item("MVRV", 40, ok(mv) ? band(mv, [[(x) => x < 1, 40], [(x) => x < 1.5, 30], [(x) => x < 2.5, 15], [(x) => x < 3.5, 5]]) : null, fmt(mv, 2)),
-      item("Price within 20% of realized price", 20, ok(rp) && ok(I.price) ? (Math.abs(I.price / rp - 1) <= 0.2 ? 20 : 0) : null, ok(rp) ? "realized " + fmt(rp) : "—"),
+      item("Days since all-time high (350–450 = bottom window)", 50, ok(d) ? (d >= 350 && d <= 450 ? 50 : d > 450 && d <= 700 ? 35 : d >= 200 && d < 350 ? 25 : d > 700 ? 10 : 0) : null, ok(d) ? `day ${d}` : "—"),
+      item("MVRV (1.0 → 50, 3.0 → 0)", 50, has("mvrv") ? clamp(50 * (3 - I.mvrv) / 2, 0, 50) : null, fmt(I.mvrv, 2)),
     ];
 
-    // Event risk (100): start 100 · FOMC/CPI in next 48h −60 · other market event in next 48h −40 · incident in last 48h −40
+    // 7. Event risk: 100 − 40 per scheduled event in the next 48 h − 75 for an incident in the last 48 h
     const H48 = 48 * 3600e3;
-    let ev = 100; const hits = [];
     const evs = Array.isArray(I.events) ? I.events : null;
+    let ev = null, label = "—";
     if (evs) {
-      const near = (e, back) => {
-        const t = Date.parse(e.date + (e.date.length <= 10 ? "T12:00:00Z" : ""));
-        return back ? t <= now && now - t <= H48 : t >= now - 12 * 3600e3 && t - now <= H48;
-      };
-      if (evs.some((e) => (e.type === "fomc" || e.type === "cpi") && near(e))) { ev -= 60; hits.push(...evs.filter((e) => (e.type === "fomc" || e.type === "cpi") && near(e)).map((e) => e.name)); }
-      if (evs.some((e) => e.type === "market" && near(e))) { ev -= 40; hits.push(...evs.filter((e) => e.type === "market" && near(e)).map((e) => e.name)); }
-      if (evs.some((e) => e.type === "incident" && near(e, true))) { ev -= 40; hits.push(...evs.filter((e) => e.type === "incident" && near(e, true)).map((e) => e.name)); }
+      const t = (e) => Date.parse(e.date + (e.date.length <= 10 ? "T12:00:00Z" : ""));
+      const ahead = evs.filter((e) => e.type !== "incident" && t(e) >= now - 12 * 3600e3 && t(e) - now <= H48);
+      const hack = evs.filter((e) => e.type === "incident" && t(e) <= now && now - t(e) <= H48);
+      ev = clamp(100 - 40 * ahead.length - (hack.length ? 75 : 0), 0, 100);
+      label = ahead.concat(hack).map((e) => e.name).join(" · ") || "nothing scheduled";
     }
-    P.events = [item("Event risk, next 48 hours", 100, evs ? Math.max(0, ev) : null, evs ? (hits.length ? hits.join(" · ") : "nothing scheduled") : "—")];
+    P.events = [item("Event risk: −40 per event in next 48 h, −75 after a hack", 100, ev, label)];
+    for (const k in P) for (const x of P[k]) x.pts = r1(x.pts);
 
     const parts = Object.keys(WEIGHTS).map((k) => {
       const items = P[k];
@@ -224,7 +229,7 @@
   }
 
   // server file (docs/grade-inputs.json) fills what a browser cannot fetch: macro, ETF flows, MVRV, events
-  const SERVER_KEYS = ["etf5d", "etf5dAsOf", "exchNetflow7d", "fomcPriced", "dxy", "dxyMa50", "us10y", "us10yPrev", "qqq", "qqqMa50", "vix", "mvrv", "realizedPrice", "events"];
+  const SERVER_KEYS = ["etf5d", "etf5dAsOf", "dxy", "dxyMa50", "us10y", "us10yChg14", "qqq", "qqqMa50", "vix", "mvrv", "events"];
   function merge(live, server) {
     const I = Object.assign({}, live);
     if (server) for (const k of SERVER_KEYS) if (server[k] !== undefined && server[k] !== null && I[k] === undefined) I[k] = server[k];

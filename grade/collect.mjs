@@ -153,7 +153,8 @@ function inputsFor(R, i, manual, isToday) {
 
   const yv = (rows) => { const n = upTo(rows, end); return rows.slice(0, n).map((x) => x.c); };
   const dx = yv(R.dxy); if (dx.length > 50) { I.dxy = dx[dx.length - 1]; I.dxyMa50 = G.sma(dx, 50); }
-  const tn = yv(R.tnx); if (tn.length > 21) { I.us10y = tn[tn.length - 1]; I.us10yPrev = tn[tn.length - 21]; }
+  const tn = yv(R.tnx), tn14 = ago(R.tnx, end, 14);
+  if (tn.length && tn14) { I.us10y = tn[tn.length - 1]; I.us10yChg14 = (I.us10y - tn14.c) * 100; }   // percent → basis points
   const qq = yv(R.qqq); if (qq.length > 50) { I.qqq = qq[qq.length - 1]; I.qqqMa50 = G.sma(qq, 50); }
   const vx = yv(R.vix); if (vx.length) I.vix = vx[vx.length - 1];
 
@@ -165,8 +166,6 @@ function inputsFor(R, i, manual, isToday) {
   if (isToday) {
     if (I.etf5d === undefined && manual.etf5d !== null) { I.etf5d = manual.etf5d; I.etf5dAsOf = manual.etf5dAsOf; }
     if (I.mvrv === undefined && manual.mvrv !== null) I.mvrv = manual.mvrv;
-    if (manual.exchNetflow7d !== null) I.exchNetflow7d = manual.exchNetflow7d;
-    if (manual.fomcPriced) I.fomcPriced = manual.fomcPriced;
   }
   I.events = manual.events || [];
   return { I, now: new Date(end * 1000) };
@@ -199,11 +198,8 @@ async function main() {
   // server inputs for the app: only what the browser cannot fetch itself
   const S = { updated: new Date().toISOString(), date: r.date, sources: {
     dxy: dxy.length ? "Yahoo DX-Y.NYB" : null, us10y: tnx.length ? "Yahoo ^TNX" : null, qqq: qqq.length ? "Yahoo QQQ" : null, vix: vix.length ? "Yahoo ^VIX" : null,
-    mvrv: I.mvrv === undefined ? null : mvrv.length ? "CoinMetrics" : "manual", etf5d: I.etf5d === undefined ? null : etf.length ? etf.src : "manual",
-    exchNetflow7d: I.exchNetflow7d === undefined ? null : "manual", fomcPriced: I.fomcPriced ? "manual" : null } };
+    mvrv: I.mvrv === undefined ? null : mvrv.length ? "CoinMetrics" : "manual", etf5d: I.etf5d === undefined ? null : etf.length ? etf.src : "manual" } };
   for (const k of G.SERVER_KEYS) if (I[k] !== undefined) S[k] = I[k];
-  if (manual.fomcPricedAsOf) S.fomcPricedAsOf = manual.fomcPricedAsOf;
-  if (manual.exchNetflow7dAsOf) S.exchNetflow7dAsOf = manual.exchNetflow7dAsOf;
 
   if (process.env.DRY) { log(JSON.stringify(S, null, 1)); log(hist.slice(-10)); return; }
   const histPath = new URL("../docs/grade-history.json", import.meta.url);
