@@ -113,7 +113,7 @@ async function sosoFlows() {
   const j = await tryStep("sosovalue", async () => {
     const r = await fetch("https://api.sosovalue.xyz/openapi/v2/etf/historicalInflowChart", {
       method: "POST", headers: { ...UA, "Content-Type": "application/json", "x-soso-api-key": key }, body: JSON.stringify({ type: "us-btc-spot" }) });
-    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    if (!r.ok) throw new Error(`HTTP ${r.status} (key ${key.length} chars) — ${(await r.text()).replace(/\s+/g, " ").slice(0, 200)}`);
     return r.json();
   });
   const list = j && (Array.isArray(j.data) ? j.data : j.data && (j.data.list || j.data.data)) || [];
