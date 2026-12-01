@@ -110,12 +110,17 @@ function parseFarside(html) {
 async function sosoFlows() {
   const key = process.env.SOSO_API_KEY;
   if (!key) return [];
-  const j = await tryStep("sosovalue", async () => {
-    const r = await fetch("https://api.sosovalue.xyz/openapi/v2/etf/historicalInflowChart", {
-      method: "POST", headers: { ...UA, "Content-Type": "application/json", "x-soso-api-key": key }, body: JSON.stringify({ type: "us-btc-spot" }) });
-    if (!r.ok) throw new Error(`HTTP ${r.status} (key ${key.length} chars) — ${(await r.text()).replace(/\s+/g, " ").slice(0, 200)}`);
-    return r.json();
-  });
+  // Cloudflare in front of the API can refuse browser-looking requests, so try plain API-client headers first
+  let j = null;
+  for (const hdr of [{}, { "User-Agent": "curl/8.5.0" }, UA]) {
+    j = await tryStep("sosovalue", async () => {
+      const r = await fetch("https://api.sosovalue.xyz/openapi/v2/etf/historicalInflowChart", {
+        method: "POST", headers: { ...hdr, "Accept": "application/json", "Content-Type": "application/json", "x-soso-api-key": key }, body: JSON.stringify({ type: "us-btc-spot" }) });
+      if (!r.ok) throw new Error(`HTTP ${r.status} (UA ${hdr["User-Agent"] ? hdr["User-Agent"].slice(0, 12) : "default"}) — ${(await r.text()).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").slice(0, 160)}`);
+      return r.json();
+    });
+    if (j) break;
+  }
   const list = j && (Array.isArray(j.data) ? j.data : j.data && (j.data.list || j.data.data)) || [];
   if (j && !list.length) log("  sosovalue: answered but no rows —", JSON.stringify(j).slice(0, 200));
   return list.map((x) => ({ t: Date.parse(String(x.date).slice(0, 10) + "T00:00:00Z") / 1000, musd: +(x.totalNetInflow ?? x.total_net_inflow ?? x.netInflow) / 1e6 }))
