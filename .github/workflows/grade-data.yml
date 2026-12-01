@@ -33,6 +33,7 @@ jobs:
       - name: Score the day
         env:
           BACKFILL: ${{ github.event.inputs.backfill || '120' }}
+          SOSO_API_KEY: ${{ secrets.SOSO_API_KEY }}     # free key from sosovalue.com (optional; Farside / manual otherwise)
         run: node grade/collect.mjs
       - name: Commit the grade files
         run: |

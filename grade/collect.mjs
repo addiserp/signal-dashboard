@@ -106,10 +106,28 @@ function parseFarside(html) {
   }
   return rows.sort((a, b) => a.t - b.t);
 }
+// SoSoValue (free API key in the SOSO_API_KEY repository secret) first, Farside as fallback
+async function sosoFlows() {
+  const key = process.env.SOSO_API_KEY;
+  if (!key) return [];
+  const j = await tryStep("sosovalue", async () => {
+    const r = await fetch("https://api.sosovalue.xyz/openapi/v2/etf/historicalInflowChart", {
+      method: "POST", headers: { ...UA, "Content-Type": "application/json", "x-soso-api-key": key }, body: JSON.stringify({ type: "us-btc-spot" }) });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    return r.json();
+  });
+  const list = j && (Array.isArray(j.data) ? j.data : j.data && (j.data.list || j.data.data)) || [];
+  if (j && !list.length) log("  sosovalue: answered but no rows —", JSON.stringify(j).slice(0, 200));
+  return list.map((x) => ({ t: Date.parse(String(x.date).slice(0, 10) + "T00:00:00Z") / 1000, musd: +(x.totalNetInflow ?? x.total_net_inflow ?? x.netInflow) / 1e6 }))
+    .filter((x) => Number.isFinite(x.t) && Number.isFinite(x.musd)).sort((a, b) => a.t - b.t);
+}
 async function etfFlows() {
+  const soso = await sosoFlows();
+  if (soso.length) { log(`  ETF flows: SoSoValue, ${soso.length} days`); soso.src = "SoSoValue"; return soso; }
   const html = await tryStep("farside", async () => { const r = await fetch("https://farside.co.uk/bitcoin-etf-flow-all-data/", { headers: UA }); if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.text(); });
   const rows = html ? parseFarside(html) : [];
   if (html && !rows.length) log("  farside: page loaded but no rows parsed");
+  rows.src = "Farside";
   return rows;
 }
 
@@ -181,7 +199,7 @@ async function main() {
   // server inputs for the app: only what the browser cannot fetch itself
   const S = { updated: new Date().toISOString(), date: r.date, sources: {
     dxy: dxy.length ? "Yahoo DX-Y.NYB" : null, us10y: tnx.length ? "Yahoo ^TNX" : null, qqq: qqq.length ? "Yahoo QQQ" : null, vix: vix.length ? "Yahoo ^VIX" : null,
-    mvrv: I.mvrv === undefined ? null : mvrv.length ? "CoinMetrics" : "manual", etf5d: I.etf5d === undefined ? null : etf.length ? "Farside" : "manual",
+    mvrv: I.mvrv === undefined ? null : mvrv.length ? "CoinMetrics" : "manual", etf5d: I.etf5d === undefined ? null : etf.length ? etf.src : "manual",
     exchNetflow7d: I.exchNetflow7d === undefined ? null : "manual", fomcPriced: I.fomcPriced ? "manual" : null } };
   for (const k of G.SERVER_KEYS) if (I[k] !== undefined) S[k] = I[k];
   if (manual.fomcPricedAsOf) S.fomcPricedAsOf = manual.fomcPricedAsOf;
