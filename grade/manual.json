@@ -1,0 +1,22 @@
+{
+  "_help": "Hand-entered inputs for the Daily Market Grade. Edit on GitHub, commit, and the next daily run (or the app) picks them up. Leave a value null if unknown: it then earns half its points. Automatic values (ETF flows, MVRV) win over these when they can be fetched.",
+  "fomcPriced": "hike",
+  "fomcPricedAsOf": "2026-11-30",
+  "_fomcPriced_help": "What markets price for the NEXT FOMC meeting: cut, hold or hike (CME FedWatch or Kalshi).",
+  "etf5d": null,
+  "etf5dAsOf": null,
+  "_etf5d_help": "US spot Bitcoin ETF net flow over the last 5 trading days in USD, e.g. -1070000000 (Farside / SoSoValue). Only used if the automatic fetch fails.",
+  "exchNetflow7d": null,
+  "exchNetflow7dAsOf": null,
+  "_exchNetflow7d_help": "BTC exchange netflow over 7 days in BTC (negative = coins leaving exchanges), from CryptoQuant or Glassnode.",
+  "mvrv": null,
+  "mvrvAsOf": null,
+  "_mvrv_help": "Only used if the automatic CoinMetrics fetch fails.",
+  "events": [
+    { "date": "2026-12-09", "type": "fomc", "name": "FOMC decision" },
+    { "date": "2026-12-10", "type": "cpi", "name": "US November CPI" },
+    { "date": "2027-01-27", "type": "fomc", "name": "FOMC decision" },
+    { "date": "2027-03-17", "type": "fomc", "name": "FOMC decision" }
+  ],
+  "_events_help": "type: fomc or cpi (−60 within 48 h), market (index change, key vote, big expiry: −40 within 48 h), incident (hack or outage: −40 for 48 h after). date: YYYY-MM-DD."
+}

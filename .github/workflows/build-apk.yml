@@ -6,6 +6,8 @@ on:
     # alert settings and documents don't change the app — don't rebuild for them
     paths-ignore:
       - "alerts/**"
+      - "grade/**"
+      - ".github/workflows/grade-data.yml"
       - "docs/**"
       - "**/*.md"
       - ".github/workflows/donchian-alerts.yml"
