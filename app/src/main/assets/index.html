@@ -346,6 +346,17 @@
   .lv-rip.go{animation:lvrip .5s ease-out}
   @keyframes lvrip{from{opacity:.9;transform:scale(.2)}to{opacity:0;transform:scale(1.6)}}
   .lv-phase{flex:none}
+  .lv-gchip{display:inline-flex;align-items:center;gap:.8vh;margin-left:1.2vh;padding:.5vh 1.2vh;border-radius:.9vh;background:#1a212d;border:.2vh solid var(--gc,#94a3b8);font-size:1.75vh;font-weight:700;white-space:nowrap;flex:none}
+  .lv-gchip .gk{color:#8a93a6;font-size:1.45vh;text-transform:uppercase;letter-spacing:.05em}
+  .lv-gchip .gb{display:inline-flex;align-items:center;justify-content:center;min-width:2.6vh;height:2.6vh;border-radius:.5vh;background:var(--gc);color:#0e1117;font-weight:900}
+  .lv-gchip .gs{font-size:2.3vh;font-weight:800;font-variant-numeric:tabular-nums}
+  .lv-gchip .gs small{font-size:1.3vh;color:#8a93a6;font-weight:600}
+  .lv-gchip .gn{color:var(--gc)}
+  .lv-gchip .g7{font-size:1.4vh;color:#8a93a6;font-weight:600}
+  .lv-gchip .g7 b.up{color:#4ade80} .lv-gchip .g7 b.dn{color:#f87171}
+  .lv-gchip:empty{display:none}
+  body.lang-ar .lv-gchip .gs,body.lang-ar .lv-gchip .g7 b{unicode-bidi:isolate;direction:ltr}
+  body.lang-am .lv-gchip .gk,body.lang-ar .lv-gchip .gk{letter-spacing:0;text-transform:none}
   .lv-tfh{margin-top:.7vh;font-size:1.2vh;color:#8a93a6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .lv-tfs{display:grid;grid-template-columns:repeat(6,1fr);gap:.4vh;margin-top:.7vh}
   .lv-tfc{font-size:1.3vh;font-weight:700;text-align:center;padding:.3vh .2vh;border-radius:.5vh;background:#1a212d;color:#94a3b8;border:1px solid transparent;white-space:nowrap}
@@ -471,7 +482,7 @@
   <div class="lv-top">
     <img id="lvLogo" alt=""><span class="lv-brand">Addis 4H</span><span class="lv-live">● LIVE</span>
     <span class="lv-sym" id="lvSym">—</span><span class="lv-tf" id="lvTf">4H</span>
-    <span class="lv-price" id="lvPrice">—</span><span id="lvChg"></span>
+    <span class="lv-price" id="lvPrice">—</span><span id="lvChg"></span><span class="lv-gchip" id="lvGrade"></span>
     <div class="lv-alerts" id="lvAlerts"></div>
     <div class="lv-req" id="lvReq" hidden></div>
     <div class="lv-nfa">⚠ NOT FINANCIAL ADVICE</div>
@@ -4523,22 +4534,37 @@ async function grServerFile(name) {
   catch (e) { try { return await grJSON(name + bust); } catch { return null; } }
 }
 
-async function grLoad(force) {
-  if (grState.busy) return;
-  if (!force && grState.res && Date.now() - grState.at < 5 * 60e3) { grRender(); return; }
-  grState.busy = true;
-  const msg = document.getElementById("grMsg");
-  msg.className = "msg"; msg.textContent = "Loading the grade inputs…";
-  try {
+// one shared computation (5-minute cache) for the Grade tab and the live screen
+let grPromise = null;
+function grCompute(force) {
+  if (!force && grState.res && Date.now() - grState.at < 5 * 60e3) return Promise.resolve(grState);
+  if (grPromise) return grPromise;
+  grPromise = (async () => {
     const [live, server, hist] = await Promise.all([GradeCore.collect(grJSON), grServerFile("grade-inputs.json"), grServerFile("grade-history.json")]);
     const I = GradeCore.merge(live.inputs, server);
     grState.res = GradeCore.score(I);
     grState.inputs = I; grState.server = server; grState.hist = Array.isArray(hist) ? hist : []; grState.errors = live.errors;
     grState.at = Date.now();
-    grRender();
-  } catch (e) {
-    msg.className = "msg err"; msg.textContent = "Could not compute the grade: " + e.message;
-  } finally { grState.busy = false; }
+    return grState;
+  })().finally(() => { grPromise = null; });
+  return grPromise;
+}
+// 7-day change against the stored history (null when that day is missing)
+function grChange7() {
+  const r = grState.res; if (!r || !r.date) return null;
+  const d7 = new Date(Date.parse(r.date) - 7 * 86400e3).toISOString().slice(0, 10);
+  const h7 = grState.hist.find((h) => h.date === d7);
+  return h7 ? r.score - h7.score : null;
+}
+
+async function grLoad(force) {
+  if (grState.busy) return;
+  grState.busy = true;
+  const msg = document.getElementById("grMsg");
+  if (!grState.res) { msg.className = "msg"; msg.textContent = "Loading the grade inputs…"; }
+  try { await grCompute(force); grRender(); }
+  catch (e) { msg.className = "msg err"; msg.textContent = "Could not compute the grade: " + e.message; }
+  finally { grState.busy = false; }
 }
 
 function grBand(score) { return GradeCore.BANDS.find((b) => score >= b.min); }
@@ -4674,6 +4700,7 @@ if (LIVE_MODE) (function liveMode() {
   const I18N = {
     en: {
       live: "● LIVE", nextLang: "🌐 {l} from {t} EAT", schedH: "🌐 Live language schedule (EAT): ", sell: "🔴 SELL SIGNAL", sellBanner: "🔔 SELL SIGNAL", sellPlain: "SELL SIGNAL", aplusSell: "⭐ A+ SELL SETUP", inShort: "IN A SHORT", mqInShort: "in a short, stop {p}", sellShort: "🔴 SELL", inShortShort: "in a short", above50: "▲ Daily close above its 50-day average · watching for BUYS", below50: "▼ Daily close below its 50-day average · watching for SELLS", below50No: "BELOW 50-DAY · buys only, no signals", tfRowH: "Every timeframe · checks agreeing on the last closed candle", tfRowN: "n/4 = checks agreeing on each timeframe's last closed candle · alerts use 4H only", pending: "⏳ {x}: breaking now · confirms at the {t} EAT close", nfa: "⚠ NOT FINANCIAL ADVICE", dxyH: "DXY · U.S. Dollar Index · reference", vixH: "VIX · Fear index · reference",
+      gradeShort: "BTC grade", gradeH: "Bitcoin market grade", g7: "7d", mqGrade: "Bitcoin market grade {s}/100 ({g} · {l}) — {u}", gA: "Strong bullish", gB: "Bullish", gC: "Neutral", gD: "Bearish", gF: "Strong bearish", uA: "Longs at full size", uB: "Longs favoured", uC: "Neutral · half size", uD: "Shorts favoured", uF: "Shorts only",
       phaseH: "Market phase · funding · open interest", scoreH: "📒 addis-4H Signals · paper results since {d}", anaH: "Chart analysis", tag: "ANALYSIS",
       loading: "Loading…", loadingSym: "Loading {s}…", slogan: "Charts never lie", sub: "SUBSCRIBE", subbed: "SUBSCRIBED ✓", notif: "🔔 Notifications on · see every new live",
       noHist: "Not enough history for {s}.", aplus: "⭐ A+ BUY SETUP", buy: "🟢 BUY SIGNAL", buyBanner: "🔔 BUY SIGNAL", buyPlain: "BUY SIGNAL", inLong: "IN A LONG",
@@ -4693,6 +4720,7 @@ if (LIVE_MODE) (function liveMode() {
     },
     am: {
       live: "● ቀጥታ", nextLang: "🌐 {l} ከ{t} EAT ጀምሮ", schedH: "🌐 የቀጥታ ስርጭት የቋንቋ ፕሮግራም (EAT)፦ ", sell: "🔴 የሽያጭ ምልክት", sellBanner: "🔔 የሽያጭ ምልክት", sellPlain: "የሽያጭ ምልክት", aplusSell: "⭐ A+ የሽያጭ ዕድል", inShort: "በሽያጭ ንግድ ውስጥ", mqInShort: "በሽያጭ ንግድ ውስጥ፣ ማቆሚያ {p}", sellShort: "🔴 ሽያጭ", inShortShort: "በሽያጭ ውስጥ", above50: "▲ የቀን መዝጊያ ከ50-ቀን አማካይ በላይ · የግዢ ምልክት እንጠብቃለን", below50: "▼ የቀን መዝጊያ ከ50-ቀን አማካይ በታች · የሽያጭ ምልክት እንጠብቃለን", below50No: "ከ50-ቀን በታች · ግዢ ብቻ፣ ምልክት የለም", tfRowH: "በየጊዜ ክፈፉ · በመጨረሻው የተዘጋ ሻማ የሚስማሙ ፍተሻዎች", tfRowN: "n/4 = በየጊዜ ክፈፉ የመጨረሻ የተዘጋ ሻማ የሚስማሙ ፍተሻዎች · ማንቂያዎች 4H ብቻ", pending: "⏳ {x}፦ አሁን እየሰበረ ነው · በ{t} EAT መዝጊያ ይረጋገጣል", nfa: "⚠ የፋይናንስ ምክር አይደለም", dxyH: "DXY · የአሜሪካ ዶላር ኢንዴክስ · ለማጣቀሻ", vixH: "VIX · የገበያ ፍርሃት ኢንዴክስ · ለማጣቀሻ",
+      gradeShort: "የBTC ደረጃ", gradeH: "የቢትኮይን የገበያ ደረጃ", g7: "7 ቀን", mqGrade: "የቢትኮይን የገበያ ደረጃ {s}/100 ({g} · {l}) — {u}", gA: "በጣም ወደ ላይ", gB: "ወደ ላይ", gC: "ገለልተኛ", gD: "ወደ ታች", gF: "በጣም ወደ ታች", uA: "ግዢ በሙሉ መጠን", uB: "ግዢ ይመረጣል", uC: "ገለልተኛ · ግማሽ መጠን", uD: "ሽያጭ ይመረጣል", uF: "ሽያጭ ብቻ",
       phaseH: "የገበያ ምዕራፍ · ፈንዲንግ · ክፍት ውሎች", scoreH: "📒 addis-4H Signals · የሙከራ ውጤቶች ከ{d} ጀምሮ", anaH: "የቻርት ትንተና", tag: "ትንተና",
       loading: "በመጫን ላይ…", loadingSym: "{s} በመጫን ላይ…", slogan: "ቻርቶች አይዋሹም", sub: "ሰብስክራይብ", subbed: "ተመዝግበዋል ✓", notif: "🔔 ማሳወቂያ በርቷል · ምንም ቀጥታ ስርጭት አያምልጥዎ",
       noHist: "ለ{s} በቂ ታሪካዊ መረጃ የለም።", aplus: "⭐ A+ የግዢ ዕድል", buy: "🟢 የግዢ ምልክት", buyBanner: "🔔 የግዢ ምልክት", buyPlain: "የግዢ ምልክት", inLong: "በግዢ ንግድ ውስጥ",
@@ -4712,6 +4740,7 @@ if (LIVE_MODE) (function liveMode() {
     },
     ar: {
       live: "● مباشر", nextLang: "🌐 {l} من الساعة {t} EAT", schedH: "🌐 جدول لغات البث المباشر (بتوقيت EAT): ", sell: "🔴 إشارة بيع", sellBanner: "🔔 إشارة بيع", sellPlain: "إشارة بيع", aplusSell: "⭐ فرصة بيع A+", inShort: "في صفقة بيع", mqInShort: "في صفقة بيع، وقف الخسارة {p}", sellShort: "🔴 بيع", inShortShort: "في صفقة بيع", above50: "▲ الإغلاق اليومي فوق متوسط 50 يوماً · نترقب إشارات الشراء", below50: "▼ الإغلاق اليومي تحت متوسط 50 يوماً · نترقب إشارات البيع", below50No: "تحت متوسط 50 يوماً · شراء فقط، لا إشارات", tfRowH: "كل إطار زمني · الفحوص المتوافقة على آخر شمعة مغلقة", tfRowN: "n/4 = الفحوص المتوافقة على آخر شمعة مغلقة لكل إطار · التنبيهات على 4H فقط", pending: "⏳ {x}: يحدث الآن · يتأكد عند إغلاق الساعة {t} EAT", nfa: "⚠ ليست نصيحة مالية", dxyH: "DXY · مؤشر الدولار الأمريكي · للمرجعية", vixH: "VIX · مؤشر الخوف · للمرجعية",
+      gradeShort: "تقييم BTC", gradeH: "تقييم سوق البيتكوين", g7: "7 أيام", mqGrade: "تقييم سوق البيتكوين {s}/100 ({g} · {l}) — {u}", gA: "صعودي قوي", gB: "صعودي", gC: "محايد", gD: "هبوطي", gF: "هبوطي قوي", uA: "شراء بالحجم الكامل", uB: "الشراء مفضّل", uC: "محايد · نصف الحجم", uD: "البيع مفضّل", uF: "بيع فقط",
       phaseH: "مرحلة السوق · التمويل · العقود المفتوحة", scoreH: "📒 addis-4H Signals · نتائج تجريبية منذ {d}", anaH: "تحليل الرسم البياني", tag: "تحليل",
       loading: "جارٍ التحميل…", loadingSym: "جارٍ تحميل {s}…", slogan: "الرسوم البيانية لا تكذب", sub: "اشترك", subbed: "مشترك ✓", notif: "🔔 الإشعارات مفعّلة · لا تفوّت أي بث مباشر",
       noHist: "لا توجد بيانات تاريخية كافية لـ {s}.", aplus: "⭐ فرصة شراء A+", buy: "🟢 إشارة شراء", buyBanner: "🔔 إشارة شراء", buyPlain: "إشارة شراء", inLong: "في صفقة شراء",
@@ -4731,6 +4760,7 @@ if (LIVE_MODE) (function liveMode() {
     },
     om: {
       live: "● KALLATTII", nextLang: "🌐 {l} sa'aatii {t} EAT irraa", schedH: "🌐 Sagantaa afaanii kallattii (EAT): ", sell: "🔴 MALLATTOO GURGURTAA", sellBanner: "🔔 MALLATTOO GURGURTAA", sellPlain: "MALLATTOO GURGURTAA", aplusSell: "⭐ CARRAA GURGURTAA A+", inShort: "GURGURTAA KEESSA JIRA", mqInShort: "gurgurtaa keessa, dhaabbii {p}", sellShort: "🔴 GURGURTAA", inShortShort: "gurgurtaa keessa", above50: "▲ Cufaan guyyaa giddugala guyyaa-50 ol · mallattoo bittaa eegaa jirra", below50: "▼ Cufaan guyyaa giddugala guyyaa-50 gadi · mallattoo gurgurtaa eegaa jirra", below50No: "GUYYAA-50 GADI · bittaa qofa, mallattoon hin jiru", tfRowH: "Yeroo hunda · qorannoowwan shaamaa cufame dhumaa irratti walii galan", tfRowN: "n/4 = qorannoowwan shaamaa cufame dhumaa irratti walii galan · beeksisni 4H qofa", pending: "⏳ {x}: amma cabaa jira · cufamuu {t} EAT irratti mirkanaa'a", nfa: "⚠ GORSA FAAYINAANSII MITI", dxyH: "DXY · Indeeksii Doolaara Ameerikaa · wabii", vixH: "VIX · Indeeksii sodaa · wabii",
+      gradeShort: "Sadarkaa BTC", gradeH: "Sadarkaa gabaa Bitcoin", g7: "Guyyaa 7", mqGrade: "Sadarkaa gabaa Bitcoin {s}/100 ({g} · {l}) — {u}", gA: "Ol ka'aa cimaa", gB: "Ol ka'aa", gC: "Giddugaleessa", gD: "Gad bu'aa", gF: "Gad bu'aa cimaa", uA: "Bittaa guutuudhaan", uB: "Bittaatu filatama", uC: "Giddugaleessa · walakkaa", uD: "Gurgurtaatu filatama", uF: "Gurgurtaa qofa",
       phaseH: "Sadarkaa gabaa · funding · open interest", scoreH: "📒 addis-4H Signals · bu'aa yaalii erga {d} as", anaH: "Xiinxala chaartii", tag: "XIINXALA",
       loading: "Fe'amaa jira…", loadingSym: "{s} fe'amaa jira…", slogan: "Chaartiin hin sobu", sub: "GALMAA'I", subbed: "GALMAA'AME ✓", notif: "🔔 Beeksisni banameera · kallattii haaraa hunda ilaali",
       noHist: "{s}f seenaan gahaan hin jiru.", aplus: "⭐ CARRAA BITTAA A+", buy: "🟢 MALLATTOO BITTAA", buyBanner: "🔔 MALLATTOO BITTAA", buyPlain: "MALLATTOO BITTAA", inLong: "BITTAA KEESSA JIRA",
@@ -5051,7 +5081,7 @@ if (LIVE_MODE) (function liveMode() {
     const me = S ? `addis-4H Signals: ${S.state === "signal" ? (S.dir < 0 ? (S.aplus ? T("aplusSell") : T("sellPlain")) : (S.aplus ? T("aplus") : T("buyPlain"))) + " — " + T("stop") + " " + tlFmt(S.stop) : S.state === "trade" ? T(S.dir < 0 ? "mqInShort" : "mqInLong", { p: tlFmt(S.r.position.stop) }) : T("mqAgree", { n: S.n })} (${T("trend")} ${tick(S.ck.rays)} · ${T("volume")} ${tick(S.ck.volume)} · ${T("osc")} ${tick(S.ck.osc)} ${T(F.oscLabel(S.ck.oscRating))} · ${T("structure")} ${tick(S.ck.structure)})` : "";
     const others = list.filter((i) => i !== tlActive && scan[i]).map((i) => { const o = scan[i]; return `${tlSyms[i].name}: ${o.state === "signal" ? (o.dir < 0 ? T("sellShort") : o.aplus ? T("aplusShort") : T("buyShort")) : o.state === "trade" ? T(o.dir < 0 ? "inShortShort" : "inLongShort") : o.n + "/3" + (o.dir < 0 ? " ▼" : "")}`; });
     const mq = [...(req ? [T("mqReq", { by: req.by ? T("mqReqBy", { u: req.by }) : "", s: req.name })] : []), `${s.name} ${TFL} · ${tlFmt(price)}${chg == null ? "" : " (" + pctTxt(chg) + " " + T("h24") + ")"}`, T("mqBias", { x: txt("bsBias") }), T("mqStruct", { tf: TFL, x: txt("bsTf") }), T("mqRays", { x: txt("bsRaySetup") }), me,
-      T("mqLiq", { a: lq(above), b: lq(below) }), others.length ? T("watch") + others.join(" · ") : "", T("dxyvix"), LANG_AUTO ? T("schedH") + SCHED.map((x) => `${x.hm} ${LNAME[x.lang]}`).join(" · ") : "", T("nfaBrand")].filter(Boolean).join("   ◆   ");
+      T("mqLiq", { a: lq(above), b: lq(below) }), lvGradeMq, others.length ? T("watch") + others.join(" · ") : "", T("dxyvix"), LANG_AUTO ? T("schedH") + SCHED.map((x) => `${x.hm} ${LNAME[x.lang]}`).join(" · ") : "", T("nfaBrand")].filter(Boolean).join("   ◆   ");
     if (lastMqSym !== tlActive + "|" + tlTf) { lastMqSym = tlActive + "|" + tlTf; setMarq(mq); mqPending = null; $("lvMarqText").dataset.on = "1"; } else marquee(mq);
     // zoom in on the latest candles after switching symbol (after the follow-up refresh has drawn too)
     if (zoomFor === tlActive && bsChart) { zoomFor = null; const me = tlActive; [350, 1200, 3000].forEach((ms) => setTimeout(() => { if (tlActive === me) liveZoom(); }, ms)); }
@@ -5101,6 +5131,21 @@ if (LIVE_MODE) (function liveMode() {
       return `<div class="lv-ph${i === tlActive ? " cur" : ""}"><b>${nm}</b>${ph ? `<span class="ph ${ph.key}">${T({ Uptrend: "up", "Below 200-day": "weak", Pullback: "pb", Correction: "cor", "Deep correction": "deep", "Bear market": "bear" }[ph.label] || ph.label)}</span><span>−${ph.dd.toFixed(1)}%</span>` : `<span class="ph weak">…</span><span></span>`}${f}${o}</div>`;
     });
     $("lvPhase").innerHTML = rows.join("") + `<div class="lv-phnote">${T("phNote")}</div>`;
+  }
+
+  // Bitcoin Daily Market Grade: badge in the top bar + a line in the ticker (same engine and 5-minute cache as the Market grade tab)
+  let lvGradeAt = 0, lvGradeMq = "";
+  const GCOL = { A: "#16a34a", B: "#4ade80", C: "#94a3b8", D: "#f59e0b", F: "#ef4444" };
+  async function lvGrade() {
+    lvGradeAt = Date.now();
+    try {
+      const st = await grCompute(), r = st.res, c = grChange7(), el = $("lvGrade");
+      el.style.setProperty("--gc", GCOL[r.letter]);
+      el.innerHTML = `<span class="gk">${T("gradeShort")}</span><span class="gb">${r.letter}</span><span class="gs">${r.score}<small>/100</small></span>`
+        + `<span class="gn">${T("g" + r.letter)}</span>`
+        + (c == null ? "" : `<span class="g7">${T("g7")} <b class="${c > 0 ? "up" : c < 0 ? "dn" : ""}">${(c > 0 ? "+" : "") + c}</b></span>`);
+      lvGradeMq = T("mqGrade", { s: r.score, g: r.letter, l: T("g" + r.letter), u: T("u" + r.letter) });
+    } catch (e) { /* keep the last grade; the badge stays hidden until the first one loads */ }
   }
 
   // every 5 minutes: check the whole rotation for new signals
@@ -5257,6 +5302,7 @@ if (LIVE_MODE) (function liveMode() {
     else if (left === 0 && reqQueue.length) startReq(reqQueue.shift());
     else if (list.length > 1 && left === 0) go((pos + 1) % list.length);
     if (Date.now() - lastScan > 5 * 60e3) scanAll();
+    if (Date.now() - lvGradeAt > 5 * 60e3) lvGrade();
     if ($("lvSess") && (new Date().getSeconds() % 15 === 0 || !$("lvSess").innerHTML)) sessRender();
   }, 1000);
   // fresh start every few hours (default 4) so a 20-hour stream doesn't slowly fill the memory; waits until no banner is showing

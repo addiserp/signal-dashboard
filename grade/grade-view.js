@@ -16,22 +16,37 @@ async function grServerFile(name) {
   catch (e) { try { return await grJSON(name + bust); } catch { return null; } }
 }
 
-async function grLoad(force) {
-  if (grState.busy) return;
-  if (!force && grState.res && Date.now() - grState.at < 5 * 60e3) { grRender(); return; }
-  grState.busy = true;
-  const msg = document.getElementById("grMsg");
-  msg.className = "msg"; msg.textContent = "Loading the grade inputs…";
-  try {
+// one shared computation (5-minute cache) for the Grade tab and the live screen
+let grPromise = null;
+function grCompute(force) {
+  if (!force && grState.res && Date.now() - grState.at < 5 * 60e3) return Promise.resolve(grState);
+  if (grPromise) return grPromise;
+  grPromise = (async () => {
     const [live, server, hist] = await Promise.all([GradeCore.collect(grJSON), grServerFile("grade-inputs.json"), grServerFile("grade-history.json")]);
     const I = GradeCore.merge(live.inputs, server);
     grState.res = GradeCore.score(I);
     grState.inputs = I; grState.server = server; grState.hist = Array.isArray(hist) ? hist : []; grState.errors = live.errors;
     grState.at = Date.now();
-    grRender();
-  } catch (e) {
-    msg.className = "msg err"; msg.textContent = "Could not compute the grade: " + e.message;
-  } finally { grState.busy = false; }
+    return grState;
+  })().finally(() => { grPromise = null; });
+  return grPromise;
+}
+// 7-day change against the stored history (null when that day is missing)
+function grChange7() {
+  const r = grState.res; if (!r || !r.date) return null;
+  const d7 = new Date(Date.parse(r.date) - 7 * 86400e3).toISOString().slice(0, 10);
+  const h7 = grState.hist.find((h) => h.date === d7);
+  return h7 ? r.score - h7.score : null;
+}
+
+async function grLoad(force) {
+  if (grState.busy) return;
+  grState.busy = true;
+  const msg = document.getElementById("grMsg");
+  if (!grState.res) { msg.className = "msg"; msg.textContent = "Loading the grade inputs…"; }
+  try { await grCompute(force); grRender(); }
+  catch (e) { msg.className = "msg err"; msg.textContent = "Could not compute the grade: " + e.message; }
+  finally { grState.busy = false; }
 }
 
 function grBand(score) { return GradeCore.BANDS.find((b) => score >= b.min); }

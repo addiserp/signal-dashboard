@@ -1,0 +1,11 @@
+  .lv-gchip{display:inline-flex;align-items:center;gap:.8vh;margin-left:1.2vh;padding:.5vh 1.2vh;border-radius:.9vh;background:#1a212d;border:.2vh solid var(--gc,#94a3b8);font-size:1.75vh;font-weight:700;white-space:nowrap;flex:none}
+  .lv-gchip .gk{color:#8a93a6;font-size:1.45vh;text-transform:uppercase;letter-spacing:.05em}
+  .lv-gchip .gb{display:inline-flex;align-items:center;justify-content:center;min-width:2.6vh;height:2.6vh;border-radius:.5vh;background:var(--gc);color:#0e1117;font-weight:900}
+  .lv-gchip .gs{font-size:2.3vh;font-weight:800;font-variant-numeric:tabular-nums}
+  .lv-gchip .gs small{font-size:1.3vh;color:#8a93a6;font-weight:600}
+  .lv-gchip .gn{color:var(--gc)}
+  .lv-gchip .g7{font-size:1.4vh;color:#8a93a6;font-weight:600}
+  .lv-gchip .g7 b.up{color:#4ade80} .lv-gchip .g7 b.dn{color:#f87171}
+  .lv-gchip:empty{display:none}
+  body.lang-ar .lv-gchip .gs,body.lang-ar .lv-gchip .g7 b{unicode-bidi:isolate;direction:ltr}
+  body.lang-am .lv-gchip .gk,body.lang-ar .lv-gchip .gk{letter-spacing:0;text-transform:none}

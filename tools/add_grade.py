@@ -10,6 +10,10 @@ p = sys.argv[1]
 s = open(p, encoding="utf-8").read()
 core = open("grade/grade-core.js", encoding="utf-8").read()
 view = open("grade/grade-view.js", encoding="utf-8").read()
+import json as _json
+LIVE_JS = open("grade/live-grade.js", encoding="utf-8").read()
+LIVE_CSS = open("grade/live-grade.css", encoding="utf-8").read()
+LIVE_KEYS = _json.load(open("grade/live-grade.json", encoding="utf-8"))
 A, B = "/* ==== grade/grade-core.js + grade/grade-view.js (tools/add_grade.py) ==== */", "/* ==== end grade ==== */"
 
 def rep(a, b):
@@ -101,5 +105,21 @@ else:
   else if (v === "grade") grLoad();''')
     rep('document.querySelectorAll("#views button").forEach((b) => b.onclick = () => setView(b.dataset.view));',
         code + '\n\ndocument.querySelectorAll("#views button").forEach((b) => b.onclick = () => setView(b.dataset.view));')
+
+# ---------- live screen (?live=1): compact grade panel + ticker line, in the 4 live languages ----------
+if 'id="lvGrade"' not in s:
+    import re
+    rep('<span class="lv-price" id="lvPrice">—</span><span id="lvChg"></span>',
+        '<span class="lv-price" id="lvPrice">—</span><span id="lvChg"></span><span class="lv-gchip" id="lvGrade"></span>')
+    rep("  .lv-phase{flex:none}\n", "  .lv-phase{flex:none}\n" + LIVE_CSS)
+    starts = [m.start() for m in re.finditer(r"\n      phaseH: ", s)]
+    assert len(starts) == 4, len(starts)
+    for lang, pos in reversed(list(zip(["en", "am", "ar", "om"], starts))):
+        s = s[:pos] + "\n      " + LIVE_KEYS[lang] + s[pos:]
+    rep("  // every 5 minutes: check the whole rotation for new signals\n", LIVE_JS + "\n  // every 5 minutes: check the whole rotation for new signals\n")
+    rep("    if (Date.now() - lastScan > 5 * 60e3) scanAll();\n",
+        "    if (Date.now() - lastScan > 5 * 60e3) scanAll();\n    if (Date.now() - lvGradeAt > 5 * 60e3) lvGrade();\n")
+    rep('T("mqLiq", { a: lq(above), b: lq(below) }), others.length', 'T("mqLiq", { a: lq(above), b: lq(below) }), lvGradeMq, others.length')
+
 open(p, "w", encoding="utf-8").write(s)
 print("ok", len(s))
