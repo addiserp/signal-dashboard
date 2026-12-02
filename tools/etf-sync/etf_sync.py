@@ -9,7 +9,7 @@ Only Python's standard library is used. Settings live in etf_sync.ini next to th
     python3 etf_sync.py --check   fetch and print the last days, change nothing
     python3 etf_sync.py           fetch and save to GitHub (only when the numbers changed)
 """
-import argparse, base64, configparser, datetime as dt, json, os, re, sys, urllib.error, urllib.request
+import argparse, base64, configparser, datetime as dt, io, json, os, re, sys, time, urllib.error, urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SOSO_URL = os.environ.get("SOSO_URL", "https://api.sosovalue.xyz/openapi/v2/etf/historicalInflowChart")
@@ -21,10 +21,29 @@ def log(*a):
     print(dt.datetime.now().strftime("%Y-%m-%d %H:%M:%S"), *a, flush=True)
 
 
-def http(url, data=None, headers=None, method=None, timeout=30):
-    req = urllib.request.Request(url, data=data, headers=headers or {}, method=method)
-    with urllib.request.urlopen(req, timeout=timeout) as r:
-        return r.status, r.read()
+def http(url, data=None, headers=None, method=None, timeout=60, tries=4):
+    """One request with retries: unstable connections reset or time out, or cut a request short (GitHub then
+    answers 400 "malformed request"). Waits 5, 15, 30 s between tries."""
+    last = None
+    for n in range(tries):
+        if n:
+            time.sleep((5, 15, 30)[min(n - 1, 2)])
+        req = urllib.request.Request(url, data=data, headers=headers or {}, method=method)
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                return r.status, r.read()
+        except urllib.error.HTTPError as e:
+            body = e.read()
+            if e.code in (400, 429, 500, 502, 503, 504) and n < tries - 1 and (e.code != 400 or b"malformed" in body):
+                log(f"   HTTP {e.code}, retrying ({n + 1}/{tries - 1})")
+                last = e
+                continue
+            raise urllib.error.HTTPError(e.url, e.code, e.msg, e.hdrs, io.BytesIO(body))
+        except (urllib.error.URLError, TimeoutError, ConnectionError, OSError) as e:
+            last = e
+            if n < tries - 1:
+                log(f"   {getattr(e, 'reason', e)}, retrying ({n + 1}/{tries - 1})")
+    raise last
 
 
 def soso_rows(key):
@@ -103,7 +122,7 @@ def main():
     if not rows:
         log("No ETF data from any source — nothing saved.")
         return 1
-    rows = sorted({r["date"]: r for r in rows}.values(), key=lambda r: r["date"])[-500:]
+    rows = sorted({r["date"]: r for r in rows}.values(), key=lambda r: r["date"])[-400:]
     last5 = rows[-5:]
     log(f"{source}: {len(rows)} days, latest {rows[-1]['date']}; last 5 days total {sum(r['netInflowUSD'] for r in last5) / 1e6:+,.1f} $M")
     for r in last5:
@@ -133,6 +152,7 @@ def main():
     payload = {"message": f"grade: ETF flows to {rows[-1]['date']} ({source})", "content": content}
     if sha:
         payload["sha"] = sha
+    log(f"Saving {path} to GitHub ({len(content) // 1024} KB)…")
     st, res = gh(token, "PUT", f"/repos/{repo}/contents/{path}", payload)
     if st in (200, 201):
         log(f"Saved {path} on GitHub — the grade workflow will re-score now.")

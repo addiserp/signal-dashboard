@@ -8,3 +8,4 @@ watchdog/watchdog.ini
 watchdog/watchdog.log*
 __pycache__/
 watchdog/youtube_page.html
+tools/etf-sync/etf_sync.ini
