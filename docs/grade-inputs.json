@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-02T10:51:53.159Z",
+ "updated": "2026-12-02T13:10:00.464Z",
  "date": "2026-12-01",
  "sources": {
   "dxy": "Yahoo DX-Y.NYB",
@@ -7,8 +7,10 @@
   "qqq": "Yahoo QQQ",
   "vix": "Yahoo ^VIX",
   "mvrv": "CoinMetrics",
-  "etf5d": null
+  "etf5d": "Farside (PC sync)"
  },
+ "etf5d": -1811300000.0000002,
+ "etf5dAsOf": "2026-12-01",
  "dxy": 104.72000122070312,
  "dxyMa50": 102.3786003112793,
  "us10y": 5.053999900817871,
