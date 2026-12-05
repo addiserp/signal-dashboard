@@ -122,5 +122,5 @@
 {"date":"2026-12-01","score":17,"exact":17.36,"raw":17.36,"letter":"F","bottom":80,"price":59696,"unknown":0,"parts":{"trend":0,"flows":0,"macro":29,"momentum":10,"events":100,"deriv":63,"cycle":97}},
 {"date":"2026-12-02","score":9,"exact":8.77,"raw":8.77,"letter":"F","bottom":77,"price":58935,"unknown":0,"parts":{"trend":0,"flows":2,"macro":29,"momentum":0,"events":25,"deriv":56,"cycle":97}},
 {"date":"2026-12-03","score":8,"exact":8.04,"raw":8.04,"letter":"F","bottom":88,"brake":"daily close -10.3%","price":52853,"unknown":0,"parts":{"trend":0,"flows":0,"macro":28,"momentum":0,"events":25,"deriv":76,"cycle":100}},
-{"date":"2026-12-04","score":7,"exact":6.71,"raw":6.71,"letter":"F","bottom":84,"brake":"daily close -13.9%","price":45500,"unknown":0,"parts":{"trend":0,"flows":5,"macro":15,"momentum":0,"events":25,"deriv":67,"cycle":100}}
+{"date":"2026-12-04","score":6,"exact":5.56,"raw":5.56,"letter":"F","bottom":84,"brake":"daily close -13.9%","price":45500,"unknown":0,"parts":{"trend":0,"flows":0,"macro":15,"momentum":0,"events":25,"deriv":67,"cycle":100}}
 ]
