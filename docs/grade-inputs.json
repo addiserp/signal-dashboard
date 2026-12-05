@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-05T08:02:16.483Z",
+ "updated": "2026-12-05T12:51:24.531Z",
  "date": "2026-12-04",
  "sources": {
   "dxy": "Yahoo DX-Y.NYB",
@@ -24,6 +24,11 @@
    "date": "2026-11-30",
    "type": "market",
    "name": "MSCI removes Strategy (close)"
+  },
+  {
+   "date": "2026-12-02",
+   "type": "shock",
+   "name": "NSA quantum-encryption warning"
   },
   {
    "date": "2026-12-09",
