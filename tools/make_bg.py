@@ -58,7 +58,7 @@ async function bgCheck() {{
       notes.push({{
         id: key,
         title: (ev.aplus ? "⭐ A+ " : ev.dir > 0 ? "🟢 " : "🔻 ") + s.name + " — " + side + (ev.aplus ? " setup" : " signal"),
-        body: "4H close " + fmt(ev.price) + " · stop " + fmt(ev.stop) + " (2×ATR) · Breakout + Trend lines + Volume + Oscillators agree" + (ev.aplus ? " + 1D structure" : "") + ". Not financial advice.",
+        body: (ev.checks && ev.checks.gap ? "💪 Strong push (the breakout left a gap). " : "") + "4H close " + fmt(ev.price) + " · stop " + fmt(ev.stop) + " (2×ATR) · Breakout + Trend lines + Volume + Oscillators agree" + (ev.aplus ? " + 1D structure" : "") + ". Not financial advice.",
       }});
     }} catch (e) {{ log.push(s.name + ": " + e.message); }}
   }}

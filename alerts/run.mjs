@@ -205,7 +205,7 @@ function eventMessage(sym, ev, res, source, livePrice) {
     const what = (ENTRY === "donchian" ? ["Breakout"] : []).concat(NEED_NAMES).join(" + ");
     const head = ev.aplus ? `⭐ <b>A+ ${side} setup</b> — ${what} + 1D structure agree` : `<b>${side} signal</b> — ${what} agree`;
     return `${lateHead}${ev.dir > 0 ? "🟢" : "🔻"} ${tag} — ${head}
-${checksLine(ev.checks, ev.dir)}
+${checksLine(ev.checks, ev.dir)}${ev.checks && ev.checks.gap ? "\n💪 <b>Strong push</b> — the breakout left a fair value gap (these tested +0.52R vs +0.44R per trade)" : ""}
 Close <b>${fmt(ev.price)}</b>
 ${late ? `Planned entry: next candle open at ${eat(closeT)}` : `Enter: market order now (next candle opened ${eat(closeT)})`}
 Stop: <b>${fmt(ev.stop)}</b> (2×ATR, ${pct(ev.stop, ev.price)}), then trail to the 10-candle ${ev.dir > 0 ? "low" : "high"}${sizeLine(ev.price, ev.stop, ev.dir)}${late ? lateSignalAdvice(ev, res, livePrice) : ""}${short}

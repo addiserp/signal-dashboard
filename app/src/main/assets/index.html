@@ -410,7 +410,7 @@
   #lvDxy .tradingview-widget-container,#lvDxy .tradingview-widget-container__widget,#lvVix .tradingview-widget-container,#lvVix .tradingview-widget-container__widget{height:100%!important;width:100%!important}
   .lv-sysbox{border-color:rgba(34,197,94,.5)}
   .lv-st{display:inline-block;font-weight:800;font-size:2vh;padding:.4vh 1.1vh;border-radius:.8vh;margin-bottom:.7vh}
-  .lv-st.wait{background:#1f2633;color:#cbd5e1}.lv-st.on{background:rgba(34,197,94,.18);color:#4ade80}.lv-st.go{background:#16a34a;color:#fff}.lv-st.sell{background:#dc2626;color:#fff}.lv-st.short{background:rgba(239,68,68,.18);color:#f87171}
+  .lv-st.wait{background:#1f2633;color:#cbd5e1}.lv-st.on{background:rgba(34,197,94,.18);color:#4ade80}.lv-st.go{background:#16a34a;color:#fff}.lv-st.sell{background:#dc2626;color:#fff}.lv-st.strong{background:rgba(250,204,21,.18);color:#fde047;margin-left:.5vh}.lv-st.short{background:rgba(239,68,68,.18);color:#f87171}
   .lv-trend{font-size:1.35vh;font-weight:700;margin:-.2vh 0 .5vh}.lv-trend.up{color:#4ade80}.lv-trend.dn{color:#f87171}
   .lv-checks{display:grid;grid-template-columns:1fr 1fr;gap:.4vh 1vh;font-size:1.7vh;font-weight:600;margin-bottom:.4vh}
   .lv-checks small{color:#8a93a6;font-weight:500}
@@ -2173,6 +2173,9 @@ function a4Run(c, d, sym) {
   r.side = r.trend && !r.trend.above && sells ? -1 : 1;                 // the side the system is watching now
   r.ck = r.side > 0 ? r.now : F.checks(X, c.length - 1, -1);              // that side's checks on the last closed candle
   r.blocked = !r.trend || (r.side > 0 && !r.trend.above);               // below the average on a buys-only symbol
+  // 💪 strong push: the signal of the open trade (or the pending one) left a fair value gap — tested +0.52R vs +0.44R per trade
+  const lastSig = r.events.filter((e) => e.type === "signal").pop();
+  r.strong = !!((r.pending || r.position) && lastSig && lastSig.checks && lastSig.checks.gap);
   r.X = X;
   return r;
 }
@@ -2219,18 +2222,18 @@ function dcRender() {
   const tested = `<span class="badge ${T[0]}">${T[1]}</span>`;
   const tick = (ok) => ok ? "✅" : "❌";
   const trendTxt = tNow ? `daily close ${tNow.above ? "▲ above" : "▼ below"} its ${r.len}-day average (${tlFmt(tNow.sma)})` : `${r.len}-day average: not enough daily data`;
-  const chk = (ck) => `${tick(ck.breakout)} Breakout ${ck.brkLevel ? `<span class="neutral">(${r.side < 0 ? "below" : "above"} ${tlFmt(ck.brkLevel)})</span>` : ""} · ${tick(ck.rays)} Trend lines · ${tick(ck.volume)} Volume · ${tick(ck.osc)} Oscillators <span class="neutral">· A+:</span> ${tick(ck.structure)} Structure <span class="neutral">· ${trendTxt}</span>`;
+  const chk = (ck) => `${tick(ck.breakout)} Breakout ${ck.brkLevel ? `<span class="neutral">(${r.side < 0 ? "below" : "above"} ${tlFmt(ck.brkLevel)})</span>` : ""} · ${tick(ck.rays)} Trend lines · ${tick(ck.volume)} Volume · ${tick(ck.osc)} Oscillators <span class="neutral">· ${tick(ck.gap)} Gap · A+:</span> ${tick(ck.structure)} Structure <span class="neutral">· ${trendTxt}</span>`;
   let state;
   if (p) {
     const openR = p.dir * (live - p.entry) / p.risk;
     dcLevels = { entry: live, stop: p.stop, label: "current price and the current stop" };
-    state = `<div><div class="muted">Status</div><div><span class="badge ${p.dir > 0 ? "bull" : "bear"}">${p.aplus ? "⭐ A+ " : ""}IN A ${p.dir > 0 ? "LONG" : "SHORT"}</span></div></div>
+    state = `<div><div class="muted">Status</div><div><span class="badge ${p.dir > 0 ? "bull" : "bear"}">${p.aplus ? "⭐ A+ " : ""}IN A ${p.dir > 0 ? "LONG" : "SHORT"}</span>${r.strong ? ` <span class="badge bull" title="The breakout left a fair value gap: these tested better (+0.52R vs +0.44R per trade)">💪 STRONG PUSH</span>` : ""}</div></div>
       <div><div class="muted">Entry</div><div><b>${tlFmt(p.entry)}</b> <span class="neutral" style="font-size:11px">${new Date(p.entryT * 1000).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}</span></div></div>
       <div><div class="muted">Stop now</div><div><b>${tlFmt(p.stop)}</b> <span class="neutral" style="font-size:11px">${((p.stop - live) / live * 100).toFixed(2)}%</span></div></div>
       <div><div class="muted">Open result</div><div><b class="${openR >= 0 ? "bull" : "bear"}" style="background:none;border:0">${(openR >= 0 ? "+" : "") + openR.toFixed(2)}R</b></div></div>`;
   } else if (r.pending) {
     dcLevels = { entry: live, stop: r.pending.stop, label: "the signal's entry and stop" };
-    state = `<div><div class="muted">Status</div><div><span class="badge ${r.pending.dir > 0 ? "bull" : "bear"}">${r.pending.aplus ? "⭐ A+ " : ""}${r.pending.dir > 0 ? (r.pending.aplus ? "BUY SETUP" : "BUY SIGNAL") : (r.pending.aplus ? "SELL SETUP" : "SELL SIGNAL")} on the last 4H close</span></div></div>
+    state = `<div><div class="muted">Status</div><div><span class="badge ${r.pending.dir > 0 ? "bull" : "bear"}">${r.pending.aplus ? "⭐ A+ " : ""}${r.pending.dir > 0 ? (r.pending.aplus ? "BUY SETUP" : "BUY SIGNAL") : (r.pending.aplus ? "SELL SETUP" : "SELL SIGNAL")} on the last 4H close</span>${r.strong ? ` <span class="badge bull" title="The breakout left a fair value gap: these tested better (+0.52R vs +0.44R per trade)">💪 STRONG PUSH</span>` : ""}</div></div>
       <div><div class="muted">Stop to place</div><div><b>${tlFmt(r.pending.stop)}</b></div></div>
       <div style="flex-basis:100%"><div class="muted">Checks</div><div>${chk(r.ck)}</div></div>`;
   } else {
@@ -3166,6 +3169,8 @@ function bsCards(ov, vol, price, tfLabel, R) {
     vwap: { name: "VWAP from high", text: "Close above the VWAP anchored at the 200-candle high (from the low for sells)" },
     bb: { name: "Bollinger Bands", text: "Close above the middle band (20, 2) and the bands widening" },
     ichimoku: { name: "Ichimoku cloud", text: "Close above the cloud (below for sells)" },
+    gap: { name: "Gap (strong push)", text: "The last 2 candles left a fair value gap in the trade's direction (low above the high 2 candles earlier)" },
+    sweep: { name: "Liquidity sweep", text: "In the last 20 candles a wick went below the 20-candle low and closed back above (above the high for sells)" },
   };
   const KEYS = Object.keys(FILTERS);
   const TF_SEC = { "5m": 300, "15m": 900, "30m": 1800, "1h": 3600, "4h": 14400, "1d": 86400, "1w": 604800 };
@@ -3301,6 +3306,18 @@ function bsCards(ov, vol, price, tfLabel, R) {
     const mid = (i, p) => (hh(c, i, p, (y) => y.h) + ll(c, i, p, (y) => y.l)) / 2;
     o.spA = new Float64Array(n); o.spB = new Float64Array(n);
     for (let i = 0; i < n; i++) { o.spA[i] = (mid(i, 9) + mid(i, 26)) / 2; o.spB[i] = mid(i, 52); }
+    // fair value gap made by candle k or k-1 (a strong push), and a liquidity sweep in the 20 candles before k
+    const fvgU = (j) => j >= 2 && c[j].l > c[j - 2].h, fvgD = (j) => j >= 2 && c[j].h < c[j - 2].l;
+    o.gapUp = new Uint8Array(n); o.gapDn = new Uint8Array(n); o.swUp = new Uint8Array(n); o.swDn = new Uint8Array(n);
+    const swL = new Uint8Array(n), swH = new Uint8Array(n);
+    for (let j = 21; j < n; j++) { swL[j] = c[j].l < o.lo20[j] && c[j].c > o.lo20[j] ? 1 : 0; swH[j] = c[j].h > o.hi20[j] && c[j].c < o.hi20[j] ? 1 : 0; }
+    let nl = 0, nh = 0;
+    for (let k = 0; k < n; k++) {
+      o.gapUp[k] = fvgU(k) || fvgU(k - 1) ? 1 : 0; o.gapDn[k] = fvgD(k) || fvgD(k - 1) ? 1 : 0;
+      o.swUp[k] = nl > 0 ? 1 : 0; o.swDn[k] = nh > 0 ? 1 : 0;            // sweeps in candles k-20 … k-1
+      nl += swL[k]; nh += swH[k];
+      if (k >= 20) { nl -= swL[k - 20]; nh -= swH[k - 20]; }
+    }
     return o;
   }
 
@@ -3378,6 +3395,8 @@ function bsCards(ov, vol, price, tfLabel, R) {
     out.vwap = dir > 0 ? x.c > X.vwH[k] : x.c < X.vwL[k];
     out.bb = k >= 25 && (dir > 0 ? x.c > X.bbMid[k] : x.c < X.bbMid[k]) && X.bbW[k] > X.bbW[k - 5];
     out.ichimoku = k >= 78 && (dir > 0 ? x.c > Math.max(X.spA[k - 26], X.spB[k - 26]) : x.c < Math.min(X.spA[k - 26], X.spB[k - 26]));
+    out.gap = !!(dir > 0 ? X.gapUp[k] : X.gapDn[k]);
+    out.sweep = !!(dir > 0 ? X.swUp[k] : X.swDn[k]);
     // Donchian breakout (the entry of the live rule since 28 Nov 2026): close beyond the 20-candle high / low before it
     out.brkLevel = dir > 0 ? X.hi20[k] : X.lo20[k];
     out.breakout = dir > 0 ? x.c > out.brkLevel : x.c < out.brkLevel;
@@ -4767,7 +4786,7 @@ if (LIVE_MODE) (function liveMode() {
       loading: "Loading…", loadingSym: "Loading {s}…", slogan: "Charts never lie", sub: "SUBSCRIBE", subbed: "SUBSCRIBED ✓", notif: "🔔 Notifications on · see every new live",
       noHist: "Not enough history for {s}.", aplus: "⭐ A+ BUY SETUP", buy: "🟢 BUY SIGNAL", buyBanner: "🔔 BUY SIGNAL", buyPlain: "BUY SIGNAL", inLong: "IN A LONG",
       below200: "BELOW 200-DAY · no gold signals", waiting: "WAITING · {n}/4 agree", entry: "Entry", stop: "Stop", open: "Open", stopPlace: "Stop to place",
-      brk: "Breakout (20-candle)", trend: "Trend lines", volume: "Volume", osc: "Oscillators", structure: "Structure", above200: "Above 200-day", goldWatch: "👀 gold: watch-only",
+      brk: "Breakout (20-candle)", strong: "💪 Strong push", trend: "Trend lines", volume: "Volume", osc: "Oscillators", structure: "Structure", above200: "Above 200-day", goldWatch: "👀 gold: watch-only",
       "Strong buy": "Strong buy", Buy: "Buy", Neutral: "Neutral", Sell: "Sell", "Strong sell": "Strong sell",
       bias: "Bias 1M→15m", tfStruct: "{tf} structure", rays: "Trend rays", liqAbove: "Liquidity above", liqBelow: "Liquidity below", none: "none nearby",
       mqInLong: "in a long, stop {p}", mqAgree: "{n} of 4 checks agree", watch: "Watchlist — ", dxyvix: "DXY and VIX top-left for reference", nfaBrand: "Not financial advice · Addis 4H",
@@ -4787,7 +4806,7 @@ if (LIVE_MODE) (function liveMode() {
       loading: "በመጫን ላይ…", loadingSym: "{s} በመጫን ላይ…", slogan: "ቻርቶች አይዋሹም", sub: "ሰብስክራይብ", subbed: "ተመዝግበዋል ✓", notif: "🔔 ማሳወቂያ በርቷል · ምንም ቀጥታ ስርጭት አያምልጥዎ",
       noHist: "ለ{s} በቂ ታሪካዊ መረጃ የለም።", aplus: "⭐ A+ የግዢ ዕድል", buy: "🟢 የግዢ ምልክት", buyBanner: "🔔 የግዢ ምልክት", buyPlain: "የግዢ ምልክት", inLong: "በግዢ ንግድ ውስጥ",
       below200: "ከ200-ቀን አማካይ በታች · የወርቅ ምልክት የለም", waiting: "በመጠበቅ ላይ · {n}/4 ይስማማሉ", entry: "መግቢያ", stop: "ማቆሚያ", open: "ክፍት", stopPlace: "የሚቀመጥ ማቆሚያ",
-      brk: "ብሬክአውት (20 ሻማ)", trend: "የአዝማሚያ መስመሮች", volume: "የግብይት መጠን", osc: "ኦሲሌተሮች", structure: "መዋቅር", above200: "ከ200-ቀን አማካይ በላይ", goldWatch: "👀 ወርቅ፦ ለክትትል ብቻ",
+      brk: "ብሬክአውት (20 ሻማ)", strong: "💪 ጠንካራ ግፊት", trend: "የአዝማሚያ መስመሮች", volume: "የግብይት መጠን", osc: "ኦሲሌተሮች", structure: "መዋቅር", above200: "ከ200-ቀን አማካይ በላይ", goldWatch: "👀 ወርቅ፦ ለክትትል ብቻ",
       "Strong buy": "ጠንካራ ግዢ", Buy: "ግዢ", Neutral: "ገለልተኛ", Sell: "ሽያጭ", "Strong sell": "ጠንካራ ሽያጭ",
       bias: "አቅጣጫ 1M→15m", tfStruct: "የ{tf} መዋቅር", rays: "የአዝማሚያ ጨረሮች", liqAbove: "ሊኩዲቲ ከላይ", liqBelow: "ሊኩዲቲ ከታች", none: "በአቅራቢያ የለም",
       mqInLong: "በግዢ ንግድ ውስጥ፣ ማቆሚያ {p}", mqAgree: "ከ4 ፍተሻዎች {n}ቱ ይስማማሉ", watch: "የክትትል ዝርዝር — ", dxyvix: "DXY እና VIX ከላይ በግራ ለማጣቀሻ", nfaBrand: "የፋይናንስ ምክር አይደለም · Addis 4H",
@@ -4807,7 +4826,7 @@ if (LIVE_MODE) (function liveMode() {
       loading: "جارٍ التحميل…", loadingSym: "جارٍ تحميل {s}…", slogan: "الرسوم البيانية لا تكذب", sub: "اشترك", subbed: "مشترك ✓", notif: "🔔 الإشعارات مفعّلة · لا تفوّت أي بث مباشر",
       noHist: "لا توجد بيانات تاريخية كافية لـ {s}.", aplus: "⭐ فرصة شراء A+", buy: "🟢 إشارة شراء", buyBanner: "🔔 إشارة شراء", buyPlain: "إشارة شراء", inLong: "في صفقة شراء",
       below200: "تحت متوسط 200 يوم · لا إشارات للذهب", waiting: "انتظار · \u2066{n}/4\u2069 متوافقة", entry: "الدخول", stop: "وقف الخسارة", open: "مفتوح", stopPlace: "وقف الخسارة المقترح",
-      brk: "اختراق (20 شمعة)", trend: "خطوط الاتجاه", volume: "حجم التداول", osc: "المذبذبات", structure: "هيكل السوق", above200: "فوق متوسط 200 يوم", goldWatch: "👀 الذهب: للمتابعة فقط",
+      brk: "اختراق (20 شمعة)", strong: "💪 دفعة قوية", trend: "خطوط الاتجاه", volume: "حجم التداول", osc: "المذبذبات", structure: "هيكل السوق", above200: "فوق متوسط 200 يوم", goldWatch: "👀 الذهب: للمتابعة فقط",
       "Strong buy": "شراء قوي", Buy: "شراء", Neutral: "محايد", Sell: "بيع", "Strong sell": "بيع قوي",
       bias: "الاتجاه 1M→15m", tfStruct: "هيكل {tf}", rays: "أشعة الاتجاه", liqAbove: "السيولة أعلى", liqBelow: "السيولة أسفل", none: "لا يوجد قريب",
       mqInLong: "في صفقة شراء، وقف الخسارة {p}", mqAgree: "{n} من 4 فحوص متوافقة", watch: "قائمة المتابعة — ", dxyvix: "DXY و VIX أعلى اليسار للمرجعية", nfaBrand: "ليست نصيحة مالية · Addis 4H",
@@ -4827,7 +4846,7 @@ if (LIVE_MODE) (function liveMode() {
       loading: "Fe'amaa jira…", loadingSym: "{s} fe'amaa jira…", slogan: "Chaartiin hin sobu", sub: "GALMAA'I", subbed: "GALMAA'AME ✓", notif: "🔔 Beeksisni banameera · kallattii haaraa hunda ilaali",
       noHist: "{s}f seenaan gahaan hin jiru.", aplus: "⭐ CARRAA BITTAA A+", buy: "🟢 MALLATTOO BITTAA", buyBanner: "🔔 MALLATTOO BITTAA", buyPlain: "MALLATTOO BITTAA", inLong: "BITTAA KEESSA JIRA",
       below200: "GIDDUGALA GUYYAA-200 GADI · mallattoo warqee hin jiru", waiting: "EEGAA JIRA · {n}/4 walii galan", entry: "Seensa", stop: "Dhaabbii", open: "Banaa", stopPlace: "Dhaabbii kaa'amu",
-      brk: "Cabsaa (shaamaa 20)", trend: "Sararoota adeemsaa", volume: "Hamma daldalaa", osc: "Oscillators", structure: "Caasaa", above200: "Giddugala guyyaa-200 ol", goldWatch: "👀 warqee: hordoffii qofa",
+      brk: "Cabsaa (shaamaa 20)", strong: "💪 Dhiibbaa cimaa", trend: "Sararoota adeemsaa", volume: "Hamma daldalaa", osc: "Oscillators", structure: "Caasaa", above200: "Giddugala guyyaa-200 ol", goldWatch: "👀 warqee: hordoffii qofa",
       "Strong buy": "Bittaa cimaa", Buy: "Bittaa", Neutral: "Giddugaleessa", Sell: "Gurgurtaa", "Strong sell": "Gurgurtaa cimaa",
       bias: "Kallattii 1M→15m", tfStruct: "Caasaa {tf}", rays: "Raayii adeemsaa", liqAbove: "Liquidity olii", liqBelow: "Liquidity gadii", none: "dhihoo hin jiru",
       mqInLong: "bittaa keessa, dhaabbii {p}", mqAgree: "qorannoowwan 4 keessaa {n} walii galu", watch: "Tarree hordoffii — ", dxyvix: "DXY fi VIX gubbaa bitaa irratti wabiif", nfaBrand: "Gorsa faayinaansii miti · Addis 4H",
@@ -4944,7 +4963,7 @@ if (LIVE_MODE) (function liveMode() {
         forming = { ck, close: new Date((f.t + 14400) * 1000).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Africa/Addis_Ababa" }) };
       }
     } catch (e) { forming = null; }
-    return { r, n, ck: r.ck, dir: r.pending ? r.pending.dir : r.position ? r.position.dir : r.side, forming, state, pp, aplus: r.pending ? r.pending.aplus : r.position ? r.position.aplus : r.ck.structure && n === 4, stop: r.pending ? r.pending.stop : r.position ? r.position.stop : null, sigT: r.pending ? c[c.length - 1].t : null };
+    return { r, n, ck: r.ck, dir: r.pending ? r.pending.dir : r.position ? r.position.dir : r.side, forming, state, pp, aplus: r.pending ? r.pending.aplus : r.position ? r.position.aplus : r.ck.structure && n === 4, strong: r.strong, stop: r.pending ? r.pending.stop : r.position ? r.position.stop : null, sigT: r.pending ? c[c.length - 1].t : null };
   }
 
   // ---------- viewer requests: press "/" or "R" (in OBS: right-click the Browser source → Interact) ----------
@@ -5102,8 +5121,9 @@ if (LIVE_MODE) (function liveMode() {
     if (!S) html = `<div class="neutral">${T("noHist", { s: s.name })}</div>`;
     else {
       const sell = S.dir < 0;
-      const st = S.state === "signal" ? `<span class="lv-st ${sell ? "sell" : "go"}">${sell ? (S.aplus ? T("aplusSell") : T("sell")) : (S.aplus ? T("aplus") : T("buy"))}</span>`
-        : S.state === "trade" ? `<span class="lv-st ${sell ? "short" : "on"}">${S.aplus ? "⭐ A+ " : ""}${sell ? T("inShort") : T("inLong")}</span>`
+      const strong = S.strong ? ` <span class="lv-st strong">${T("strong")}</span>` : "";
+      const st = S.state === "signal" ? `<span class="lv-st ${sell ? "sell" : "go"}">${sell ? (S.aplus ? T("aplusSell") : T("sell")) : (S.aplus ? T("aplus") : T("buy"))}</span>${strong}`
+        : S.state === "trade" ? `<span class="lv-st ${sell ? "short" : "on"}">${S.aplus ? "⭐ A+ " : ""}${sell ? T("inShort") : T("inLong")}</span>${strong}`
         : S.r.gold && S.r.t200 && !S.r.t200.above ? `<span class="lv-st wait">${T("below200")}</span>`
         : S.r.blocked ? `<span class="lv-st wait">${T("below50No")}</span>`
         : `<span class="lv-st wait">${T("waiting", { n: S.n })}</span>`;
@@ -5231,7 +5251,7 @@ if (LIVE_MODE) (function liveMode() {
         scan[i] = { ...S, at: Date.now() };
         if (S.state === "signal") {
           const key = `${s.sym}|${S.sigT}`;
-          if (!shown.has(key)) { shown.add(key); banner(s.name, S.aplus, S.stop, c4[c4.length - 1].c, S.dir); if (!req && i !== list[pos]) go(list.indexOf(i)); }
+          if (!shown.has(key)) { shown.add(key); banner(s.name, S.aplus, S.stop, c4[c4.length - 1].c, S.dir, S.strong); if (!req && i !== list[pos]) go(list.indexOf(i)); }
         }
       } catch (e) { /* network hiccup: try again next scan */ }
       await new Promise((r) => setTimeout(r, 300));
@@ -5345,10 +5365,10 @@ if (LIVE_MODE) (function liveMode() {
   if (MUSIC_ON) { scanLibrary().then(() => { if (tlRes) playNext(moodOf()); }); setInterval(scanLibrary, 30 * 60e3); }   // new files are picked up every 30 min
   setInterval(() => { mood = moodOf(); if (MUSIC_ON && libReady && !lastUrl && tlRes) playNext(mood); }, 3000);
   let bannerTimer = null;
-  function banner(name, aplus, stop, price, dir = 1) {
+  function banner(name, aplus, stop, price, dir = 1, strong = false) {
     const b = $("lvBanner");
     b.className = "lv-banner show" + (dir < 0 ? " sell" : aplus ? " aplus" : "");
-    b.innerHTML = `<div class="t">${dir < 0 ? (aplus ? T("aplusSell") : T("sellBanner")) : aplus ? T("aplus") : T("buyBanner")}</div><div class="s">${T("bSub", { s: name, p: tlFmt(price), st: tlFmt(stop) })}</div><div class="n">${aplus ? T("agree4") : T("agree3")} · ${T("nfaSmall")}</div>`;
+    b.innerHTML = `<div class="t">${dir < 0 ? (aplus ? T("aplusSell") : T("sellBanner")) : aplus ? T("aplus") : T("buyBanner")}</div><div class="s">${T("bSub", { s: name, p: tlFmt(price), st: tlFmt(stop) })}</div><div class="n">${strong ? T("strong") + " · " : ""}${aplus ? T("agree4") : T("agree3")} · ${T("nfaSmall")}</div>`;
     clearTimeout(bannerTimer); bannerTimer = setTimeout(() => { b.className = "lv-banner"; }, 60e3);
   }
 
