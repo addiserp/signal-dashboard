@@ -75,8 +75,9 @@ function sim(X, sides, model, trig = "none", wait = 6) {
       if (model === "fvg" || model === "fvgOnly") lim = gap ? (gap.lo + gap.hi) / 2 : null;
       if (model === "ote") { const lo = X.lo20[k], hi = x.h, hiS = X.hi20[k], loS = x.l; lim = dir > 0 ? hi - 0.705 * (hi - lo) : loS + 0.705 * (hiS - loS); }
       if (model === "fvgOnly" && lim == null) break;
-      if (lim != null && (dir > 0 ? lim <= stop || lim >= x.c : lim >= stop || lim <= x.c)) lim = model === "fvg" ? null : (model === "fvgOnly" ? undefined : lim);
-      if (lim === undefined) break;
+      // a limit must sit between the stop and the signal close; otherwise: gap model falls back to next open, the others skip
+      if (lim != null && (dir > 0 ? lim <= stop || lim >= x.c : lim >= stop || lim <= x.c)) lim = model === "fvg" ? null : undefined;
+      if (lim === undefined || (lim == null && (model === "retest" || model === "ote"))) break;
       pend = lim == null || model === "market" ? { kind: "market", dir, stop } : { kind: "limit", dir, stop, lim, until: k + wait };
       break;
     }
