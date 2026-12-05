@@ -6,9 +6,12 @@
     try {
       const st = await grCompute(), r = st.res, c = grChange7(), el = $("lvGrade");
       el.style.setProperty("--gc", GCOL[r.letter]);
+      el.classList.toggle("brk", !!r.brake);   // brake on: drop the label and 7-day number to make room
       el.innerHTML = `<span class="gk">${T("gradeShort")}</span><span class="gb">${r.letter}</span><span class="gs">${r.score}<small>/100</small></span>`
         + `<span class="gn">${T("g" + r.letter)}</span>`
-        + (c == null ? "" : `<span class="g7">${T("g7")} <b class="${c > 0 ? "up" : c < 0 ? "dn" : ""}">${(c > 0 ? "+" : "") + c}</b></span>`);
-      lvGradeMq = T("mqGrade", { s: r.score, g: r.letter, l: T("g" + r.letter), u: T("u" + r.letter) });
+        + (c == null ? "" : `<span class="g7">${T("g7")} <b class="${c > 0 ? "up" : c < 0 ? "dn" : ""}">${(c > 0 ? "+" : "") + c}</b></span>`)
+        + (r.brake ? `<span class="gbrk">⛔ ${T("brake")}</span>` : "");
+      lvGradeMq = T("mqGrade", { s: r.score, g: r.letter, l: T("g" + r.letter), u: T("u" + r.letter) })
+        + (r.brake ? " — ⛔ " + T("mqBrake") : "");
     } catch (e) { /* keep the last grade; the badge stays hidden until the first one loads */ }
   }

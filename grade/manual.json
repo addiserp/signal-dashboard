@@ -13,6 +13,11 @@
       "name": "MSCI removes Strategy (close)"
     },
     {
+      "date": "2026-12-02",
+      "type": "shock",
+      "name": "NSA quantum-encryption warning"
+    },
+    {
       "date": "2026-12-09",
       "type": "fomc",
       "name": "FOMC decision"
@@ -33,5 +38,5 @@
       "name": "FOMC decision"
     }
   ],
-  "_events_help": "type: fomc, cpi or market (index change, key crypto vote, big rebalance) = \u221240 each when within the next 48 h; incident (exchange hack, stablecoin depeg >1%, insolvency) = \u221275 for the 48 h after it. date: YYYY-MM-DD."
+  "_events_help": "type: fomc, cpi or market (index change, key crypto vote, big rebalance) = −40 each within the next 48 h; incident (exchange hack, stablecoin depeg >1%, insolvency) = −75 for 48 h after; shock (systemic news: security warning, ban, major failure) = −75 for 7 days after. date: YYYY-MM-DD."
 }

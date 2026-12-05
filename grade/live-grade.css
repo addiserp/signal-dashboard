@@ -9,3 +9,6 @@
   .lv-gchip:empty{display:none}
   body.lang-ar .lv-gchip .gs,body.lang-ar .lv-gchip .g7 b{unicode-bidi:isolate;direction:ltr}
   body.lang-am .lv-gchip .gk,body.lang-ar .lv-gchip .gk{letter-spacing:0;text-transform:none}
+  .lv-gchip .gbrk{color:#fff;background:#dc2626;border-radius:.5vh;padding:.2vh .8vh;font-size:1.5vh;font-weight:900;letter-spacing:.04em}
+  .lv-gchip.brk .gk,.lv-gchip.brk .g7,.lv-gchip.brk .gn{display:none}
+  .lv-right{flex:0 1 auto;min-width:16vh} #lvNext{overflow:hidden;text-overflow:ellipsis} #lvClock{white-space:nowrap}

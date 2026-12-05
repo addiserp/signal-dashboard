@@ -15,8 +15,11 @@ To update the dashboard, replace `docs/index.html` and `app/src/main/assets/inde
 Not financial advice.
 
 ## 📊 Market grade tab (version 49+)
-A 0–100 **Bitcoin Daily Market Grade** from seven parts (trend 25%, flows 20%, derivatives & sentiment 15%, macro 15%,
-momentum 10%, cycle 10%, event risk 5%), with grade bands A–F that say which signals to take and at what size.
+Two numbers (rules v3): the **direction grade** (0–100: trend 30%, flows 25%, macro 20%, momentum 15%, event risk 10%)
+filters our signals through bands A–F; the **bottom score** (sentiment/funding/open interest 50%, cycle/MVRV 50%) shows how
+washed out the market is and never allows a long by itself. **Crash brake:** a daily close 8%+ down, 15%+ down over 7 days,
+or a live price 8%+ under the last close caps the direction grade at 20 (F) for that day and the next 3. **Reversal watch:**
+bottom score 80+ and the direction grade up 15+ in 7 days. Event types in `grade/manual.json`: fomc, cpi, market, incident, shock.
 - Engine: `grade/grade-core.js` (point rules) · tab: `grade/grade-view.js` · after editing either, run
   `python3 tools/add_grade.py docs/index.html` and copy `docs/index.html` to `app/src/main/assets/`.
 - The app fetches Binance, Fear & Greed and DefiLlama live. The **Daily Market Grade data** workflow

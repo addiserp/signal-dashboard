@@ -203,13 +203,14 @@ async function main() {
   for (let i = Math.max(250, n - BACKFILL); i < n; i++) {
     const { I, now } = inputsFor(R, i, manual, i === n - 1);
     const r = G.score(I, { now });
-    hist.push({ date: r.date, score: r.score, exact: +r.exact.toFixed(2), letter: r.letter, price: Math.round(I.price), unknown: r.unknown,
-      parts: Object.fromEntries(r.parts.map((p) => [p.key, Math.round(p.score)])) });
+    hist.push({ date: r.date, score: r.score, exact: +r.exact.toFixed(2), raw: +r.raw.toFixed(2), letter: r.letter, bottom: r.bottom,
+      ...(r.brake ? { brake: r.brake.why } : {}), price: Math.round(I.price), unknown: r.unknown,
+      parts: Object.fromEntries(r.all.map((p) => [p.key, Math.round(p.score)])) });
     if (i === n - 1) today = { I, r };
   }
   const { I, r } = today;
-  log(`grade ${r.date}: ${r.score} (${r.letter}, ${r.label}) · unknown inputs ${r.unknown}`);
-  for (const p of r.parts) log(`  ${p.name.padEnd(26)} ${String(Math.round(p.score)).padStart(3)} × ${p.weight}% = ${p.weighted.toFixed(2)}${p.unknown ? `  (${p.unknown} unknown)` : ""}`);
+  log(`grade ${r.date}: ${r.score} (${r.letter}, ${r.label})${r.brake ? ` · CRASH BRAKE (${r.brake.why}, raw ${r.raw.toFixed(1)})` : ""} · bottom score ${r.bottom} · unknown inputs ${r.unknown}`);
+  for (const p of r.all) log(`  ${p.name.padEnd(26)} ${String(Math.round(p.score)).padStart(3)} × ${p.weight}% ${p.group === "bottom" ? "(bottom)" : ""} = ${p.weighted.toFixed(2)}${p.unknown ? `  (${p.unknown} unknown)` : ""}`);
 
   // server inputs for the app: only what the browser cannot fetch itself
   const S = { updated: new Date().toISOString(), date: r.date, sources: {

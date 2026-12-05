@@ -5,7 +5,7 @@ between their markers, so after editing grade/*.js just run it again:
     python3 tools/add_grade.py docs/index.html
 then copy docs/index.html to app/src/main/assets/index.html.
 """
-import sys
+import os, sys
 p = sys.argv[1]
 s = open(p, encoding="utf-8").read()
 core = open("grade/grade-core.js", encoding="utf-8").read()
@@ -31,12 +31,12 @@ else:
         '        <button data-view="grade"><span class="lg">Market grade</span><span class="sm">Grade</span></button>\n')
     rep('<div id="signalsView">', '''<div id="gradeView" hidden>
   <section class="tv-card">
-    <div class="card-title">Bitcoin Daily Market Grade <small>0–100 from 7 parts · decides which signals to take and at what size</small></div>
+    <div class="card-title">Bitcoin Daily Market Grade <small>direction grade filters our signals · bottom score shows how washed out the market is</small></div>
     <div class="gr-score" id="grScore"><div class="msg">Loading…</div></div>
     <div class="msg" id="grMsg"></div>
   </section>
   <section class="tv-card">
-    <div class="card-title">Grade history <small>dashed lines = grade bands (80 / 60 / 40 / 20) · grey = BTC price</small></div>
+    <div class="card-title">Grade history <small>blue = direction grade (dashed lines = bands 80 / 60 / 40 / 20) · purple = bottom score · grey = BTC price</small></div>
     <div id="grChart"></div>
     <div class="msg" id="grChartEmpty" hidden>History appears after the "Daily Market Grade data" GitHub workflow has run once.</div>
   </section>
@@ -106,6 +106,22 @@ else:
     rep('document.querySelectorAll("#views button").forEach((b) => b.onclick = () => setView(b.dataset.view));',
         code + '\n\ndocument.querySelectorAll("#views button").forEach((b) => b.onclick = () => setView(b.dataset.view));')
 
+# ---------- v3 (direction grade + bottom score + crash brake): text and styles for pages built earlier ----------
+if ".gr-bot{" not in s:
+    s = s.replace("Bitcoin Daily Market Grade <small>0–100 from 7 parts · decides which signals to take and at what size</small>",
+                  "Bitcoin Daily Market Grade <small>direction grade filters our signals · bottom score shows how washed out the market is</small>")
+    s = s.replace("dashed lines = grade bands (80 / 60 / 40 / 20) · grey = BTC price", "blue = direction grade (dashed lines = bands 80 / 60 / 40 / 20) · purple = bottom score · grey = BTC price")
+    rep("  #grChart{height:300px;position:relative}\n", """  #grChart{height:300px;position:relative}
+  .gr-ring.sm{width:92px;height:92px} .gr-ring.sm b{font-size:28px}
+  .gr-bot{display:flex;gap:12px;align-items:center;flex:0 1 300px;min-width:240px;padding:10px 12px;border:1px solid var(--line);border-radius:12px}
+  .gr-bot b{display:block;font-size:15px;color:#c4b5fd} .gr-bot span{font-size:12px;color:var(--muted)}
+  .gr-brake{font-size:13px;font-weight:700;color:#fecaca;background:rgba(239,68,68,.14);border:1px solid #ef4444;border-radius:8px;padding:6px 10px}
+  .gr-rev{font-size:13px;font-weight:700;color:#bbf7d0;background:rgba(34,197,94,.12);border:1px solid #22c55e;border-radius:8px;padding:6px 10px}
+  .gr-grp td{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding-top:14px !important;border-bottom:1px solid var(--line)}
+  .gr-tot td{border-bottom:1px solid var(--line);background:rgba(255,255,255,.02)}
+""")
+
+LA, LB = "  /* ==== grade/live-grade.js ==== */", "  /* ==== end live grade ==== */"
 # ---------- live screen (?live=1): compact grade panel + ticker line, in the 4 live languages ----------
 if 'id="lvGrade"' not in s:
     import re
@@ -116,10 +132,36 @@ if 'id="lvGrade"' not in s:
     assert len(starts) == 4, len(starts)
     for lang, pos in reversed(list(zip(["en", "am", "ar", "om"], starts))):
         s = s[:pos] + "\n      " + LIVE_KEYS[lang] + s[pos:]
-    rep("  // every 5 minutes: check the whole rotation for new signals\n", LIVE_JS + "\n  // every 5 minutes: check the whole rotation for new signals\n")
+    rep("  // every 5 minutes: check the whole rotation for new signals\n", LA + "\n" + LIVE_JS + LB + "\n\n  // every 5 minutes: check the whole rotation for new signals\n")
     rep("    if (Date.now() - lastScan > 5 * 60e3) scanAll();\n",
         "    if (Date.now() - lastScan > 5 * 60e3) scanAll();\n    if (Date.now() - lvGradeAt > 5 * 60e3) lvGrade();\n")
     rep('T("mqLiq", { a: lq(above), b: lq(below) }), others.length', 'T("mqLiq", { a: lq(above), b: lq(below) }), lvGradeMq, others.length')
+
+
+# live grade code between markers: refreshed on every run (pages built before the markers get them here)
+LA, LB = "  /* ==== grade/live-grade.js ==== */", "  /* ==== end live grade ==== */"
+if 'id="lvGrade"' in s:
+    if LA not in s:
+        old = open("/tmp/old-live.js", encoding="utf-8").read() if os.path.exists("/tmp/old-live.js") else None
+        assert old and s.count(old) == 1, "old live grade block not found; rebuild from a clean page"
+        s = s.replace(old, LA + "\n" + LIVE_JS + LB + "\n")
+    else:
+        i, j = s.index(LA), s.index(LB) + len(LB)
+        s = s[:i] + LA + "\n" + LIVE_JS + LB + s[j:]
+    if "min-width:16vh" not in s:
+        rep("  .lv-gchip:empty{display:none}\n", "  .lv-gchip:empty{display:none}\n  .lv-right{flex:0 1 auto;min-width:16vh} #lvNext{overflow:hidden;text-overflow:ellipsis} #lvClock{white-space:nowrap}\n")
+    if ".lv-gchip.brk .gk" not in s:
+        rep("  .lv-gchip:empty{display:none}\n", "  .lv-gchip:empty{display:none}\n  .lv-gchip.brk .gk,.lv-gchip.brk .g7,.lv-gchip.brk .gn{display:none}\n")
+    if ".lv-gchip .gbrk{" not in s:
+        rep("  .lv-gchip:empty{display:none}\n", "  .lv-gchip:empty{display:none}\n  .lv-gchip .gbrk{color:#fff;background:#dc2626;border-radius:.5vh;padding:.2vh .8vh;font-size:1.5vh;font-weight:900;letter-spacing:.04em}\n")
+    import re as _re
+    if "mqBrake:" not in s:
+        # replace each language's grade key line (in order en, am, ar, om)
+        starts = [m.start() for m in _re.finditer(r"\n      gradeShort: ", s)]
+        assert len(starts) == 4
+        for lang, pos in reversed(list(zip(["en", "am", "ar", "om"], starts))):
+            end = s.index("\n", pos + 1)
+            s = s[:pos] + "\n      " + LIVE_KEYS[lang] + s[end:]
 
 open(p, "w", encoding="utf-8").write(s)
 print("ok", len(s))

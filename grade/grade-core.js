@@ -1,13 +1,18 @@
 // Daily Market Grade for Bitcoin (0–100), from the "Bitcoin Market Study & Daily Market Grade" doc.
-// Seven parts, each scored 0–100 by fixed point rules, then weighted:
-//   Trend 25% · Flows 20% · Derivatives & sentiment 15% · Macro 15% · Momentum 10% · Cycle 10% · Event risk 5%
+// Seven parts, each scored 0–100 by fixed point rules, split into two numbers (rules v3, Dec 2026):
+//   DIRECTION GRADE (filters signals): Trend 30% · Flows 25% · Macro 20% · Momentum 15% · Event risk 10%
+//   BOTTOM SCORE (how washed-out / cheap; never allows a long by itself): Derivatives & sentiment 50% · Cycle 50%
+//   CRASH BRAKE: a daily close 8%+ down, or 15%+ down over 7 days (or live price 8%+ under the last close) caps the
+//   direction grade at 20 (F) for that day and the next 3.
 // Rules v2 (Dec 2026): continuous scores — clamp + linear interpolation — so the grade moves smoothly instead of jumping.
 // An input we have no data for earns half of its points and is flagged, so a missing feed never swings the grade.
 // Used by the dashboard (Grade tab) and by grade/collect.mjs (daily GitHub job that stores the history).
 (function (root) {
   "use strict";
 
-  const WEIGHTS = { trend: 25, flows: 20, deriv: 15, macro: 15, momentum: 10, cycle: 10, events: 5 };
+  const WEIGHTS = { trend: 30, flows: 25, macro: 20, momentum: 15, events: 10 };          // direction grade
+  const BOTTOM_WEIGHTS = { deriv: 50, cycle: 50 };                                         // bottom score
+  const BRAKE = { day: -8, week: -15, days: 3, cap: 20 };
   const NAMES = {
     trend: "Trend", flows: "Flows", deriv: "Derivatives & sentiment", macro: "Macro",
     momentum: "Momentum", cycle: "Cycle position", events: "Event risk",
@@ -65,6 +70,17 @@
       I.priceChg7d = n > 7 ? (c[n - 1] / c[n - 8] - 1) * 100 : null;
       const r = rsiSeries(c);
       I.rsiD = r[n - 1]; I.rsiD3 = r[n - 4];
+      I.chg1d = (c[n - 1] / c[n - 2] - 1) * 100;
+      I.chg7d = n > 7 ? (c[n - 1] / c[n - 8] - 1) * 100 : null;
+      // crash brake: any trigger day within the last BRAKE.days + 1 closes (today included)
+      for (let j = n - 1; j >= Math.max(8, n - 1 - BRAKE.days); j--) {
+        const d1 = (c[j] / c[j - 1] - 1) * 100, d7 = (c[j] / c[j - 7] - 1) * 100;
+        if (d1 <= BRAKE.day || d7 <= BRAKE.week) {
+          I.brakeDay = new Date(daily[j].t * 1000).toISOString().slice(0, 10);
+          I.brakeWhy = d1 <= BRAKE.day ? `daily close ${d1.toFixed(1)}%` : `7 days ${d7.toFixed(1)}%`;
+          break;
+        }
+      }
     }
     if (weekly && weekly.length > 20) {
       const c = weekly.map((k) => k.c), n = c.length;
@@ -169,24 +185,37 @@
     let ev = null, label = "—";
     if (evs) {
       const t = (e) => Date.parse(e.date + (e.date.length <= 10 ? "T12:00:00Z" : ""));
-      const ahead = evs.filter((e) => e.type !== "incident" && t(e) >= now - 12 * 3600e3 && t(e) - now <= H48);
+      const ahead = evs.filter((e) => (e.type === "fomc" || e.type === "cpi" || e.type === "market") && t(e) >= now - 12 * 3600e3 && t(e) - now <= H48);
       const hack = evs.filter((e) => e.type === "incident" && t(e) <= now && now - t(e) <= H48);
-      ev = clamp(100 - 40 * ahead.length - (hack.length ? 75 : 0), 0, 100);
-      label = ahead.concat(hack).map((e) => e.name).join(" · ") || "nothing scheduled";
+      const shock = evs.filter((e) => e.type === "shock" && t(e) - 12 * 3600e3 <= now && now - t(e) <= 7 * 86400e3);
+      ev = clamp(100 - 40 * ahead.length - (hack.length || shock.length ? 75 : 0), 0, 100);
+      label = ahead.concat(hack, shock).map((e) => e.name).join(" · ") || "nothing scheduled";
     }
-    P.events = [item("Event risk: −40 per event in next 48 h, −75 after a hack", 100, ev, label)];
+    P.events = [item("Event risk: −40 per event in next 48 h, −75 for 48 h after a hack or 7 days after a shock", 100, ev, label)];
     for (const k in P) for (const x of P[k]) x.pts = r1(x.pts);
 
-    const parts = Object.keys(WEIGHTS).map((k) => {
-      const items = P[k];
-      const s = items.reduce((a, x) => a + x.pts, 0);
-      return { key: k, name: NAMES[k], weight: WEIGHTS[k], score: s, weighted: s * WEIGHTS[k] / 100, items, unknown: items.filter((x) => !x.known).length };
-    });
-    const total = parts.reduce((a, p) => a + p.weighted, 0);
+    const mk = (k, w, group) => {
+      const items = P[k], sc = items.reduce((a, x) => a + x.pts, 0);
+      return { key: k, name: NAMES[k], group, weight: w, score: sc, weighted: sc * w / 100, items, unknown: items.filter((x) => !x.known).length };
+    };
+    const parts = Object.keys(WEIGHTS).map((k) => mk(k, WEIGHTS[k], "direction"));
+    const bparts = Object.keys(BOTTOM_WEIGHTS).map((k) => mk(k, BOTTOM_WEIGHTS[k], "bottom"));
+    const raw = parts.reduce((a, p) => a + p.weighted, 0);
+    const bottom = bparts.reduce((a, p) => a + p.weighted, 0);
+
+    // crash brake: closed-candle trigger (today or the last 3 days) or live price 8%+ under the last close
+    let brake = null;
+    if (I.brakeDay) brake = { since: I.brakeDay, why: I.brakeWhy, live: false };
+    if (ok(I.liveChg) && I.liveChg <= BRAKE.day) brake = { since: "now", why: `live ${(+I.liveChg).toFixed(1)}% vs last close`, live: true };
+    const total = brake ? Math.min(raw, BRAKE.cap) : raw;
     const grade = Math.round(total);
     const b = BANDS.find((x) => grade >= x.min);
-    return { date: I.date, score: grade, exact: total, letter: b.letter, label: b.label, use: b.use, parts, unknown: parts.reduce((a, p) => a + p.unknown, 0) };
+    return { date: I.date, score: grade, exact: total, raw, letter: b.letter, label: b.label, use: b.use, brake,
+      bottom: Math.round(bottom), bottomExact: bottom, parts, bparts, all: parts.concat(bparts),
+      unknown: parts.concat(bparts).reduce((a, p) => a + p.unknown, 0) };
   }
+  // early sign of a turn: market washed out (bottom 80+) and the direction grade up 15+ in 7 days
+  const reversalWatch = (bottom, chg7) => bottom >= 80 && chg7 != null && chg7 >= 15;
 
   // ---------- data collection (browser and Node: pass a get(url) -> JSON) ----------
   const URLS = {
@@ -206,7 +235,11 @@
     const step = async (name, fn) => { try { await fn(); } catch (e) { errors[name] = String(e && e.message || e); } };
     let daily = null, weekly = null;
     await Promise.all([
-      step("daily", async () => { daily = closed(await get(URLS.daily)); }),
+      step("daily", async () => {
+        const raw = await get(URLS.daily); daily = closed(raw);
+        const last = raw[raw.length - 1];
+        if (last && last[6] >= Date.now()) I.livePrice = +last[4];   // the candle still forming = live price
+      }),
       step("weekly", async () => { weekly = closed(await get(URLS.weekly)); }),
       step("funding", async () => { const f = fundingZ(await get(URLS.funding)); if (f) { I.fundingZ = f.z; I.fundingDaily = f.daily; } }),
       step("oi", async () => {
@@ -225,6 +258,7 @@
       }),
     ]);
     Object.assign(I, fromCandles(daily, weekly));
+    if (ok(I.livePrice) && ok(I.price)) I.liveChg = (I.livePrice / I.price - 1) * 100;
     return { inputs: I, errors };
   }
 
@@ -236,7 +270,7 @@
     return I;
   }
 
-  const api = { WEIGHTS, NAMES, BANDS, URLS, sma, rsiSeries, fromCandles, fundingZ, score, collect, merge, SERVER_KEYS };
+  const api = { WEIGHTS, BOTTOM_WEIGHTS, BRAKE, reversalWatch, NAMES, BANDS, URLS, sma, rsiSeries, fromCandles, fundingZ, score, collect, merge, SERVER_KEYS };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.GradeCore = api;
 })(typeof window !== "undefined" ? window : globalThis);

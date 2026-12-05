@@ -198,6 +198,13 @@
   .gr-meta b{color:var(--text)} .gr-meta b.up{color:#22c55e} .gr-meta b.down{color:#ef4444}
   .gr-warn{font-size:12px;color:#f59e0b}
   #grChart{height:300px;position:relative}
+  .gr-ring.sm{width:92px;height:92px} .gr-ring.sm b{font-size:28px}
+  .gr-bot{display:flex;gap:12px;align-items:center;flex:0 1 300px;min-width:240px;padding:10px 12px;border:1px solid var(--line);border-radius:12px}
+  .gr-bot b{display:block;font-size:15px;color:#c4b5fd} .gr-bot span{font-size:12px;color:var(--muted)}
+  .gr-brake{font-size:13px;font-weight:700;color:#fecaca;background:rgba(239,68,68,.14);border:1px solid #ef4444;border-radius:8px;padding:6px 10px}
+  .gr-rev{font-size:13px;font-weight:700;color:#bbf7d0;background:rgba(34,197,94,.12);border:1px solid #22c55e;border-radius:8px;padding:6px 10px}
+  .gr-grp td{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding-top:14px !important;border-bottom:1px solid var(--line)}
+  .gr-tot td{border-bottom:1px solid var(--line);background:rgba(255,255,255,.02)}
   .gr-tbl td.r,.gr-tbl th.r{text-align:right}
   .gr-tbl tbody.gr-part{cursor:pointer}
   .gr-prow td{border-bottom:1px solid var(--line)}
@@ -355,6 +362,9 @@
   .lv-gchip .g7{font-size:1.4vh;color:#8a93a6;font-weight:600}
   .lv-gchip .g7 b.up{color:#4ade80} .lv-gchip .g7 b.dn{color:#f87171}
   .lv-gchip:empty{display:none}
+  .lv-right{flex:0 1 auto;min-width:16vh} #lvNext{overflow:hidden;text-overflow:ellipsis} #lvClock{white-space:nowrap}
+  .lv-gchip.brk .gk,.lv-gchip.brk .g7,.lv-gchip.brk .gn{display:none}
+  .lv-gchip .gbrk{color:#fff;background:#dc2626;border-radius:.5vh;padding:.2vh .8vh;font-size:1.5vh;font-weight:900;letter-spacing:.04em}
   body.lang-ar .lv-gchip .gs,body.lang-ar .lv-gchip .g7 b{unicode-bidi:isolate;direction:ltr}
   body.lang-am .lv-gchip .gk,body.lang-ar .lv-gchip .gk{letter-spacing:0;text-transform:none}
   .lv-tfh{margin-top:.7vh;font-size:1.2vh;color:#8a93a6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -743,12 +753,12 @@
 
 <div id="gradeView" hidden>
   <section class="tv-card">
-    <div class="card-title">Bitcoin Daily Market Grade <small>0–100 from 7 parts · decides which signals to take and at what size</small></div>
+    <div class="card-title">Bitcoin Daily Market Grade <small>direction grade filters our signals · bottom score shows how washed out the market is</small></div>
     <div class="gr-score" id="grScore"><div class="msg">Loading…</div></div>
     <div class="msg" id="grMsg"></div>
   </section>
   <section class="tv-card">
-    <div class="card-title">Grade history <small>dashed lines = grade bands (80 / 60 / 40 / 20) · grey = BTC price</small></div>
+    <div class="card-title">Grade history <small>blue = direction grade (dashed lines = bands 80 / 60 / 40 / 20) · purple = bottom score · grey = BTC price</small></div>
     <div id="grChart"></div>
     <div class="msg" id="grChartEmpty" hidden>History appears after the "Daily Market Grade data" GitHub workflow has run once.</div>
   </section>
@@ -4274,15 +4284,20 @@ function btModeVis() {
 
 /* ==== grade/grade-core.js + grade/grade-view.js (tools/add_grade.py) ==== */
 // Daily Market Grade for Bitcoin (0–100), from the "Bitcoin Market Study & Daily Market Grade" doc.
-// Seven parts, each scored 0–100 by fixed point rules, then weighted:
-//   Trend 25% · Flows 20% · Derivatives & sentiment 15% · Macro 15% · Momentum 10% · Cycle 10% · Event risk 5%
+// Seven parts, each scored 0–100 by fixed point rules, split into two numbers (rules v3, Dec 2026):
+//   DIRECTION GRADE (filters signals): Trend 30% · Flows 25% · Macro 20% · Momentum 15% · Event risk 10%
+//   BOTTOM SCORE (how washed-out / cheap; never allows a long by itself): Derivatives & sentiment 50% · Cycle 50%
+//   CRASH BRAKE: a daily close 8%+ down, or 15%+ down over 7 days (or live price 8%+ under the last close) caps the
+//   direction grade at 20 (F) for that day and the next 3.
 // Rules v2 (Dec 2026): continuous scores — clamp + linear interpolation — so the grade moves smoothly instead of jumping.
 // An input we have no data for earns half of its points and is flagged, so a missing feed never swings the grade.
 // Used by the dashboard (Grade tab) and by grade/collect.mjs (daily GitHub job that stores the history).
 (function (root) {
   "use strict";
 
-  const WEIGHTS = { trend: 25, flows: 20, deriv: 15, macro: 15, momentum: 10, cycle: 10, events: 5 };
+  const WEIGHTS = { trend: 30, flows: 25, macro: 20, momentum: 15, events: 10 };          // direction grade
+  const BOTTOM_WEIGHTS = { deriv: 50, cycle: 50 };                                         // bottom score
+  const BRAKE = { day: -8, week: -15, days: 3, cap: 20 };
   const NAMES = {
     trend: "Trend", flows: "Flows", deriv: "Derivatives & sentiment", macro: "Macro",
     momentum: "Momentum", cycle: "Cycle position", events: "Event risk",
@@ -4340,6 +4355,17 @@ function btModeVis() {
       I.priceChg7d = n > 7 ? (c[n - 1] / c[n - 8] - 1) * 100 : null;
       const r = rsiSeries(c);
       I.rsiD = r[n - 1]; I.rsiD3 = r[n - 4];
+      I.chg1d = (c[n - 1] / c[n - 2] - 1) * 100;
+      I.chg7d = n > 7 ? (c[n - 1] / c[n - 8] - 1) * 100 : null;
+      // crash brake: any trigger day within the last BRAKE.days + 1 closes (today included)
+      for (let j = n - 1; j >= Math.max(8, n - 1 - BRAKE.days); j--) {
+        const d1 = (c[j] / c[j - 1] - 1) * 100, d7 = (c[j] / c[j - 7] - 1) * 100;
+        if (d1 <= BRAKE.day || d7 <= BRAKE.week) {
+          I.brakeDay = new Date(daily[j].t * 1000).toISOString().slice(0, 10);
+          I.brakeWhy = d1 <= BRAKE.day ? `daily close ${d1.toFixed(1)}%` : `7 days ${d7.toFixed(1)}%`;
+          break;
+        }
+      }
     }
     if (weekly && weekly.length > 20) {
       const c = weekly.map((k) => k.c), n = c.length;
@@ -4444,24 +4470,37 @@ function btModeVis() {
     let ev = null, label = "—";
     if (evs) {
       const t = (e) => Date.parse(e.date + (e.date.length <= 10 ? "T12:00:00Z" : ""));
-      const ahead = evs.filter((e) => e.type !== "incident" && t(e) >= now - 12 * 3600e3 && t(e) - now <= H48);
+      const ahead = evs.filter((e) => (e.type === "fomc" || e.type === "cpi" || e.type === "market") && t(e) >= now - 12 * 3600e3 && t(e) - now <= H48);
       const hack = evs.filter((e) => e.type === "incident" && t(e) <= now && now - t(e) <= H48);
-      ev = clamp(100 - 40 * ahead.length - (hack.length ? 75 : 0), 0, 100);
-      label = ahead.concat(hack).map((e) => e.name).join(" · ") || "nothing scheduled";
+      const shock = evs.filter((e) => e.type === "shock" && t(e) - 12 * 3600e3 <= now && now - t(e) <= 7 * 86400e3);
+      ev = clamp(100 - 40 * ahead.length - (hack.length || shock.length ? 75 : 0), 0, 100);
+      label = ahead.concat(hack, shock).map((e) => e.name).join(" · ") || "nothing scheduled";
     }
-    P.events = [item("Event risk: −40 per event in next 48 h, −75 after a hack", 100, ev, label)];
+    P.events = [item("Event risk: −40 per event in next 48 h, −75 for 48 h after a hack or 7 days after a shock", 100, ev, label)];
     for (const k in P) for (const x of P[k]) x.pts = r1(x.pts);
 
-    const parts = Object.keys(WEIGHTS).map((k) => {
-      const items = P[k];
-      const s = items.reduce((a, x) => a + x.pts, 0);
-      return { key: k, name: NAMES[k], weight: WEIGHTS[k], score: s, weighted: s * WEIGHTS[k] / 100, items, unknown: items.filter((x) => !x.known).length };
-    });
-    const total = parts.reduce((a, p) => a + p.weighted, 0);
+    const mk = (k, w, group) => {
+      const items = P[k], sc = items.reduce((a, x) => a + x.pts, 0);
+      return { key: k, name: NAMES[k], group, weight: w, score: sc, weighted: sc * w / 100, items, unknown: items.filter((x) => !x.known).length };
+    };
+    const parts = Object.keys(WEIGHTS).map((k) => mk(k, WEIGHTS[k], "direction"));
+    const bparts = Object.keys(BOTTOM_WEIGHTS).map((k) => mk(k, BOTTOM_WEIGHTS[k], "bottom"));
+    const raw = parts.reduce((a, p) => a + p.weighted, 0);
+    const bottom = bparts.reduce((a, p) => a + p.weighted, 0);
+
+    // crash brake: closed-candle trigger (today or the last 3 days) or live price 8%+ under the last close
+    let brake = null;
+    if (I.brakeDay) brake = { since: I.brakeDay, why: I.brakeWhy, live: false };
+    if (ok(I.liveChg) && I.liveChg <= BRAKE.day) brake = { since: "now", why: `live ${(+I.liveChg).toFixed(1)}% vs last close`, live: true };
+    const total = brake ? Math.min(raw, BRAKE.cap) : raw;
     const grade = Math.round(total);
     const b = BANDS.find((x) => grade >= x.min);
-    return { date: I.date, score: grade, exact: total, letter: b.letter, label: b.label, use: b.use, parts, unknown: parts.reduce((a, p) => a + p.unknown, 0) };
+    return { date: I.date, score: grade, exact: total, raw, letter: b.letter, label: b.label, use: b.use, brake,
+      bottom: Math.round(bottom), bottomExact: bottom, parts, bparts, all: parts.concat(bparts),
+      unknown: parts.concat(bparts).reduce((a, p) => a + p.unknown, 0) };
   }
+  // early sign of a turn: market washed out (bottom 80+) and the direction grade up 15+ in 7 days
+  const reversalWatch = (bottom, chg7) => bottom >= 80 && chg7 != null && chg7 >= 15;
 
   // ---------- data collection (browser and Node: pass a get(url) -> JSON) ----------
   const URLS = {
@@ -4481,7 +4520,11 @@ function btModeVis() {
     const step = async (name, fn) => { try { await fn(); } catch (e) { errors[name] = String(e && e.message || e); } };
     let daily = null, weekly = null;
     await Promise.all([
-      step("daily", async () => { daily = closed(await get(URLS.daily)); }),
+      step("daily", async () => {
+        const raw = await get(URLS.daily); daily = closed(raw);
+        const last = raw[raw.length - 1];
+        if (last && last[6] >= Date.now()) I.livePrice = +last[4];   // the candle still forming = live price
+      }),
       step("weekly", async () => { weekly = closed(await get(URLS.weekly)); }),
       step("funding", async () => { const f = fundingZ(await get(URLS.funding)); if (f) { I.fundingZ = f.z; I.fundingDaily = f.daily; } }),
       step("oi", async () => {
@@ -4500,6 +4543,7 @@ function btModeVis() {
       }),
     ]);
     Object.assign(I, fromCandles(daily, weekly));
+    if (ok(I.livePrice) && ok(I.price)) I.liveChg = (I.livePrice / I.price - 1) * 100;
     return { inputs: I, errors };
   }
 
@@ -4511,7 +4555,7 @@ function btModeVis() {
     return I;
   }
 
-  const api = { WEIGHTS, NAMES, BANDS, URLS, sma, rsiSeries, fromCandles, fundingZ, score, collect, merge, SERVER_KEYS };
+  const api = { WEIGHTS, BOTTOM_WEIGHTS, BRAKE, reversalWatch, NAMES, BANDS, URLS, sma, rsiSeries, fromCandles, fundingZ, score, collect, merge, SERVER_KEYS };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.GradeCore = api;
 })(typeof window !== "undefined" ? window : globalThis);
@@ -4568,6 +4612,8 @@ async function grLoad(force) {
 }
 
 function grBand(score) { return GradeCore.BANDS.find((b) => score >= b.min); }
+function grBottomLabel(b) { return b >= 80 ? "Washed out" : b >= 60 ? "Getting cheap" : b >= 40 ? "Normal" : "Stretched"; }
+const grBottomOf = (h) => h.bottom ?? (h.parts && h.parts.deriv != null && h.parts.cycle != null ? Math.round((h.parts.deriv + h.parts.cycle) / 2) : null);
 
 function grRender() {
   const r = grState.res; if (!r) return;
@@ -4580,32 +4626,45 @@ function grRender() {
   const moved = h7 ? r.parts.map((p) => ({ p, d: Math.round(p.score) - (h7.parts[p.key] ?? Math.round(p.score)) }))
     .sort((a, b) => Math.abs(b.d) * b.p.weight - Math.abs(a.d) * a.p.weight)[0] : null;
 
+  const bl = grBottomLabel(r.bottom), rev = GradeCore.reversalWatch(r.bottom, chg);
+  const until = r.brake && r.brake.since !== "now" ? new Date(Date.parse(r.brake.since) + GradeCore.BRAKE.days * 86400e3).toISOString().slice(0, 10) : null;
   document.getElementById("grScore").innerHTML =
-    `<div class="gr-ring" style="--p:${r.score};--c:${col}"><b>${r.score}</b><small>/ 100</small></div>
+    `<div class="gr-ring" style="--p:${r.score};--c:${col}"><b>${r.score}</b><small>direction</small></div>
      <div class="gr-head">
        <div><span class="gr-letter" style="background:${col}">${r.letter}</span> <span class="gr-label">${r.label}</span></div>
        <div class="gr-use">${r.use}</div>
        <div class="gr-meta">
          <span>7-day change <b class="${chg > 0 ? "up" : chg < 0 ? "down" : ""}">${chg === null ? "—" : (chg > 0 ? "+" : "") + chg}</b></span>
          ${moved && moved.d ? `<span>Moved most: <b>${moved.p.name}</b> ${moved.d > 0 ? "+" : ""}${moved.d}</span>` : ""}
-         <span>Daily close ${r.date || "—"} · BTC ${I.price ? "$" + Math.round(I.price).toLocaleString("en-US") : "—"}</span>
+         <span>Daily close ${r.date || "—"} · BTC ${I.price ? "$" + Math.round(I.price).toLocaleString("en-US") : "—"}${I.livePrice ? ` · live $${Math.round(I.livePrice).toLocaleString("en-US")} (${I.liveChg > 0 ? "+" : ""}${(+I.liveChg).toFixed(1)}%)` : ""}</span>
        </div>
+       ${r.brake ? `<div class="gr-brake">⛔ Crash brake: ${r.brake.why}${r.brake.live ? "" : ` on ${r.brake.since}`} — direction grade capped at ${GradeCore.BRAKE.cap}${until ? ` until ${until}` : " while it lasts"}. ${r.raw > GradeCore.BRAKE.cap ? `Without the brake: ${Math.round(r.raw)}.` : "The grade is already below the cap."}</div>` : ""}
+       ${rev ? `<div class="gr-rev">↗ Reversal watch: the market is washed out (bottom score ${r.bottom}) and the direction grade rose ${chg} points in 7 days.</div>` : ""}
        ${r.unknown ? `<div class="gr-warn">${r.unknown} input${r.unknown > 1 ? "s" : ""} without data score half points — see the rows marked “no data”.</div>` : ""}
+     </div>
+     <div class="gr-bot" title="Sentiment, funding, open interest, MVRV and cycle timing. High = washed out / cheap. It never allows a long by itself.">
+       <div class="gr-ring sm" style="--p:${r.bottom};--c:#a78bfa"><b>${r.bottom}</b><small>bottom</small></div>
+       <div><b>${bl}</b><span>How washed out the market is: high = cheap, not safe. Never allows a long by itself.</span></div>
      </div>`;
 
-  // parts table
-  const rows = r.parts.map((p) => {
+  // parts table: direction grade, then bottom score
+  const prow = (p) => {
     const pc = grBand(Math.round(p.score)).letter;
     const items = p.items.map((x) => `<tr class="gr-item"><td>${x.label}${x.known ? "" : ' <span class="gr-nd">no data</span>'}</td><td>${x.value ?? "—"}</td><td class="r">${Math.round(x.pts)} / ${x.max}</td></tr>`).join("");
+    const barc = p.group === "bottom" ? "#a78bfa" : GR_COLORS[pc];
     return `<tbody class="gr-part${grState.open[p.key] ? " open" : ""}" data-k="${p.key}">
       <tr class="gr-prow"><td><span class="gr-caret">▸</span> ${p.name}</td><td>${p.weight}%</td>
-        <td><div class="gr-bar"><i style="width:${p.score}%;background:${GR_COLORS[pc]}"></i></div><span class="gr-ps">${Math.round(p.score)}</span></td>
+        <td><div class="gr-bar"><i style="width:${p.score}%;background:${barc}"></i></div><span class="gr-ps">${Math.round(p.score)}</span></td>
         <td class="r">${p.weighted.toFixed(2)}</td></tr>
       <tr class="gr-items"><td colspan="4"><table class="gr-sub"><tbody>${items}</tbody></table></td></tr></tbody>`;
-  }).join("");
+  };
+  const grp = (t) => `<tbody><tr class="gr-grp"><td colspan="4">${t}</td></tr></tbody>`;
   document.getElementById("grParts").innerHTML =
-    `<table class="tt gr-tbl"><thead><tr><th>Part</th><th>Weight</th><th>Score</th><th class="r">Points</th></tr></thead>${rows}
-     <tfoot><tr><td><b>Total</b></td><td>100%</td><td></td><td class="r"><b>${r.exact.toFixed(2)}</b></td></tr></tfoot></table>`;
+    `<table class="tt gr-tbl"><thead><tr><th>Part</th><th>Weight</th><th>Score</th><th class="r">Points</th></tr></thead>
+     ${grp("Direction grade — filters our signals")}${r.parts.map(prow).join("")}
+     <tbody><tr class="gr-tot"><td><b>Direction grade</b></td><td>100%</td><td>${r.brake ? `<span class="gr-nd" style="border-color:#ef4444;color:#ef4444">crash brake: capped at ${GradeCore.BRAKE.cap}</span>` : ""}</td><td class="r"><b>${r.exact.toFixed(2)}</b>${r.brake ? ` <small style="color:var(--muted)">(${r.raw.toFixed(2)})</small>` : ""}</td></tr></tbody>
+     ${grp("Bottom score — how washed out the market is")}${r.bparts.map(prow).join("")}
+     <tbody><tr class="gr-tot"><td><b>Bottom score</b></td><td>100%</td><td></td><td class="r"><b>${r.bottomExact.toFixed(2)}</b></td></tr></tbody></table>`;
   document.querySelectorAll("#grParts .gr-prow").forEach((tr) => tr.onclick = () => {
     const tb = tr.parentElement, k = tb.dataset.k; grState.open[k] = !grState.open[k]; tb.classList.toggle("open", grState.open[k]);
   });
@@ -4628,8 +4687,8 @@ function grChart() {
   const el = document.getElementById("grChart");
   const hist = grState.hist.slice();
   const r = grState.res;
-  if (r && r.date && !hist.some((h) => h.date === r.date)) hist.push({ date: r.date, score: r.score, price: Math.round(grState.inputs.price || 0) });
-  else if (r && r.date) hist[hist.findIndex((h) => h.date === r.date)] = { ...hist.find((h) => h.date === r.date), score: r.score };
+  if (r && r.date && !hist.some((h) => h.date === r.date)) hist.push({ date: r.date, score: r.score, bottom: r.bottom, price: Math.round(grState.inputs.price || 0) });
+  else if (r && r.date) hist[hist.findIndex((h) => h.date === r.date)] = { ...hist.find((h) => h.date === r.date), score: r.score, bottom: r.bottom };
   document.getElementById("grChartEmpty").hidden = hist.length > 1;
   if (typeof LightweightCharts === "undefined" || hist.length < 2) return;
   if (!grState.chart) {
@@ -4640,7 +4699,9 @@ function grChart() {
     });
     grState.price = grState.chart.addLineSeries({ priceScaleId: "left", color: "rgba(138,147,166,.55)", lineWidth: 1, priceLineVisible: false, lastValueVisible: false,
       priceFormat: { type: "price", precision: 0, minMove: 1 } });
-    grState.line = grState.chart.addLineSeries({ color: "#4c8dff", lineWidth: 2, priceLineVisible: false, title: "Grade",
+    grState.bot = grState.chart.addLineSeries({ color: "rgba(167,139,250,.8)", lineWidth: 1, lineStyle: 2, priceLineVisible: false, title: "Bottom",
+      priceFormat: { type: "price", precision: 0, minMove: 1 }, autoscaleInfoProvider: () => ({ priceRange: { minValue: 0, maxValue: 100 } }) });
+    grState.line = grState.chart.addLineSeries({ color: "#4c8dff", lineWidth: 2, priceLineVisible: false, title: "Direction",
       priceFormat: { type: "price", precision: 0, minMove: 1 },
       autoscaleInfoProvider: () => ({ priceRange: { minValue: 0, maxValue: 100 } }) });
     [[80, "#16a34a"], [60, "#4ade80"], [40, "#94a3b8"], [20, "#f59e0b"]].forEach(([v, c]) =>
@@ -4649,6 +4710,7 @@ function grChart() {
   const t = (d) => Math.floor(Date.parse(d) / 1000);
   grState.line.setData(hist.map((h) => ({ time: t(h.date), value: h.score, color: GR_COLORS[grBand(h.score).letter] })));
   grState.price.setData(hist.filter((h) => h.price).map((h) => ({ time: t(h.date), value: h.price })));
+  grState.bot.setData(hist.filter((h) => grBottomOf(h) != null).map((h) => ({ time: t(h.date), value: grBottomOf(h) })));
   grState.chart.timeScale().fitContent();
 }
 /* ==== end grade ==== */
@@ -4700,7 +4762,7 @@ if (LIVE_MODE) (function liveMode() {
   const I18N = {
     en: {
       live: "● LIVE", nextLang: "🌐 {l} from {t} EAT", schedH: "🌐 Live language schedule (EAT): ", sell: "🔴 SELL SIGNAL", sellBanner: "🔔 SELL SIGNAL", sellPlain: "SELL SIGNAL", aplusSell: "⭐ A+ SELL SETUP", inShort: "IN A SHORT", mqInShort: "in a short, stop {p}", sellShort: "🔴 SELL", inShortShort: "in a short", above50: "▲ Daily close above its 50-day average · watching for BUYS", below50: "▼ Daily close below its 50-day average · watching for SELLS", below50No: "BELOW 50-DAY · buys only, no signals", tfRowH: "Every timeframe · checks agreeing on the last closed candle", tfRowN: "n/4 = checks agreeing on each timeframe's last closed candle · alerts use 4H only", pending: "⏳ {x}: breaking now · confirms at the {t} EAT close", nfa: "⚠ NOT FINANCIAL ADVICE", dxyH: "DXY · U.S. Dollar Index · reference", vixH: "VIX · Fear index · reference",
-      gradeShort: "BTC grade", gradeH: "Bitcoin market grade", g7: "7d", mqGrade: "Bitcoin market grade {s}/100 ({g} · {l}) — {u}", gA: "Strong bullish", gB: "Bullish", gC: "Neutral", gD: "Bearish", gF: "Strong bearish", uA: "Longs at full size", uB: "Longs favoured", uC: "Neutral · half size", uD: "Shorts favoured", uF: "Shorts only",
+      brake: "CRASH BRAKE", mqBrake: "crash brake on: a fast drop caps the grade, no new longs", gradeShort: "BTC grade", gradeH: "Bitcoin market grade", g7: "7d", mqGrade: "Bitcoin market grade {s}/100 ({g} · {l}) — {u}", gA: "Strong bullish", gB: "Bullish", gC: "Neutral", gD: "Bearish", gF: "Strong bearish", uA: "Longs at full size", uB: "Longs favoured", uC: "Neutral · half size", uD: "Shorts favoured", uF: "Shorts only",
       phaseH: "Market phase · funding · open interest", scoreH: "📒 addis-4H Signals · paper results since {d}", anaH: "Chart analysis", tag: "ANALYSIS",
       loading: "Loading…", loadingSym: "Loading {s}…", slogan: "Charts never lie", sub: "SUBSCRIBE", subbed: "SUBSCRIBED ✓", notif: "🔔 Notifications on · see every new live",
       noHist: "Not enough history for {s}.", aplus: "⭐ A+ BUY SETUP", buy: "🟢 BUY SIGNAL", buyBanner: "🔔 BUY SIGNAL", buyPlain: "BUY SIGNAL", inLong: "IN A LONG",
@@ -4720,7 +4782,7 @@ if (LIVE_MODE) (function liveMode() {
     },
     am: {
       live: "● ቀጥታ", nextLang: "🌐 {l} ከ{t} EAT ጀምሮ", schedH: "🌐 የቀጥታ ስርጭት የቋንቋ ፕሮግራም (EAT)፦ ", sell: "🔴 የሽያጭ ምልክት", sellBanner: "🔔 የሽያጭ ምልክት", sellPlain: "የሽያጭ ምልክት", aplusSell: "⭐ A+ የሽያጭ ዕድል", inShort: "በሽያጭ ንግድ ውስጥ", mqInShort: "በሽያጭ ንግድ ውስጥ፣ ማቆሚያ {p}", sellShort: "🔴 ሽያጭ", inShortShort: "በሽያጭ ውስጥ", above50: "▲ የቀን መዝጊያ ከ50-ቀን አማካይ በላይ · የግዢ ምልክት እንጠብቃለን", below50: "▼ የቀን መዝጊያ ከ50-ቀን አማካይ በታች · የሽያጭ ምልክት እንጠብቃለን", below50No: "ከ50-ቀን በታች · ግዢ ብቻ፣ ምልክት የለም", tfRowH: "በየጊዜ ክፈፉ · በመጨረሻው የተዘጋ ሻማ የሚስማሙ ፍተሻዎች", tfRowN: "n/4 = በየጊዜ ክፈፉ የመጨረሻ የተዘጋ ሻማ የሚስማሙ ፍተሻዎች · ማንቂያዎች 4H ብቻ", pending: "⏳ {x}፦ አሁን እየሰበረ ነው · በ{t} EAT መዝጊያ ይረጋገጣል", nfa: "⚠ የፋይናንስ ምክር አይደለም", dxyH: "DXY · የአሜሪካ ዶላር ኢንዴክስ · ለማጣቀሻ", vixH: "VIX · የገበያ ፍርሃት ኢንዴክስ · ለማጣቀሻ",
-      gradeShort: "የBTC ደረጃ", gradeH: "የቢትኮይን የገበያ ደረጃ", g7: "7 ቀን", mqGrade: "የቢትኮይን የገበያ ደረጃ {s}/100 ({g} · {l}) — {u}", gA: "በጣም ወደ ላይ", gB: "ወደ ላይ", gC: "ገለልተኛ", gD: "ወደ ታች", gF: "በጣም ወደ ታች", uA: "ግዢ በሙሉ መጠን", uB: "ግዢ ይመረጣል", uC: "ገለልተኛ · ግማሽ መጠን", uD: "ሽያጭ ይመረጣል", uF: "ሽያጭ ብቻ",
+      brake: "የውድቀት ፍሬን", mqBrake: "የውድቀት ፍሬን በርቷል፦ ፈጣን ውድቀት ደረጃውን ገድቦታል፣ አዲስ ግዢ የለም", gradeShort: "የBTC ደረጃ", gradeH: "የቢትኮይን የገበያ ደረጃ", g7: "7 ቀን", mqGrade: "የቢትኮይን የገበያ ደረጃ {s}/100 ({g} · {l}) — {u}", gA: "በጣም ወደ ላይ", gB: "ወደ ላይ", gC: "ገለልተኛ", gD: "ወደ ታች", gF: "በጣም ወደ ታች", uA: "ግዢ በሙሉ መጠን", uB: "ግዢ ይመረጣል", uC: "ገለልተኛ · ግማሽ መጠን", uD: "ሽያጭ ይመረጣል", uF: "ሽያጭ ብቻ",
       phaseH: "የገበያ ምዕራፍ · ፈንዲንግ · ክፍት ውሎች", scoreH: "📒 addis-4H Signals · የሙከራ ውጤቶች ከ{d} ጀምሮ", anaH: "የቻርት ትንተና", tag: "ትንተና",
       loading: "በመጫን ላይ…", loadingSym: "{s} በመጫን ላይ…", slogan: "ቻርቶች አይዋሹም", sub: "ሰብስክራይብ", subbed: "ተመዝግበዋል ✓", notif: "🔔 ማሳወቂያ በርቷል · ምንም ቀጥታ ስርጭት አያምልጥዎ",
       noHist: "ለ{s} በቂ ታሪካዊ መረጃ የለም።", aplus: "⭐ A+ የግዢ ዕድል", buy: "🟢 የግዢ ምልክት", buyBanner: "🔔 የግዢ ምልክት", buyPlain: "የግዢ ምልክት", inLong: "በግዢ ንግድ ውስጥ",
@@ -4740,7 +4802,7 @@ if (LIVE_MODE) (function liveMode() {
     },
     ar: {
       live: "● مباشر", nextLang: "🌐 {l} من الساعة {t} EAT", schedH: "🌐 جدول لغات البث المباشر (بتوقيت EAT): ", sell: "🔴 إشارة بيع", sellBanner: "🔔 إشارة بيع", sellPlain: "إشارة بيع", aplusSell: "⭐ فرصة بيع A+", inShort: "في صفقة بيع", mqInShort: "في صفقة بيع، وقف الخسارة {p}", sellShort: "🔴 بيع", inShortShort: "في صفقة بيع", above50: "▲ الإغلاق اليومي فوق متوسط 50 يوماً · نترقب إشارات الشراء", below50: "▼ الإغلاق اليومي تحت متوسط 50 يوماً · نترقب إشارات البيع", below50No: "تحت متوسط 50 يوماً · شراء فقط، لا إشارات", tfRowH: "كل إطار زمني · الفحوص المتوافقة على آخر شمعة مغلقة", tfRowN: "n/4 = الفحوص المتوافقة على آخر شمعة مغلقة لكل إطار · التنبيهات على 4H فقط", pending: "⏳ {x}: يحدث الآن · يتأكد عند إغلاق الساعة {t} EAT", nfa: "⚠ ليست نصيحة مالية", dxyH: "DXY · مؤشر الدولار الأمريكي · للمرجعية", vixH: "VIX · مؤشر الخوف · للمرجعية",
-      gradeShort: "تقييم BTC", gradeH: "تقييم سوق البيتكوين", g7: "7 أيام", mqGrade: "تقييم سوق البيتكوين {s}/100 ({g} · {l}) — {u}", gA: "صعودي قوي", gB: "صعودي", gC: "محايد", gD: "هبوطي", gF: "هبوطي قوي", uA: "شراء بالحجم الكامل", uB: "الشراء مفضّل", uC: "محايد · نصف الحجم", uD: "البيع مفضّل", uF: "بيع فقط",
+      brake: "مكابح الانهيار", mqBrake: "مكابح الانهيار مفعّلة: هبوط سريع يحدّ التقييم، لا صفقات شراء جديدة", gradeShort: "تقييم BTC", gradeH: "تقييم سوق البيتكوين", g7: "7 أيام", mqGrade: "تقييم سوق البيتكوين {s}/100 ({g} · {l}) — {u}", gA: "صعودي قوي", gB: "صعودي", gC: "محايد", gD: "هبوطي", gF: "هبوطي قوي", uA: "شراء بالحجم الكامل", uB: "الشراء مفضّل", uC: "محايد · نصف الحجم", uD: "البيع مفضّل", uF: "بيع فقط",
       phaseH: "مرحلة السوق · التمويل · العقود المفتوحة", scoreH: "📒 addis-4H Signals · نتائج تجريبية منذ {d}", anaH: "تحليل الرسم البياني", tag: "تحليل",
       loading: "جارٍ التحميل…", loadingSym: "جارٍ تحميل {s}…", slogan: "الرسوم البيانية لا تكذب", sub: "اشترك", subbed: "مشترك ✓", notif: "🔔 الإشعارات مفعّلة · لا تفوّت أي بث مباشر",
       noHist: "لا توجد بيانات تاريخية كافية لـ {s}.", aplus: "⭐ فرصة شراء A+", buy: "🟢 إشارة شراء", buyBanner: "🔔 إشارة شراء", buyPlain: "إشارة شراء", inLong: "في صفقة شراء",
@@ -4760,7 +4822,7 @@ if (LIVE_MODE) (function liveMode() {
     },
     om: {
       live: "● KALLATTII", nextLang: "🌐 {l} sa'aatii {t} EAT irraa", schedH: "🌐 Sagantaa afaanii kallattii (EAT): ", sell: "🔴 MALLATTOO GURGURTAA", sellBanner: "🔔 MALLATTOO GURGURTAA", sellPlain: "MALLATTOO GURGURTAA", aplusSell: "⭐ CARRAA GURGURTAA A+", inShort: "GURGURTAA KEESSA JIRA", mqInShort: "gurgurtaa keessa, dhaabbii {p}", sellShort: "🔴 GURGURTAA", inShortShort: "gurgurtaa keessa", above50: "▲ Cufaan guyyaa giddugala guyyaa-50 ol · mallattoo bittaa eegaa jirra", below50: "▼ Cufaan guyyaa giddugala guyyaa-50 gadi · mallattoo gurgurtaa eegaa jirra", below50No: "GUYYAA-50 GADI · bittaa qofa, mallattoon hin jiru", tfRowH: "Yeroo hunda · qorannoowwan shaamaa cufame dhumaa irratti walii galan", tfRowN: "n/4 = qorannoowwan shaamaa cufame dhumaa irratti walii galan · beeksisni 4H qofa", pending: "⏳ {x}: amma cabaa jira · cufamuu {t} EAT irratti mirkanaa'a", nfa: "⚠ GORSA FAAYINAANSII MITI", dxyH: "DXY · Indeeksii Doolaara Ameerikaa · wabii", vixH: "VIX · Indeeksii sodaa · wabii",
-      gradeShort: "Sadarkaa BTC", gradeH: "Sadarkaa gabaa Bitcoin", g7: "Guyyaa 7", mqGrade: "Sadarkaa gabaa Bitcoin {s}/100 ({g} · {l}) — {u}", gA: "Ol ka'aa cimaa", gB: "Ol ka'aa", gC: "Giddugaleessa", gD: "Gad bu'aa", gF: "Gad bu'aa cimaa", uA: "Bittaa guutuudhaan", uB: "Bittaatu filatama", uC: "Giddugaleessa · walakkaa", uD: "Gurgurtaatu filatama", uF: "Gurgurtaa qofa",
+      brake: "DHAABBII KUFAATII", mqBrake: "dhaabbiin kufaatii hojii irra jira: kufaatiin saffisaa sadarkaa daangessa, bittaa haaraa hin jiru", gradeShort: "Sadarkaa BTC", gradeH: "Sadarkaa gabaa Bitcoin", g7: "Guyyaa 7", mqGrade: "Sadarkaa gabaa Bitcoin {s}/100 ({g} · {l}) — {u}", gA: "Ol ka'aa cimaa", gB: "Ol ka'aa", gC: "Giddugaleessa", gD: "Gad bu'aa", gF: "Gad bu'aa cimaa", uA: "Bittaa guutuudhaan", uB: "Bittaatu filatama", uC: "Giddugaleessa · walakkaa", uD: "Gurgurtaatu filatama", uF: "Gurgurtaa qofa",
       phaseH: "Sadarkaa gabaa · funding · open interest", scoreH: "📒 addis-4H Signals · bu'aa yaalii erga {d} as", anaH: "Xiinxala chaartii", tag: "XIINXALA",
       loading: "Fe'amaa jira…", loadingSym: "{s} fe'amaa jira…", slogan: "Chaartiin hin sobu", sub: "GALMAA'I", subbed: "GALMAA'AME ✓", notif: "🔔 Beeksisni banameera · kallattii haaraa hunda ilaali",
       noHist: "{s}f seenaan gahaan hin jiru.", aplus: "⭐ CARRAA BITTAA A+", buy: "🟢 MALLATTOO BITTAA", buyBanner: "🔔 MALLATTOO BITTAA", buyPlain: "MALLATTOO BITTAA", inLong: "BITTAA KEESSA JIRA",
@@ -5133,6 +5195,7 @@ if (LIVE_MODE) (function liveMode() {
     $("lvPhase").innerHTML = rows.join("") + `<div class="lv-phnote">${T("phNote")}</div>`;
   }
 
+  /* ==== grade/live-grade.js ==== */
   // Bitcoin Daily Market Grade: badge in the top bar + a line in the ticker (same engine and 5-minute cache as the Market grade tab)
   let lvGradeAt = 0, lvGradeMq = "";
   const GCOL = { A: "#16a34a", B: "#4ade80", C: "#94a3b8", D: "#f59e0b", F: "#ef4444" };
@@ -5141,12 +5204,16 @@ if (LIVE_MODE) (function liveMode() {
     try {
       const st = await grCompute(), r = st.res, c = grChange7(), el = $("lvGrade");
       el.style.setProperty("--gc", GCOL[r.letter]);
+      el.classList.toggle("brk", !!r.brake);   // brake on: drop the label and 7-day number to make room
       el.innerHTML = `<span class="gk">${T("gradeShort")}</span><span class="gb">${r.letter}</span><span class="gs">${r.score}<small>/100</small></span>`
         + `<span class="gn">${T("g" + r.letter)}</span>`
-        + (c == null ? "" : `<span class="g7">${T("g7")} <b class="${c > 0 ? "up" : c < 0 ? "dn" : ""}">${(c > 0 ? "+" : "") + c}</b></span>`);
-      lvGradeMq = T("mqGrade", { s: r.score, g: r.letter, l: T("g" + r.letter), u: T("u" + r.letter) });
+        + (c == null ? "" : `<span class="g7">${T("g7")} <b class="${c > 0 ? "up" : c < 0 ? "dn" : ""}">${(c > 0 ? "+" : "") + c}</b></span>`)
+        + (r.brake ? `<span class="gbrk">⛔ ${T("brake")}</span>` : "");
+      lvGradeMq = T("mqGrade", { s: r.score, g: r.letter, l: T("g" + r.letter), u: T("u" + r.letter) })
+        + (r.brake ? " — ⛔ " + T("mqBrake") : "");
     } catch (e) { /* keep the last grade; the badge stays hidden until the first one loads */ }
   }
+  /* ==== end live grade ==== */
 
   // every 5 minutes: check the whole rotation for new signals
   async function scanAll() {
