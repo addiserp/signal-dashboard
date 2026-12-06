@@ -6,5 +6,5 @@ After=network-online.target
 
 [Service]
 Type=oneshot
-WorkingDirectory=%h/addis4h-etf
-ExecStart=/usr/bin/python3 %h/addis4h-etf/etf_sync.py
+WorkingDirectory=%h/addis4h-etf/signal-dashboard/tools/etf-sync
+ExecStart=/usr/bin/python3 %h/addis4h-etf/signal-dashboard/tools/etf-sync/etf_sync.py
