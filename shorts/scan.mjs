@@ -152,7 +152,7 @@ for (const u of U) {
       events: evs, position,
       paper: u.live ? { n: paper.n, wins: paper.wins, total: paper.total, open: paper.open ? paper.open.r : null } : null,
       chg7: d7 ? (d.price - d7.c) / d7.c * 100 : null, weekEvents: week,
-      daily: d.daily.slice(-90).map((x) => [x.t, +x.o.toPrecision(8), +x.h.toPrecision(8), +x.l.toPrecision(8), +x.c.toPrecision(8)]),
+      daily: d.daily.slice(-260).map((x) => [x.t, +x.o.toPrecision(8), +x.h.toPrecision(8), +x.l.toPrecision(8), +x.c.toPrecision(8)]),
       candles: d.c.slice(-48).map((x) => [x.t, +x.o.toPrecision(8), +x.h.toPrecision(8), +x.l.toPrecision(8), +x.c.toPrecision(8)]),
     };
     out.symbols.push(s);

@@ -14,13 +14,15 @@ Specs: a Short spec (hook + scenes) or a weekly spec (make_weekly.py: slides wit
 """
 import asyncio, json, os, re, sys
 
-CTA = {"am": {"cta-youtube": "ለዕለታዊ የገበያ መረጃ ሰብስክራይብ ያድርጉ። ቻርት አይዋሽም።",
-              "cta-tiktok": "ለዕለታዊ የገበያ መረጃ ይከተሉን። ቻርት አይዋሽም።"}}
+CTA = {"am": {"cta-youtube": "ሰብስክራይብ ያድርጉ። ቻርት አይዋሽም።",
+              "cta-tiktok": "ይከተሉን። ቻርት አይዋሽም።"}}
 
 if sys.argv[1] != "--make":
     spec = json.load(open(sys.argv[1]))
     if "slides" in spec:   # weekly long video: one clip per slide
         lines = {str(i): s["voice"] for i, s in enumerate(spec["slides"])}
+        if spec.get("lang") == "am" and (not spec["slides"] or spec["slides"][-1].get("type") != "end"):
+            lines["end"] = "ለዕለታዊ የፎር ኤች ስካን አዲስ ፎር ኤችን ይከተሉ። ቻርት አይዋሽም።"   # the end slide make_weekly.py adds
     else:
         lines = {"hook": spec["hook"]["voice"], **{str(i): s["voice"] for i, s in enumerate(spec["scenes"])}}
         lines.update(spec.get("cta_voice") or CTA.get(spec.get("lang", "en"), {}))

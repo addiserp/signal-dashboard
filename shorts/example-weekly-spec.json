@@ -1,0 +1,22 @@
+{
+ "slug": "sunday-2026-12-13-weekly-en",
+ "lang": "en",
+ "week_label": "7–13 DEC 2026",
+ "mood": "neutral",
+ "thumb": {"title_html": "BTC <span class=\"y\">+15%</span><br>WEEK", "sub_html": "Fed hike · CPI · next week", "image": "W-BTCUSDT",
+           "cover_title_html": "THE WEEK<br><span class=\"y\">IN 6 MIN</span>"},
+ "slides": [
+  {"type": "title", "chapter": "Intro", "title_html": "The week in <span class=\"y\">6 minutes</span>", "sub_html": "Bitcoin · gold · stocks · our signals<br>and what's next week", "image": "W-BTCUSDT",
+   "voice": "Welcome to the Addis four H weekly. In six minutes: what moved this week, how our signals did, and what to watch next week."},
+  {"type": "table", "chapter": "Past week", "kicker": "PAST WEEK", "title_html": "The week in <span class=\"y\">numbers</span>",
+   "head": ["Market", "Price", "Week", "Trend"], "rows": [["BTC", "$46,942", "<span style=\"color:#4ade80\">+3.1%</span>", "below 50-day"]],
+   "src": "Prices: Binance / Yahoo Finance via the 4H scan", "voice": "Here is the week in numbers. Bitcoin ..."},
+  {"type": "bullets", "chapter": "Past week", "kicker": "PAST WEEK", "title_html": "Fed <span class=\"y\">hikes</span>", "bullets": ["Rate +0.25 pt to 4.00–4.25%", "CPI: ..."],
+   "image": "BTCUSDT-4h-dxy", "src": "Sources: ...", "voice": "..."},
+  {"type": "chart", "chapter": "Bitcoin", "kicker": "BITCOIN", "title_html": "Bitcoin <span class=\"y\">daily</span>", "image": "W-BTCUSDT",
+   "caption_html": "Daily close below its 50-day average → only SELL setups count", "voice": "..."},
+  {"type": "bullets", "chapter": "Our signals", "kicker": "addis-4H Signals", "title_html": "Honest <span class=\"y\">results</span>",
+   "bullets": ["BTC short closed <b style=\"color:#4ade80\">+3.78R</b>", "ETH short closed <b style=\"color:#f87171\">−0.34R</b>", "Paper since 28 Nov: 4 trades · +1.38R"], "voice": "..."},
+  {"type": "bullets", "chapter": "Next week", "kicker": "NEXT WEEK", "title_html": "What to <span class=\"y\">watch</span>", "bullets": ["Tue: ...", "Wed: ..."], "src": "Sources: ...", "voice": "..."}
+ ]
+}

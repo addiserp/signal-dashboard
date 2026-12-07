@@ -62,7 +62,7 @@ if use_voice and vdir:   # ready-made clips (any format ffmpeg reads), resampled
                 return np.frombuffer(raw, dtype=np.float32).astype(np.float64)
         raise SystemExit(f"missing voice clip {key}.mp3 in {vdir}")
     vclips["hook"] = load("hook")
-    if len(vclips["hook"]) / VSR > 4.2: raise SystemExit(f'hook voice too long ({len(vclips["hook"]) / VSR:.1f}s > 4.2s): shorten it')
+    if len(vclips["hook"]) / VSR > 5.0: raise SystemExit(f'hook voice too long ({len(vclips["hook"]) / VSR:.1f}s > 5.0s): shorten it')
     for i, s in enumerate(spec["scenes"]):
         vclips[i] = load(str(i)); s["seconds"] = max(5, math.ceil(len(vclips[i]) / VSR + 0.8))
     for k2 in CTA_VOICE: vclips["cta-" + k2] = load("cta-" + k2)
@@ -197,33 +197,36 @@ def part(png, d, fin):
        "-c:v", "libx264", "-crf", "20", "-preset", "veryfast", "-pix_fmt", "yuv420p", "-r", "30", tmp)
     os.replace(tmp, fin); return fin
 parts = [part(os.path.join(work, f"s{i}.png"), d, os.path.join(work, f"p{i}.mp4")) for i, d in enumerate(durs, 1)]
-total = sum(durs) + 5
+import math as _m
+cta_d = {k: max(5, _m.ceil(len(vclips["cta-" + k]) / VSR + 0.8)) if use_voice else 5 for k in ("youtube", "tiktok")}   # end card fits its voice
+total = sum(durs) + max(cta_d.values())
 if mood:
     mw = os.path.join(work, f"music-{mood}.wav")
     subprocess.run([sys.executable, os.path.join(HERE, "music.py"), mood, str(total + 1), mw], check=True); music, mstart = mw, 0
 for kind in ("youtube", "tiktok"):
-    ps = parts + [part(os.path.join(work, f"cta-{kind}.png"), 5, os.path.join(work, f"cta-{kind}.mp4"))]
+    tk = sum(durs) + cta_d[kind]
+    ps = parts + [part(os.path.join(work, f"cta-{kind}.png"), cta_d[kind], os.path.join(work, f"cta-{kind}.mp4"))]
     lst = os.path.join(work, f"list-{kind}.txt"); open(lst, "w").write("".join(f"file '{p}'\n" for p in ps))
     joined = os.path.join(work, f"joined-{kind}.mp4"); ff("-f", "concat", "-safe", "0", "-i", lst, "-c", "copy", joined)
     o = os.path.join(out, f'{spec["slug"]}-short-{kind}.mp4')
     if use_voice:
         import soundfile as sf
-        v = np.zeros(int((total + 1) * VSR)); t0 = 0
-        for key, d in zip(["hook"] + list(range(len(spec["scenes"]))) + ["cta-" + kind], durs + [5]):
+        v = np.zeros(int((tk + 1) * VSR)); t0 = 0
+        for key, d in zip(["hook"] + list(range(len(spec["scenes"]))) + ["cta-" + kind], durs + [cta_d[kind]]):
             c = vclips[key]; i0 = int((t0 + 0.35) * VSR); v[i0:i0 + len(c)] += c[: len(v) - i0]; t0 += d
-        v = v[: int(total * VSR)]; v /= np.abs(v).max() / 0.9
+        v = v[: int(tk * VSR)]; v /= np.abs(v).max() / 0.9
         vw = os.path.join(work, f"voice-{kind}.wav"); sf.write(vw, v, VSR)
         if music:
             ff("-i", joined, "-i", vw, "-ss", str(mstart), "-i", music, "-filter_complex",
-               f"[1:a]aresample=44100,pan=stereo|c0=c0|c1=c0,asplit=2[v][vk];[2:a]aresample=44100,volume=0.22,afade=t=out:st={total - 2.5}:d=2.5[m];"
+               f"[1:a]aresample=44100,pan=stereo|c0=c0|c1=c0,asplit=2[v][vk];[2:a]aresample=44100,volume=0.22,afade=t=out:st={tk - 2.5}:d=2.5[m];"
                f"[m][vk]sidechaincompress=threshold=0.05:ratio=6:attack=20:release=400[md];[md][v]amix=inputs=2:normalize=0,alimiter=limit=0.95,loudnorm=I=-14:TP=-1.5:LRA=11,aresample=44100[a]",
-               "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "-t", str(total), o + ".tmp.mp4")
+               "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "-t", str(tk), o + ".tmp.mp4")
         else:
             ff("-i", joined, "-i", vw, "-filter_complex", "[1:a]aresample=44100,pan=stereo|c0=c0|c1=c0,loudnorm=I=-14:TP=-1.5:LRA=11,aresample=44100[a]",
-               "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "-t", str(total), o + ".tmp.mp4")
+               "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "-t", str(tk), o + ".tmp.mp4")
     elif music:
         ff("-i", joined, "-ss", str(mstart), "-i", music, "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-af",
-           f"afade=t=in:st=0:d=1,afade=t=out:st={total - 2.5}:d=2.5,volume=0.85", "-c:a", "aac", "-b:a", "160k", "-t", str(total), o + ".tmp.mp4")
+           f"afade=t=in:st=0:d=1,afade=t=out:st={tk - 2.5}:d=2.5,volume=0.85", "-c:a", "aac", "-b:a", "160k", "-t", str(tk), o + ".tmp.mp4")
     else:
         ff("-i", joined, "-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo", "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "128k", "-shortest", o + ".tmp.mp4")
     os.replace(o + ".tmp.mp4", o)

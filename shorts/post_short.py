@@ -6,6 +6,8 @@ Usage:  python3 post_short.py DIR
   <slug>-thumbnail-youtube.png and meta.json:
     {"slug": "thursday-2026-11-26", "title": "BTC BOUNCES · Thu 26 Nov 2026 | Addis 4H #Shorts",
      "caption": "... #Addis4H ... Not financial advice", "sources": ["https://...", ...], "tags": ["bitcoin", ...]}
+  Weekly long video (make_weekly.py): add "long": true and "duration": seconds — the files are then <slug>-youtube.mp4,
+  <slug>-tiktok.mp4 and <slug>-thumbnail-youtube.png, and the YouTube link is a normal watch link.
 
 Environment (GitHub secrets / variables). A platform whose secrets are missing is skipped, not an error.
   YouTube: YT_CLIENT_ID, YT_CLIENT_SECRET, YT_REFRESH_TOKEN; YT_PRIVACY (public | unlisted | private, default public)
@@ -19,6 +21,8 @@ import json, os, sys, time, urllib.error, urllib.parse, urllib.request
 D = sys.argv[1]
 meta = json.load(open(os.path.join(D, "meta.json")))
 slug = meta["slug"]
+LONG = bool(meta.get("long"))
+VID = {k: os.path.join(D, f"{slug}-{k}.mp4" if LONG else f"{slug}-short-{k}.mp4") for k in ("youtube", "tiktok")}
 env = lambda k, d=None: (os.environ.get(k) or d)
 failed = []
 
@@ -51,7 +55,7 @@ def youtube():
     _, _, tok = http("POST", "https://oauth2.googleapis.com/token",
                      {"client_id": cid, "client_secret": sec, "refresh_token": rt, "grant_type": "refresh_token"})
     auth = {"Authorization": "Bearer " + tok["access_token"]}
-    video = os.path.join(D, f"{slug}-short-youtube.mp4"); size = os.path.getsize(video)
+    video = VID["youtube"]; size = os.path.getsize(video)
     body = {"snippet": {"title": meta["title"][:100], "description": description()[:4900],
                         "tags": meta.get("tags", []), "categoryId": "25"},   # 25 = News & Politics
             "status": {"privacyStatus": env("YT_PRIVACY", "public"), "selfDeclaredMadeForKids": False}}
@@ -60,7 +64,7 @@ def youtube():
     loc = hdr.get("Location") or hdr.get("location")
     _, _, v = http("PUT", loc, raw=open(video, "rb").read(), headers={**auth, "Content-Type": "video/mp4"})
     vid = v["id"]
-    print(f"YouTube: uploaded https://youtube.com/shorts/{vid} (privacy {v.get('status', {}).get('privacyStatus')})")
+    print(f"YouTube: uploaded https://youtube.com/{'watch?v=' if LONG else 'shorts/'}{vid} (privacy {v.get('status', {}).get('privacyStatus')})")
     if v.get("status", {}).get("privacyStatus") == "private" and env("YT_PRIVACY", "public") != "private":
         print("YouTube: the video is PRIVATE — the Google Cloud project is not audited yet; make it public in YouTube Studio")
     thumb = os.path.join(D, f"{slug}-thumbnail-youtube.png")
@@ -89,16 +93,24 @@ def tiktok():
     opts = info.get("data", {}).get("privacy_level_options", [])
     want = env("TIKTOK_PRIVACY", "SELF_ONLY")
     privacy = want if want in opts else ("SELF_ONLY" if "SELF_ONLY" in opts else (opts or [want])[0])
-    video = os.path.join(D, f"{slug}-short-tiktok.mp4"); size = os.path.getsize(video)
+    video = VID["tiktok"]; size = os.path.getsize(video)
     title = meta["caption"][:2200]
+    mx = info.get("data", {}).get("max_video_post_duration_sec")
+    if mx and meta.get("duration") and meta["duration"] > mx:
+        raise SystemExit(f"the video is {meta['duration']} s but this TikTok account may post at most {mx} s — post it by hand or shorten it")
+    # TikTok: one chunk up to 64 MB; bigger files in 10 MB chunks (the last chunk takes the remainder)
+    CH = size if size <= 64 * 1024 * 1024 else 10 * 1024 * 1024
+    n_ch = max(1, size // CH)
     _, _, init = http("POST", "https://open.tiktokapis.com/v2/post/publish/video/init/", {
         "post_info": {"title": title, "privacy_level": privacy, "disable_duet": False, "disable_comment": False,
                       "disable_stitch": False, "video_cover_timestamp_ms": 1000},
-        "source_info": {"source": "FILE_UPLOAD", "video_size": size, "chunk_size": size, "total_chunk_count": 1}}, auth)
+        "source_info": {"source": "FILE_UPLOAD", "video_size": size, "chunk_size": CH, "total_chunk_count": n_ch}}, auth)
     d = init.get("data", {})
     if "upload_url" not in d: raise SystemExit(f"TikTok init failed: {init}")
-    http("PUT", d["upload_url"], raw=open(video, "rb").read(),
-         headers={"Content-Type": "video/mp4", "Content-Range": f"bytes 0-{size - 1}/{size}"})
+    data = open(video, "rb").read()
+    for i in range(n_ch):
+        a = i * CH; b = size if i == n_ch - 1 else a + CH
+        http("PUT", d["upload_url"], raw=data[a:b], headers={"Content-Type": "video/mp4", "Content-Range": f"bytes {a}-{b - 1}/{size}"})
     for _ in range(30):
         time.sleep(10)
         _, _, st = http("POST", "https://open.tiktokapis.com/v2/post/publish/status/fetch/", {"publish_id": d["publish_id"]}, auth)
