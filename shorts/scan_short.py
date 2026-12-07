@@ -85,20 +85,30 @@ rev_html, rev_voice = [], []
 for s in sorted(scan["symbols"], key=lambda x: not x["live"]):   # live symbols first
     for e in s["events"]:
         if e["type"] == "signal":
-            rev_html.append(f'{"🟢" if e["dir"] > 0 else "🔻"} {s["label"]} {"BUY" if e["dir"] > 0 else "SELL"} signal at {fmt(e["price"])}{" ⭐ A+" if e.get("aplus") else ""}{"" if s["live"] else " <span style=\"color:#94a3b8\">(scan only)</span>"}')
+            rev_html.append(f'{"🟢" if e["dir"] > 0 else "🔻"} {s["label"]} {"BUY" if e["dir"] > 0 else "SELL"} signal at {fmt(e["price"])}{" ⭐ A+" if e.get("aplus") else ""}{"" if s["live"] else " <span style=\"color:#94a3b8;font-size:30px;white-space:nowrap\">scan only</span>"}')
             rev_voice.append(f'{SPOKEN.get(s["label"], s["label"])} gave a {"buy" if e["dir"] > 0 else "sell"} signal')
         elif e["type"] == "exit":
             r = e.get("r") or 0
-            rev_html.append(f'{"✅" if r > 0 else "🔴"} {s["label"]} stop hit · <b style="color:{"#4ade80" if r > 0 else "#f87171"}">{r:+.2f}R</b>{"" if s["live"] else " <span style=\"color:#94a3b8\">(scan only)</span>"}')
+            rev_html.append(f'{"✅" if r > 0 else "🔴"} {s["label"]} stop hit · <b style="color:{"#4ade80" if r > 0 else "#f87171"}">{r:+.2f}R</b>{"" if s["live"] else " <span style=\"color:#94a3b8;font-size:30px;white-space:nowrap\">scan only</span>"}')
             rev_voice.append(f'{SPOKEN.get(s["label"], s["label"])} hit its stop, {"plus" if r >= 0 else "minus"} {say_num(abs(r))} R')
 opens = [s for s in scan["symbols"] if s["position"] and s["live"]]
 for s in opens:
     p = s["position"]
     rev_html.append(f'📒 {s["label"]} in a {"long" if p["dir"] > 0 else "short"} · {p["r"]:+.2f}R · stop {fmt(p["stop"])}')
 pp = scan["paper"]
-paper_line = f'Paper results since {dt.date.fromisoformat(scan["liveSince"]).strftime("%-d %b")}: <b>{pp["n"]}</b> closed trades · {pp["wins"]} wins · <b style="color:{"#4ade80" if pp["total"] >= 0 else "#f87171"}">{pp["total"]:+.2f}R</b>'
+paper_line = f'Paper results since {dt.date.fromisoformat(scan["liveSince"]).strftime("%-d %b")}: <b>{pp["n"]}</b> closed trades · {pp["wins"]} win{"" if pp["wins"] == 1 else "s"} · <b style="color:{"#4ade80" if pp["total"] >= 0 else "#f87171"}">{pp["total"]:+.2f}R</b>'
 if not rev_voice: rev_voice.append("No new signals in the past twenty-four hours")
 review_voice = ". ".join(rev_voice[:2]) + f'. Paper results: {"plus" if pp["total"] >= 0 else "minus"} {say_num(abs(pp["total"]))} R.'
+
+# hook lead: a live signal or stop-out of the past 24 h is the day's story when nothing is close to a signal
+lead = ""
+for s in scan["symbols"]:
+    if not s["live"]: continue
+    for e in s["events"]:
+        if e["type"] == "exit" and not lead:
+            lead = f'{s["label"]} {"long" if e["dir"] > 0 else "short"} closed <b style="color:{"#4ade80" if (e.get("r") or 0) >= 0 else "#f87171"}">{(e.get("r") or 0):+.2f}R</b>'
+        if e["type"] == "signal":
+            lead = f'{s["label"]} {"BUY" if e["dir"] > 0 else "SELL"} signal fired'
 
 # ---------- spec ----------
 gen = dt.datetime.fromisoformat(scan["generated"].replace("Z", "+00:00")) + dt.timedelta(hours=3)   # Addis Ababa
@@ -125,7 +135,7 @@ def pick_scene(s):
 spec = {
     "slug": gen.strftime("%A").lower() + "-" + gen.strftime("%Y-%m-%d") + "-scan", "day": day, "date": date,
     "hook": {"title_html": '4H <span class="y">SCAN</span>',
-             "sub_html": f'Closest to a signal today:<br><b style="color:#fff">{p1["label"]} {p1["n"]}/4</b> · watching for {"buys" if p1["side"] > 0 else "sells"}',
+             "sub_html": (f'📒 {lead}<br>' if lead else "") + f'Closest to a signal: <b style="color:#fff">{p1["label"]} {p1["n"]}/4</b>' + ("" if lead else f' · watching for {"buys" if p1["side"] > 0 else "sells"}'),
              "chart": f'SCAN-{p1["name"]}', "voice": "Today's four H scan."},
     "scenes": [
         {"type": "scan", "pill": "📡 addis-4H Signals · scan", "pill_class": "blu", "title_html": 'Closest to a <span class="y">signal</span>',
