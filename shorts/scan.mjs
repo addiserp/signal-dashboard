@@ -23,11 +23,13 @@ const now = Math.floor(Date.now() / 1000), DAY = 86400, TF = 4 * 3600;
 // universe: kind "coin" (Binance spot, 24/7), "gold" (PAXGUSDT, 200-day, buys only), "stock" (Yahoo, US session 4H, buys only)
 // live: the symbol is in the live alert system (alerts/config.json); the others are scanned with the same rule but are not traded
 const COINS = (process.env.SCAN_COINS || "BTC,ETH,SOL,BNB,XRP,DOGE,ADA,AVAX,LINK,ZEC").split(",");
-const STOCKS = (process.env.SCAN_STOCKS || "QQQ,SPY,NVDA,TSLA,AAPL,MSFT,META,MSTR").split(",");
+// SCAN_STOCKS=none and SCAN_GOLD=0: crypto only (weekends — gold and US stocks are closed)
+const STOCKS = (process.env.SCAN_STOCKS || "QQQ,SPY,NVDA,TSLA,AAPL,MSFT,META,MSTR").split(",").filter((x) => x && x !== "none");
+const GOLD = process.env.SCAN_GOLD !== "0";
 const liveCfg = Object.fromEntries(cfg.symbols.filter((s) => s.enabled).map((s) => [s.name, s]));
 const U = [
   ...COINS.map((c) => { const name = c + "USDT", L = liveCfg[name]; return { name, label: c, kind: "coin", src: name, sides: L ? L.sides || "long" : "both", live: !!L }; }),
-  { name: "PAXGUSDT", label: "GOLD", kind: "gold", src: "PAXGUSDT", sides: "long", live: !!liveCfg["Gold (XAU)"] },
+  ...(GOLD ? [{ name: "PAXGUSDT", label: "GOLD", kind: "gold", src: "PAXGUSDT", sides: "long", live: !!liveCfg["Gold (XAU)"] }] : []),
   ...STOCKS.map((s) => ({ name: s, label: s, kind: "stock", src: s, sides: "long", live: false })),
 ];
 
@@ -131,6 +133,9 @@ for (const u of U) {
     const level = dir > 0 ? hi : lo;
     const ref24 = u.kind === "stock" ? d.prevClose : (d.c.find((x) => x.t + TF > now - DAY) || d.c[K]).o;
     const exitR = (e) => { const t = res.trades.find((x) => x.exitT === e.t && x.dir === e.dir); return t ? D.netR(t, d.fee) : e.r; };
+    const evMap = (e) => ({ type: e.type, t: e.t, dir: e.dir, price: e.price, stop: e.stop, r: e.type === "exit" ? exitR(e) : undefined, aplus: !!e.aplus });
+    const week = res.events.filter((e) => e.t + TF > now - 7 * DAY && ["signal", "exit"].includes(e.type)).map(evMap);
+    const d7 = d.daily.filter((x) => x.t + DAY <= now - 6 * DAY).slice(-1)[0];   // last daily close a week ago
     const evs = res.events.filter((e) => e.t + TF > now - DAY && ["signal", "filled", "skipped", "exit"].includes(e.type))
       .map((e) => ({ type: e.type, t: e.t, dir: e.dir, price: e.price, stop: e.stop, r: e.type === "exit" ? exitR(e) : undefined, aplus: !!e.aplus, checks: e.checks ? CHECKS.filter((c) => e.checks[c]).map((c) => NAMES[c]) : undefined }));
     const p = res.position;
@@ -146,6 +151,8 @@ for (const u of U) {
       signalNow: !!res.pending,
       events: evs, position,
       paper: u.live ? { n: paper.n, wins: paper.wins, total: paper.total, open: paper.open ? paper.open.r : null } : null,
+      chg7: d7 ? (d.price - d7.c) / d7.c * 100 : null, weekEvents: week,
+      daily: d.daily.slice(-90).map((x) => [x.t, +x.o.toPrecision(8), +x.h.toPrecision(8), +x.l.toPrecision(8), +x.c.toPrecision(8)]),
       candles: d.c.slice(-48).map((x) => [x.t, +x.o.toPrecision(8), +x.h.toPrecision(8), +x.l.toPrecision(8), +x.c.toPrecision(8)]),
     };
     out.symbols.push(s);

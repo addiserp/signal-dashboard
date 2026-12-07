@@ -8,8 +8,11 @@ on:
         description: "coins (Binance spot, USDT pairs)"
         default: "BTC,ETH,SOL,BNB,XRP,DOGE,ADA,AVAX,LINK,ZEC"
       stocks:
-        description: "US stocks / ETFs (Yahoo)"
+        description: "US stocks / ETFs (Yahoo); none = crypto only (weekends)"
         default: "QQQ,SPY,NVDA,TSLA,AAPL,MSFT,META,MSTR"
+      gold:
+        description: "1 = include gold (PAXGUSDT), 0 = not (weekends)"
+        default: "1"
 permissions:
   contents: write
 jobs:
@@ -25,6 +28,7 @@ jobs:
         env:
           SCAN_COINS: ${{ github.event.inputs.coins }}
           SCAN_STOCKS: ${{ github.event.inputs.stocks }}
+          SCAN_GOLD: ${{ github.event.inputs.gold }}
         run: node shorts/scan.mjs
       - name: Save scan.json to the "scan" branch
         run: |
