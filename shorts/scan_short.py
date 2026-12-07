@@ -148,7 +148,7 @@ def build(L):
     paper_line = (f'ከ{since.day} {MON_AM[since.month - 1]} ጀምሮ የወረቀት ውጤት: <b>{pp["n"]}</b> ንግዶች · {pp["wins"]} ትርፍ · ' if am else
                   f'Paper results since {since.strftime("%-d %b")}: <b>{pp["n"]}</b> closed trades · {pp["wins"]} win{"" if pp["wins"] == 1 else "s"} · ') + f'<b style="color:{col(pp["total"])}">{pp["total"]:+.2f}R</b>'
     if not rev_voice: rev_voice.append("ባለፉት ሃያ አራት ሰዓታት አዲስ ሲግናል የለም" if am else "No new signals in the past twenty-four hours")
-    review_voice = ("። ".join(rev_voice[:2]) + f'። የወረቀት ውጤት፦ {"ፕላስ" if pp["total"] >= 0 else "ማይነስ"} {num(abs(pp["total"]))} አር።') if am else \
+    review_voice = ("። ".join(rev_voice[:1]) + f'። የወረቀት ውጤት፦ {"ፕላስ" if pp["total"] >= 0 else "ማይነስ"} {num(abs(pp["total"]))} አር።') if am else \
                    (". ".join(rev_voice[:2]) + f'. Paper results: {"plus" if pp["total"] >= 0 else "minus"} {num(abs(pp["total"]))} R.')
 
     def need(s):
@@ -161,7 +161,7 @@ def build(L):
         chk = " ".join(f"✅ {x}" for x in ok) + (" " if ok and no else "") + " ".join(f"❌ {x}" for x in no)
         if am:
             v_ok = (am_list([CHECK_AM[x] for x in ok]) + (" ተስማምተዋል። " if len(ok) > 1 else " ተስማምቷል። ")) if ok else ""
-            voice = f'{nm(s)}፦ {v_ok}ለ{"መግዛት" if s["side"] > 0 else "መሸጥ"} ሲግናል የፎር ኤች ሻማ ከ{num(s["level"])} {"በላይ" if s["side"] > 0 else "በታች"} መዝጋት አለበት።'
+            voice = f'{nm(s)}፦ {v_ok}የፎር ኤች ሻማ ከ{num(s["level"])} {"በላይ" if s["side"] > 0 else "በታች"} መዝጋት አለበት።'
         else:
             v_ok = (", ".join(ok[:-1]) + " and " + ok[-1] if len(ok) > 1 else ok[0]) if ok else ""
             voice = f'{nm(s)}: {"" if not ok else v_ok + (" agree" if len(ok) > 1 else " agrees") + ". "}It needs a four H close {"above" if s["side"] > 0 else "below"} {num(s["level"])} for a {side_word(s)} signal.'
@@ -176,7 +176,7 @@ def build(L):
     near = "ለሲግናል የቀረበ" if am else "Closest to a signal"
     watch = (f'{"BUY" if p1["side"] > 0 else "SELL"} ይጠበቃል') if am else f'watching for {"buys" if p1["side"] > 0 else "sells"}'
     if am:
-        tv = f'ለሲግናል የቀረበው {nm(rows[0])} ነው፤ ከአራት ፍተሻ {am_int(rows[0]["n"])}።' + (f' ቀጥሎ {nm(rows[1])} እና {nm(rows[2])}።' if len(rows) > 2 else "")
+        tv = f'ለሲግናል የቀረበው {nm(rows[0])}፤ ከአራት {am_int(rows[0]["n"])}።' + (f' ቀጥሎ {nm(rows[1])} እና {nm(rows[2])}።' if len(rows) > 2 else "")
     else:
         tv = f'Closest to a signal: {nm(rows[0])}, {words_int(rows[0]["n"])} of four checks' + (f', then {nm(rows[1])} and {nm(rows[2])}.' if len(rows) > 2 else ".")
     how = {"type": "text", "pill": "📡 addis-4H Signals", "pill_class": "blu",
@@ -185,7 +185,7 @@ def build(L):
                          if am else
                          "1️⃣ Breakout: a 4H candle closes above the 20-candle high (sells: below the low)<br>2️⃣ Trend lines agree<br>3️⃣ Volume above average<br>4️⃣ Oscillators: Buy / Sell<br><br>Side: above the 50-day average → buys only · below → sells only"),
            "src": ("ወርቅ: BUY ብቻ፣ ከ200-ቀን አማካይ በላይ · አክሲዮኖች: BUY ብቻ" if am else "Gold: buys only, above its 200-day · stocks: buys only"),
-           "voice": ("አራቱም ፍተሻዎች በተዘጋ የፎር ኤች ሻማ ላይ ሲስማሙ ብቻ ሲግናል ይሰጣል። አቅጣጫውን የሃምሳ ቀን አማካይ ይወስናል።" if am else
+           "voice": ("ሲግናል የሚሰጠው አራቱም ፍተሻዎች ሲስማሙ ብቻ ነው።" if am else
                      "A signal needs all four checks on a closed four H candle. The fifty day average sets the side.")}
     day = DAY_AM[gen.strftime("%A")] if am else gen.strftime("%A").upper()
     date = f'{gen.day} {MON_AM[gen.month - 1]} {gen.year}' if am else gen.strftime("%-d %b %Y").upper()

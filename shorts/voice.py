@@ -47,7 +47,7 @@ if engine == "mms":
             torch.manual_seed(7)
             with torch.no_grad():
                 y = m(**tok(ur.romanize_string(p) if ur else p, return_tensors="pt")).waveform[0].numpy()
-            audio += [y, np.zeros(int(sr * 0.28), dtype=np.float32)]
+            audio += [y, np.zeros(int(sr * 0.2), dtype=np.float32)]
         a = np.concatenate(audio[:-1]) if audio else np.zeros(sr // 2, dtype=np.float32)
         wf.write(os.path.join(out, f"{k}.wav"), sr, (a / max(1e-6, np.abs(a).max()) * 0.9).astype(np.float32))
         print(f"{k}: ok {len(a) / sr:.1f}s", flush=True)
