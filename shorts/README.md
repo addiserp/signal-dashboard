@@ -8,8 +8,22 @@
 
 ## Schedule
 
-- **Monday — weekly recap** (the routine below), kept short: ~30 s, one main story, 3 scenes (news · Bitcoin · addis-4H Signals).
-- **Tuesday–Sunday — 4H Scan** (next section): which markets are closest to an addis-4H Signal, and an honest review of the past 24 h.
+- **Monday — weekly recap** (the routine below), kept short: ~30 s, one main story, 3 scenes (news · Bitcoin · addis-4H Signals), in **English and Amharic** (next section).
+- **Tuesday–Sunday — 4H Scan** (optional, not scheduled for now): which markets are closest to an addis-4H Signal, and an honest review of the past 24 h.
+
+## Amharic version (every recap is made in English + Amharic)
+
+1. Copy the English spec to `spec-am.json`: set `"lang": "am"`, `"slug": "<slug>-am"` (English: `<slug>-en`), `"day": "ሰኞ"`,
+   `"date": "14 ዲሴምበር 2026"`, and translate every title/sub/pill/caption/voice/thumb text to Amharic. Keep prices, %, levels and the
+   check names (Breakout · Trend lines · Volume · Oscillators — as on the Live panel) exactly as in English. Voice lines: numbers as
+   Amharic words ("አርባ ስድስት ሺህ ዘጠኝ መቶ"), hook ≤ ~4 s. The badge and end card switch to Amharic automatically (`lang`), and
+   Amharic text uses the bundled Noto Sans Ethiopic font (`fonts/`).
+2. Voice (Microsoft neural, female `am-ET-MekdesNeural`): `python3 shorts/voice.py spec-am.json > lines.json`, then
+   `gh api -X POST repos/addiserp/signal-dashboard/actions/workflows/voice.yml/dispatches -f ref=main -f "inputs[lines]=$(cat lines.json)"`;
+   when it is done: `git fetch origin +refs/heads/voice:refs/remotes/origin/voice && git archive refs/remotes/origin/voice | tar -x -C VOICE_DIR`.
+3. Build: `python3 shorts/make_short.py spec-am.json SNAPS_DIR OUT_DIR --voice-dir VOICE_DIR --mood <same as English>`.
+4. Post each language separately: push the English files + meta.json to `shorts` and run Post Short; then push the Amharic files +
+   their meta.json (Amharic title/caption, `#Amharic #Ethiopia` tags) and run Post Short again — a new upload, not a rerun.
 
 ## 4H Scan Short (Tue–Sun)
 
