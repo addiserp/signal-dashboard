@@ -82,7 +82,7 @@ for s in {x["name"]: x for x in rows + picks}.values(): chart(s)
 # ---------- review of the past 24 hours ----------
 lab = {s["name"]: s["label"] for s in scan["symbols"]}
 rev_html, rev_voice = [], []
-for s in scan["symbols"]:
+for s in sorted(scan["symbols"], key=lambda x: not x["live"]):   # live symbols first
     for e in s["events"]:
         if e["type"] == "signal":
             rev_html.append(f'{"🟢" if e["dir"] > 0 else "🔻"} {s["label"]} {"BUY" if e["dir"] > 0 else "SELL"} signal at {fmt(e["price"])}{" ⭐ A+" if e.get("aplus") else ""}{"" if s["live"] else " <span style=\"color:#94a3b8\">(scan only)</span>"}')

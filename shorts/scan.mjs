@@ -92,7 +92,7 @@ async function stock(sym) {
   const dy = await yahoo(sym, "1d", "2y");
   // a daily bar is known after that day's close (next 00:00 UTC)
   const daily = dy.bars.map((x) => ({ ...x, t: dayUTC(x.t) })).filter((x) => x.t + DAY <= now);
-  return { c, price: dy.meta.regularMarketPrice || h1[h1.length - 1].c, prevClose: dy.meta.chartPreviousClose, daily, fee: { feePct: 0.02, fundingPct: 0 } };
+  return { c, price: dy.meta.regularMarketPrice || h1[h1.length - 1].c, prevClose: dy.bars.length > 1 ? dy.bars[dy.bars.length - 2].c : dy.meta.chartPreviousClose, daily, fee: { feePct: 0.02, fundingPct: 0 } };
 }
 
 function smaAt(daily, n, t) {   // N-day average and close of the last daily candle closed by time t
@@ -153,8 +153,8 @@ for (const u of U) {
     console.log(`${u.label.padEnd(5)} ${u.kind.padEnd(5)} ${String(+d.price.toPrecision(6)).padStart(10)} ${s.chg24 >= 0 ? "+" : ""}${s.chg24.toFixed(2)}% | ${trendLen}-day ${tr ? (tr.above ? "above" : "below") : "?"} → ${s.watching} | ${s.n}/4 now (${CHECKS.map((c) => tick(last.ok[c]) + NAMES[c]).join(" ")}${s.aplus ? " ⭐A+" : ""}) · day ${s.dayN.join("→")} | next ${side < 0 ? "close below" : "close above"} ${+level.toPrecision(6)} (${s.levelDistPct >= 0 ? "+" : ""}${s.levelDistPct.toFixed(2)}%)${position ? ` | IN A ${position.dir > 0 ? "LONG" : "SHORT"} entry ${+position.entry.toPrecision(6)} stop ${+position.stop.toPrecision(6)} ${position.r >= 0 ? "+" : ""}${position.r.toFixed(2)}R` : ""}${evs.length ? " | 24h: " + evs.map((e) => `${e.type}${e.dir < 0 ? " sell" : " buy"} ${+e.price.toPrecision(6)}${e.r != null ? ` ${e.r >= 0 ? "+" : ""}${e.r.toFixed(2)}R` : ""}`).join(", ") : ""}${s.live ? ` | paper since ${cfg.liveSince}: ${paper.n} trades, ${paper.wins} wins, ${paper.total >= 0 ? "+" : ""}${paper.total.toFixed(2)}R` : ""}`);
   } catch (e) { out.problems.push(`${u.label}: ${e.message}`); console.log(`${u.label}: FAILED ${e.message}`); }
 }
-// ranking: most checks agreeing on the last closed candle, then A+, then the closest breakout level
-const rank = out.symbols.filter((s) => s.side).sort((a, b) => b.n - a.n || (b.aplus - a.aplus) || Math.abs(a.levelDistPct) - Math.abs(b.levelDistPct));
+// ranking: most checks agreeing on the last closed candle, then the best of the day, then A+, then the closest breakout level
+const rank = out.symbols.filter((s) => s.side).sort((a, b) => b.n - a.n || b.dayMax - a.dayMax || (b.aplus - a.aplus) || Math.abs(a.levelDistPct) - Math.abs(b.levelDistPct));
 out.top = rank.map((s) => s.name);
 const live = out.symbols.filter((s) => s.paper);
 out.paper = { n: live.reduce((a, s) => a + s.paper.n, 0), wins: live.reduce((a, s) => a + s.paper.wins, 0), total: live.reduce((a, s) => a + s.paper.total, 0), open: live.filter((s) => s.paper.open != null).map((s) => ({ name: s.label, r: s.paper.open })) };
