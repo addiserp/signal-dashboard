@@ -1,5 +1,6 @@
+@font-face{font-family:"Noto Sans Ethiopic";src:url(fonts/NotoSansEthiopic.ttf) format("truetype");font-weight:100 900}
 *{box-sizing:border-box;margin:0;padding:0}
-body{font-family:Inter,"DejaVu Sans",Arial,sans-serif;background:#070b12;color:#fff;overflow:hidden}
+body{font-family:Inter,"DejaVu Sans","Noto Sans Ethiopic",Arial,sans-serif;background:#070b12;color:#fff;overflow:hidden}
 .logo{display:flex;align-items:center;gap:18px;font-weight:800}
 .logo img{border-radius:22%}
 .live{display:inline-flex;align-items:center;gap:10px;background:#dc2626;color:#fff;font-weight:900;border-radius:14px;padding:8px 20px}

@@ -1,0 +1,35 @@
+name: Voice-over
+# Makes the voice clips for a Short in another language (default: Amharic, female) with Microsoft neural voices (edge-tts)
+# and saves them to the "voice" branch. Lines JSON: python3 shorts/voice.py spec.json (see shorts/README.md).
+on:
+  workflow_dispatch:
+    inputs:
+      lines:
+        description: 'JSON {"hook": "...", "0": "...", ..., "cta-youtube": "...", "cta-tiktok": "..."}'
+        required: true
+      voice:
+        description: "edge-tts voice"
+        default: "am-ET-MekdesNeural"
+      rate:
+        description: "speed, e.g. +0% or +8%"
+        default: "+4%"
+permissions:
+  contents: write
+jobs:
+  voice:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q edge-tts
+      - name: Make the clips
+        env:
+          LINES: ${{ github.event.inputs.lines }}
+          VOICE: ${{ github.event.inputs.voice }}
+          RATE: ${{ github.event.inputs.rate }}
+        run: python3 shorts/voice.py --make "$LINES" /tmp/voice "$VOICE" "$RATE"
+      - name: Save them to the "voice" branch
+        run: |
+          git config user.name "voice-bot" && git config user.email "voice-bot@users.noreply.github.com"
+          git checkout --orphan voice-tmp && git rm -rq --cached . && rm -rf ./*
+          cp /tmp/voice/* . && git add *.mp3 && git commit -qm "voice clips $(date -u +%F' '%H:%M)" && git push -fq origin HEAD:refs/heads/voice

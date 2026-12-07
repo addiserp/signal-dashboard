@@ -1,8 +1,12 @@
 #!/usr/bin/env python3
 """Daily market Short for YouTube Shorts + TikTok (1080x1920), plus a YouTube thumbnail (1280x720) and a vertical cover.
 
-Usage:  python3 make_short.py spec.json SNAPS_DIR OUT_DIR [--voice] [--mood bull|bear|neutral] [--music file.mp3 --music-start 20]
+Usage:  python3 make_short.py spec.json SNAPS_DIR OUT_DIR [--voice] [--voice-dir DIR] [--mood bull|bear|neutral] [--music file.mp3 --music-start 20]
   --voice: AI voiceover (deep warm female, Kokoro TTS) from the "voice" text of hook / each scene / cta; scene lengths follow it.
+  --voice-dir DIR: use ready-made voice clips instead of Kokoro (hook.mp3, 0.mp3, 1.mp3 …, cta-youtube.mp3, cta-tiktok.mp3) —
+           e.g. the Amharic clips from the "Voice-over" workflow (voice.yml, see README). Implies --voice.
+  spec "lang": "en" (default) or "am" (Amharic): the built-in screen texts (not-financial-advice badge, end card) follow it;
+           Amharic text uses the bundled Noto Sans Ethiopic font (fonts/).
   --mood:  original background music from music.py (bull, bear or neutral) on BOTH videos, ducked under the voice.
            (Default with --voice: spec "mood", else neutral.) --music FILE uses your own track instead.
   SNAPS_DIR: screenshots from the "Chart snapshots" workflow (BTCUSDT-4h.jpg, PAXGUSDT-4h.jpg, ...)
@@ -21,10 +25,17 @@ args = sys.argv[1:]
 spec = json.load(open(args[0])); snaps = os.path.abspath(args[1]); out = os.path.abspath(args[2])
 music = args[args.index("--music") + 1] if "--music" in args else None
 mstart = float(args[args.index("--music-start") + 1]) if "--music-start" in args else 20
-use_voice = "--voice" in args
+vdir = os.path.abspath(args[args.index("--voice-dir") + 1]) if "--voice-dir" in args else None
+use_voice = "--voice" in args or bool(vdir)
+LANG = spec.get("lang", "en")
+T = {"en": {"nfa": "⚠ NOT FINANCIAL ADVICE", "live": 'Watch <span class="y">LIVE</span> 24/7', "sub": "▶ SUBSCRIBE 🔔", "follow": "➕ FOLLOW US",
+            "slogan": "Charts never lie · daily updates", "cta_line": "Trend lines, structure &amp; liquidity<br>drawn on every chart"},
+     "am": {"nfa": "⚠ የፋይናንስ ምክር አይደለም", "live": '<span class="y">በቀጥታ</span> 24/7 ይመልከቱ', "sub": "▶ ሰብስክራይብ 🔔", "follow": "➕ ይከተሉን",
+            "slogan": "Charts never lie · ቻርት አይዋሽም", "cta_line": "እያንዳንዱ ሲግናል በታማኝነት ይመዘገባል —<br>ትርፍም ኪሳራም"}}[LANG]
 mood = args[args.index("--mood") + 1] if "--mood" in args else (spec.get("mood", "neutral") if use_voice and not music else None)
 work = os.path.join(out, "_work"); os.makedirs(work, exist_ok=True)
 for f in ("common.css", "logo.png"): shutil.copy(os.path.join(HERE, f), work)
+shutil.copytree(os.path.join(HERE, "fonts"), os.path.join(work, "fonts"), dirs_exist_ok=True)
 
 # ---- crops from the Live-page screenshots (1920x1080) ----
 def crops(name):
@@ -41,7 +52,22 @@ img = lambda key: f"{key}.png"   # e.g. "BTCUSDT-4h-chart", "BTCUSDT-4h-dxy", "B
 # ---- voiceover (optional) ----
 VSR = 24000; vclips = {}
 CTA_VOICE = {"youtube": "Subscribe for daily updates. Charts never lie.", "tiktok": "Follow us for daily updates. Charts never lie."}
-if use_voice:
+if use_voice and vdir:   # ready-made clips (any format ffmpeg reads), resampled to mono 24 kHz
+    import math, numpy as np
+    def load(key):
+        for ext in (".mp3", ".wav"):
+            f = os.path.join(vdir, f"{key}{ext}")
+            if os.path.exists(f):
+                raw = subprocess.run(["ffmpeg", "-loglevel", "error", "-i", f, "-f", "f32le", "-ac", "1", "-ar", str(VSR), "-"], check=True, capture_output=True).stdout
+                return np.frombuffer(raw, dtype=np.float32).astype(np.float64)
+        raise SystemExit(f"missing voice clip {key}.mp3 in {vdir}")
+    vclips["hook"] = load("hook")
+    if len(vclips["hook"]) / VSR > 4.2: raise SystemExit(f'hook voice too long ({len(vclips["hook"]) / VSR:.1f}s > 4.2s): shorten it')
+    for i, s in enumerate(spec["scenes"]):
+        vclips[i] = load(str(i)); s["seconds"] = max(5, math.ceil(len(vclips[i]) / VSR + 0.8))
+    for k2 in CTA_VOICE: vclips["cta-" + k2] = load("cta-" + k2)
+    print("voice (clips):", {k2: round(len(v) / VSR, 1) for k2, v in vclips.items()})
+elif use_voice:
     import math, urllib.request, numpy as np
     from kokoro_onnx import Kokoro
     cache = os.path.expanduser("~/.cache/addis-tts"); os.makedirs(cache, exist_ok=True)
@@ -75,7 +101,7 @@ h1{font-size:98px;font-weight:900;line-height:1.04;letter-spacing:-.01em}
 .src{position:absolute;left:60px;right:140px;top:1440px;font-size:24px;color:#64748b}
 .nfa{font-size:28px}.chg{font-size:64px}
 </style>'''
-TOP = f'<div class="top"><div class="logo"><img src="logo.png">Addis 4H</div><span class="nfa">⚠ NOT FINANCIAL ADVICE</span></div><div class="day">{spec["day"]} · {spec["date"]}</div>'
+TOP = f'<div class="top"><div class="logo"><img src="logo.png">Addis 4H</div><span class="nfa">{T["nfa"]}</span></div><div class="day">{spec["day"]} · {spec["date"]}</div>'
 def page(inner, src=""): return f'<html><head>{CSS}</head><body>{TOP}<div class="zone">{inner}</div><div class="src">{src or ""}</div></body></html>'
 def chg(s): return f'<span class="chg" style="color:{"#4ade80" if s.get("up") else "#f87171"}">{s["change"]}</span>' if s.get("change") else ""
 
@@ -107,15 +133,15 @@ for s in spec["scenes"]:
     scenes.append(page(html, s.get("src"))); durs.append(s.get("seconds", 6 if t in ("asset", "news") else 5))
 cta = spec.get("cta", {})
 def cta_page(kind):
-    btn = ('<div style="display:inline-block;margin-top:44px;background:#dc2626;font-size:58px;font-weight:900;padding:24px 44px;border-radius:24px">▶ SUBSCRIBE 🔔</div>'
+    btn = (f'<div style="display:inline-block;margin-top:44px;background:#dc2626;font-size:58px;font-weight:900;padding:24px 44px;border-radius:24px">{T["sub"]}</div>'
            if kind == "youtube" else
-           '<div style="display:inline-block;margin-top:44px;background:linear-gradient(90deg,#25f4ee,#fe2c55);font-size:58px;font-weight:900;padding:24px 44px;border-radius:24px">➕ FOLLOW US</div>')
+           f'<div style="display:inline-block;margin-top:44px;background:linear-gradient(90deg,#25f4ee,#fe2c55);font-size:58px;font-weight:900;padding:24px 44px;border-radius:24px">{T["follow"]}</div>')
     return f'''<html><head>{CSS}</head><body>{TOP}<div style="position:absolute;left:60px;right:140px;top:470px;text-align:center">
   <img src="logo.png" style="width:240px;height:240px;border-radius:22%;box-shadow:0 30px 90px rgba(56,189,248,.35)">
-  <h1 style="font-size:84px;margin-top:50px">Watch <span class="y">LIVE</span> 24/7</h1>
-  <div class="sub" style="font-size:44px">{cta.get("line", "Trend lines, structure &amp; liquidity<br>drawn on every chart")}</div>
+  <h1 style="font-size:84px;margin-top:50px">{T["live"]}</h1>
+  <div class="sub" style="font-size:44px">{cta.get("line", T["cta_line"])}</div>
   {btn}
-  <div style="font-size:40px;font-weight:800;margin-top:40px">Charts never lie · daily updates</div></div></body></html>'''
+  <div style="font-size:40px;font-weight:800;margin-top:40px">{T["slogan"]}</div></div></body></html>'''
 CTAS = {"youtube": cta_page("youtube"), "tiktok": cta_page("tiktok")}
 
 th = spec["thumb"]
@@ -133,7 +159,7 @@ h1{{font-size:96px;line-height:.95;font-weight:900;margin-top:10px;white-space:n
 </style></head><body><div class="c1"></div><div class="c2"></div><div class="fade"></div>
 <div class="t1 {th.get("tag_top_class", "amb")}">{th["tag_top"]}</div><div class="t2 {th.get("tag_bottom_class", "red")}">{th["tag_bottom"]}</div>
 <div class="w"><div class="logo"><img src="logo.png">Addis 4H</div><div class="day">{spec["day"]} · {spec["date"].rsplit(" ", 1)[0]}</div>
-<h1>{th["title_html"]}</h1><div class="sub">{th["sub_html"]}</div><span class="nfa">⚠ NOT FINANCIAL ADVICE</span></div></body></html>'''
+<h1>{th["title_html"]}</h1><div class="sub">{th["sub_html"]}</div><span class="nfa">{T["nfa"]}</span></div></body></html>'''
 COVER = f'''<html><head><link rel="stylesheet" href="common.css"><style>
 body{{width:1080px;height:1920px;position:relative;background:#070b12}}
 .bg{{position:absolute;left:0;right:0;top:760px;height:760px;background:url({img(th["chart_top"] + "-chart")}) 60% 50%/cover;filter:saturate(1.3) contrast(1.1)}}
