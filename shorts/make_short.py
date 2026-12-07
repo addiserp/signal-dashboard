@@ -91,6 +91,15 @@ for s in spec["scenes"]:
     elif t == "news":
         pic = f'<div style="margin-top:36px;font-size:36px;font-weight:800;color:#94a3b8">{s.get("image_caption", "")}</div><img class="shot" src="{img(s["image"])}" style="margin-top:14px">' if s.get("image") else ""
         html = f'{pill}<h1 style="margin-top:20px">{s["title_html"]}</h1><div class="sub">{s["sub_html"]}</div>{pic}'
+    elif t == "scan":   # ranked watchlist from shorts/scan.mjs: name, n/4 dots, side, level needed
+        rows = "".join(
+            f'<div style="display:flex;align-items:center;gap:22px;padding:20px 0;border-bottom:2px solid #1e293b">'
+            f'<span style="width:190px;font-size:54px;font-weight:900">{r["name"]}</span>'
+            f'<span style="font-size:46px;color:#facc15;letter-spacing:.06em">{r["dots"]}</span>'
+            f'<span style="font-size:40px;font-weight:900">{r["n"]}/4</span>'
+            f'<span style="margin-left:auto;text-align:right;font-size:34px;font-weight:800;line-height:1.25;color:{"#4ade80" if r.get("up") else "#f87171"}">{r["side"]}<br><span style="color:#cbd5e1">{r["note"]}</span></span></div>'
+            for r in s["rows"])
+        html = f'{pill}<h1 style="margin-top:20px">{s["title_html"]}</h1><div style="margin-top:24px">{rows}</div><div class="sub" style="font-size:36px;color:#94a3b8">{s.get("foot_html", "")}</div>'
     elif t == "system":
         html = f'{pill}<h1 style="margin-top:20px">{s["title_html"]}</h1><img class="shot" src="{img(s["image"])}" style="margin-top:30px"><div class="sub">{s["sub_html"]}</div>'
     else:  # text

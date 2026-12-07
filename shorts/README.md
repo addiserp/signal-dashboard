@@ -6,7 +6,27 @@
 - `<slug>-thumbnail-youtube.png` (1280×720) and `<slug>-cover-tiktok.png` (1080×1920),
 - `<slug>-sheet.png` (all scenes side by side, to check before sending).
 
-## The daily routine
+## Schedule
+
+- **Monday — weekly recap** (the routine below), kept short: ~30 s, one main story, 3 scenes (news · Bitcoin · addis-4H Signals).
+- **Tuesday–Sunday — 4H Scan** (next section): which markets are closest to an addis-4H Signal, and an honest review of the past 24 h.
+
+## 4H Scan Short (Tue–Sun)
+
+1. **Scan:** run the **4H scan** workflow (`gh api -X POST repos/addiserp/signal-dashboard/actions/workflows/scan.yml/dispatches -f ref=main`).
+   `shorts/scan.mjs` uses the same engine and rule as the Live page and the Telegram alerts (`alerts/dfilters.js`, `alerts/config.json`)
+   on 10 coins (Binance), gold (PAXGUSDT, 200-day, buys only) and 8 US stocks/ETFs (Yahoo, US-session 4H, buys only). For each it
+   scores the last day of closed 4H candles: n/4 = Breakout + Trend lines + Volume + Oscillators on the side the 50-day average allows,
+   ⭐ A+ when the 1D Structure agrees, the level the next 4H candle must close beyond, and the signals / stop-outs / open trades of the
+   past 24 h, plus the paper results of the live symbols (BTC, ETH, ZEC, gold). The log prints one line per symbol; `scan.json` goes to the **`scan`** branch.
+   Fetch: `git fetch origin +refs/heads/scan:refs/remotes/origin/scan && git show refs/remotes/origin/scan:scan.json > scan.json`
+2. **Spec + charts:** `python3 shorts/scan_short.py scan.json OUT_DIR` → `OUT_DIR/scan-spec.json` and the chart images (every number comes
+   from scan.json; numbers in the voice are written as words). Wording is a **watchlist** ("needs a 4H close above X"), never "buy now".
+   Symbols not in the live alerts are marked "scan only".
+3. **Build:** `python3 shorts/make_short.py OUT_DIR/scan-spec.json EMPTY_DIR OUT_DIR --voice --mood <mood in the spec>` (~30–40 s).
+4. **Check and post** exactly like steps 5–6 below (meta.json title like `4H SCAN · SOL 3/4 · Tue 8 Dec 2026 | Addis 4H #Shorts`).
+
+## The weekly recap (Monday)
 
 1. **Real charts:** run the **Chart snapshots** workflow (Actions → Chart snapshots → Run workflow, or
    `gh api -X POST repos/addiserp/signal-dashboard/actions/workflows/snapshot.yml/dispatches -f ref=main`).
