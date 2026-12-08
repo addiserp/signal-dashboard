@@ -317,12 +317,19 @@
   .lv-side{grid-area:side;display:flex;flex-direction:column;gap:.7vh;min-height:0}
   .lv-box{background:#121722;border:1px solid #232a38;border-radius:1vh;padding:.9vh 1.3vh;min-height:0}
   .lv-box h3{margin:0 0 .6vh;font-size:1.5vh;color:#8a93a6;text-transform:uppercase;letter-spacing:.06em}
-  .lv-dxy,.lv-vix{height:12vh;flex:none;padding:.8vh;display:flex;flex-direction:column}
+  .lv-dxy{height:10.5vh;flex:none;padding:.8vh;display:flex;flex-direction:column}
+  .lv-vix{height:6.2vh;flex:none;padding:.4vh .8vh;display:flex;align-items:center;gap:1vh;overflow:hidden}
+  .lv-vix h3{flex:none;margin:0!important;font-size:1.35vh}
+  .lv-vix #lvVix{flex:1;height:100%;overflow:hidden}
   .lv-sysbox,.lv-score,.lv-sess{flex:none}
   .lv-score .tot{display:flex;gap:1.1vh;align-items:baseline;white-space:nowrap;font-size:1.55vh}
   .lv-score .tot b{font-size:1.95vh}
   .lv-score .tot span{color:#8a93a6;font-size:1.4vh}
   .lv-score .per{margin-top:.4vh;font-size:1.3vh;color:#cbd5e1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .lv-prow{display:grid;grid-template-columns:9vh 5vh 5vh 7.5vh 1fr;gap:.6vh;align-items:baseline;font-size:1.45vh;padding:.3vh 0;border-top:1px solid #1e2532;white-space:nowrap}
+  .lv-prow.h{font-size:1.15vh;color:#8a93a6;border-top:0;padding-top:.5vh}
+  .lv-prow b.up{color:#4ade80}.lv-prow b.dn{color:#f87171}.lv-prow .op{overflow:hidden;text-overflow:ellipsis}
+  body.lang-ar .lv-prow b,body.lang-ar .lv-prow .op{unicode-bidi:isolate;direction:ltr}
   .lv-sess .row{display:grid;grid-template-columns:7.5vh 9.5vh 1fr auto;gap:1vh;align-items:center;font-size:1.45vh;padding:.2vh 0}
   .lv-sess .row small{color:#8a93a6;font-size:1.35vh}
   .lv-sess .bar{height:.8vh;background:#1f2633;border-radius:.4vh;overflow:hidden}
@@ -4786,7 +4793,7 @@ if (LIVE_MODE) (function liveMode() {
       loading: "Loading…", loadingSym: "Loading {s}…", slogan: "Charts never lie", sub: "SUBSCRIBE", subbed: "SUBSCRIBED ✓", notif: "🔔 Notifications on · see every new live",
       noHist: "Not enough history for {s}.", aplus: "⭐ A+ BUY SETUP", buy: "🟢 BUY SIGNAL", buyBanner: "🔔 BUY SIGNAL", buyPlain: "BUY SIGNAL", inLong: "IN A LONG",
       below200: "BELOW 200-DAY · no gold signals", waiting: "WAITING · {n}/4 agree", entry: "Entry", stop: "Stop", open: "Open", stopPlace: "Stop to place",
-      brk: "Breakout (20-candle)", strong: "💪 Strong push", trend: "Trend lines", volume: "Volume", osc: "Oscillators", structure: "Structure", above200: "Above 200-day", goldWatch: "👀 gold: watch-only",
+      brk: "Breakout", strong: "💪 Strong push", trend: "Trend lines", volume: "Volume", osc: "Oscillators", structure: "Structure", above200: "Above 200-day", goldWatch: "👀 gold: watch-only",
       "Strong buy": "Strong buy", Buy: "Buy", Neutral: "Neutral", Sell: "Sell", "Strong sell": "Strong sell",
       bias: "Bias 1M→15m", tfStruct: "{tf} structure", rays: "Trend rays", liqAbove: "Liquidity above", liqBelow: "Liquidity below", none: "none nearby",
       mqInLong: "in a long, stop {p}", mqAgree: "{n} of 4 checks agree", watch: "Watchlist — ", dxyvix: "DXY and VIX top-left for reference", nfaBrand: "Not financial advice · Addis 4H",
@@ -4937,10 +4944,9 @@ if (LIVE_MODE) (function liveMode() {
     backgroundColor: "rgba(22,27,36,1)", gridColor: "rgba(38,45,58,0.6)", support_host: "https://www.tradingview.com",
   });
   // VIX (volatility / fear index) reference chart under DXY
-  embed($("lvVix"), "embed-widget-advanced-chart.js", {
-    autosize: true, symbol: P.get("vix") || "CAPITALCOM:VIX", interval: "60", range: "5D", timezone: "Africa/Nairobi", theme: "dark", style: "1", locale: "en",
-    hide_top_toolbar: true, hide_side_toolbar: true, hide_legend: false, hide_volume: true, allow_symbol_change: false, save_image: false,
-    backgroundColor: "rgba(22,27,36,1)", gridColor: "rgba(38,45,58,0.6)", support_host: "https://www.tradingview.com",
+  // VIX: only the current value and its change (a one-line quote), so the paper results get the room
+  embed($("lvVix"), "embed-widget-single-quote.js", {
+    symbol: P.get("vix") || "CAPITALCOM:VIX", width: "100%", isTransparent: true, colorTheme: "dark", locale: "en",
   });
 
   const tick = (ok) => ok ? "✅" : "❌";
@@ -5266,17 +5272,22 @@ if (LIVE_MODE) (function liveMode() {
   // live scorecard: every addis-4H Signals trade on the rotation symbols since SINCE, after fees + funding
   function scoreRender() {
     let n = 0, w = 0, tot = 0, open = 0, nOpen = 0, ap = 0, apN = 0;
-    const per = [];
+    const per = [], rows = [], none = [];
     for (const i of list) {
       const o = scan[i]; if (!o || !o.pp) continue;
       n += o.pp.n; w += o.pp.wins; tot += o.pp.total;
       for (const t of o.pp.closed) if (t.aplus) { apN++; ap += t.net; }
       if (o.pp.open) { nOpen++; open += o.pp.open.r; }
       per.push(`${tlSyms[i].name.replace("USDT", "")} ${o.pp.n ? (o.pp.total >= 0 ? "+" : "") + o.pp.total.toFixed(1) + "R" : "0"}${o.pp.open ? T("openR", { r: (o.pp.open.r >= 0 ? "+" : "") + o.pp.open.r.toFixed(1) + "R" }) : ""}`);
+      const nm = tlSyms[i].name.replace("USDT", "");
+      if (!o.pp.n && !o.pp.open) { none.push(nm); continue; }
+      const op = o.pp.open ? `${o.pp.open.dir > 0 ? "▲" : "▼"} <b class="${o.pp.open.r >= 0 ? "up" : "dn"}">${(o.pp.open.r >= 0 ? "+" : "") + o.pp.open.r.toFixed(2)}R</b>` : "—";
+      rows.push(`<div class="lv-prow"><b>${nm}</b><span>${o.pp.n}</span><span>${o.pp.n ? Math.round(o.pp.wins / o.pp.n * 100) + "%" : "—"}</span>${o.pp.n ? `<b class="${o.pp.total >= 0 ? "up" : "dn"}">${(o.pp.total >= 0 ? "+" : "") + o.pp.total.toFixed(2)}R</b>` : "<span>—</span>"}<span class="op">${op}</span></div>`);
     }
     const R = (x) => `<b class="${x >= 0 ? "up" : "dn"}">${(x >= 0 ? "+" : "") + x.toFixed(2)}R</b>`;
     $("lvScore").innerHTML = `<div class="tot"><div>${n} <span>${T("trades")}</span></div><div>${n ? Math.round(w / n * 100) + "%" : "—"} <span>${T("wins")}</span></div><div>${n ? R(tot) : "<b>—</b>"} <span>${T("total")}</span></div><div>${nOpen ? R(open) : "<b>—</b>"} <span>${T("openW")}</span></div></div>
-      <div class="per">${per.join("<span>·</span>") || T("noTrades")}${apN ? T("aplusN", { n: apN, r: (ap >= 0 ? "+" : "") + ap.toFixed(1) + "R" }) : ""}</div>`;
+      ${rows.length ? `<div class="lv-prow h"><span></span><span>${T("trades")}</span><span>${T("wins")}</span><span>${T("total")}</span><span>${T("openW")}</span></div>${rows.join("")}` : ""}
+      <div class="per">${none.length ? T("noTrades") + ": " + none.join(" · ") : ""}${apN ? T("aplusN", { n: apN, r: (ap >= 0 ? "+" : "") + ap.toFixed(1) + "R" }) : ""}</div>`;
     window.__liveScore = { n, w, tot, open };
   }
 
