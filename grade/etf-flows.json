@@ -1,4 +1,4 @@
-{"source": "Farside", "latest": "2026-12-09", "updated": "2026-12-09T13:40:50Z", "rows": [
+{"source": "Farside", "latest": "2026-12-09", "updated": "2026-12-10T02:41:50Z", "rows": [
 {"date": "2024-12-23", "netInflowUSD": -226500000.0},
 {"date": "2024-12-24", "netInflowUSD": -338400000.0},
 {"date": "2024-12-25", "netInflowUSD": 0.0},
@@ -498,5 +498,5 @@
 {"date": "2026-12-04", "netInflowUSD": -535700000.0},
 {"date": "2026-12-07", "netInflowUSD": 214000000.0},
 {"date": "2026-12-08", "netInflowUSD": 418200000.0},
-{"date": "2026-12-09", "netInflowUSD": 0.0}
+{"date": "2026-12-09", "netInflowUSD": 116200000.0}
 ]}
