@@ -128,5 +128,5 @@
 {"date":"2026-12-07","score":7,"exact":7.2,"raw":7.2,"letter":"F","bottom":99,"brake":"7 days -20.4%","price":47428,"unknown":0,"parts":{"trend":0,"flows":7,"macro":13,"momentum":20,"events":0,"deriv":97,"cycle":100}},
 {"date":"2026-12-08","score":11,"exact":11.43,"raw":11.43,"letter":"F","bottom":98,"brake":"7 days -20.7%","price":47328,"unknown":0,"parts":{"trend":0,"flows":21,"macro":15,"momentum":20,"events":0,"deriv":95,"cycle":100}},
 {"date":"2026-12-09","score":15,"exact":14.73,"raw":14.73,"letter":"F","bottom":99,"brake":"7 days -20.7%","price":50433,"unknown":0,"parts":{"trend":0,"flows":21,"macro":19,"momentum":25,"events":20,"deriv":98,"cycle":100}},
-{"date":"2026-12-10","score":19,"exact":19.3,"raw":19.3,"letter":"F","bottom":99,"brake":"7 days -20.7%","price":46920,"unknown":0,"parts":{"trend":0,"flows":34,"macro":9,"momentum":20,"events":60,"deriv":98,"cycle":100}}
+{"date":"2026-12-10","score":20,"exact":19.55,"raw":19.55,"letter":"F","bottom":99,"brake":"7 days -20.7%","price":46920,"unknown":0,"parts":{"trend":0,"flows":35,"macro":9,"momentum":20,"events":60,"deriv":98,"cycle":100}}
 ]
