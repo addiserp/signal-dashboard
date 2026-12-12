@@ -1,0 +1,45 @@
+name: Daily Market Grade data
+
+# Once a day after the 00:00 UTC daily close (03:00 Addis Ababa): fetch macro / ETF / MVRV inputs, score the day with
+# grade/grade-core.js and commit docs/grade-inputs.json + docs/grade-history.json. The app's Grade tab reads both.
+on:
+  schedule:
+    - cron: "25 0 * * *"
+  push:
+    branches: [main]
+    paths: ["grade/manual.json", "grade/etf-flows.json"]   # re-score after you edit hand inputs or the PC saves ETF flows
+  workflow_dispatch:
+    inputs:
+      backfill:
+        description: "days of history to rebuild"
+        default: "120"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: grade-data
+  cancel-in-progress: false
+
+jobs:
+  grade:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Score the day
+        env:
+          BACKFILL: ${{ github.event.inputs.backfill || '120' }}
+          SOSO_API_KEY: ${{ secrets.SOSO_API_KEY }}     # free key from sosovalue.com (optional; Farside / manual otherwise)
+        run: node grade/collect.mjs
+      - name: Commit the grade files
+        run: |
+          git config user.name "grade-bot" && git config user.email "grade-bot@users.noreply.github.com"
+          git add docs/grade-inputs.json docs/grade-history.json
+          git diff --cached --quiet && exit 0
+          git commit -qm "grade: daily market grade $(date -u +%F)"
+          for i in 1 2 3; do git pull -q --rebase origin main && git push -q origin HEAD:main && exit 0; sleep 5; done
+          exit 1

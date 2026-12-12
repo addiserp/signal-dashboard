@@ -1,0 +1,46 @@
+name: Voice-over
+# Makes the voice clips for a video in another language and saves them to the "voice" branch.
+# Default: Amharic male voice, Meta MMS-TTS (facebook/mms-tts-amh, seed 7) — the voice of the quantum-vs-bitcoin explainer.
+# Lines JSON: python3 shorts/voice.py spec.json (see shorts/README.md).
+on:
+  workflow_dispatch:
+    inputs:
+      lines:
+        description: 'JSON {"hook": "...", "0": "...", ..., "cta-youtube": "...", "cta-tiktok": "..."}'
+        required: true
+      engine:
+        description: "mms (Meta MMS Amharic, male) or edge (Microsoft neural voices)"
+        default: "mms"
+      voice:
+        description: "edge only: voice name (am-ET-MekdesNeural female, am-ET-AmehaNeural male)"
+        default: "am-ET-AmehaNeural"
+      rate:
+        description: "edge only: speed, e.g. +0%"
+        default: "+0%"
+permissions:
+  contents: write
+jobs:
+  voice:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: |
+          if [ "${{ github.event.inputs.engine }}" = "edge" ]; then pip install -q edge-tts
+          else pip install -q torch --index-url https://download.pytorch.org/whl/cpu && pip install -q transformers uroman scipy numpy; fi
+      - name: Make the clips
+        env:
+          LINES: ${{ github.event.inputs.lines }}
+          ENGINE: ${{ github.event.inputs.engine }}
+          VOICE: ${{ github.event.inputs.voice }}
+          RATE: ${{ github.event.inputs.rate }}
+        run: python3 shorts/voice.py --make "$LINES" /tmp/voice "$ENGINE" "$VOICE" "$RATE"
+      - name: Save them to the "voice" branch
+        run: |
+          git config user.name "voice-bot" && git config user.email "voice-bot@users.noreply.github.com"
+          git checkout --orphan voice-tmp && git rm -rq --cached . && rm -rf ./*
+          cp /tmp/voice/* . && git add . && git commit -qm "voice clips $(date -u +%F' '%H:%M)" && git push -fq origin HEAD:refs/heads/voice
