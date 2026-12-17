@@ -42,10 +42,9 @@ Post each language separately: push one language's files + its meta.json to `sho
    chart images (every number comes from scan.json; voice numbers as words — Amharic words in the Amharic spec). Wording is a
    **watchlist** ("needs a 4H close above X"), never "buy now". Symbols not in the live alerts are marked "scan only".
 3. ~~Amharic voice~~ — not made any more (English only since 17 Dec 2026).
-4. **Build:** `python3 shorts/make_short.py OUT_DIR/scan-spec-en.json EMPTY_DIR OUT_DIR --voice --mood <mood>` and
+4. **Build:** `python3 shorts/make_short.py OUT_DIR/scan-spec-en.json EMPTY_DIR OUT_DIR --voice --mood <mood>`
    (~55–65 s). The Amharic build (`--voice-dir VOICE_DIR` on scan-spec-am.json) is no longer made.
-5. **Check and post** each language (titles like `4H SCAN · ETH 2/4 · Tue 8 Dec 2026 | Addis 4H #Shorts` /
-   `4H ስካን · ETH 2/4 · ማክሰኞ 8 ዲሴምበር 2026 | Addis 4H #Shorts`).
+5. **Check and post** (titles like `4H SCAN · ETH 2/4 · Tue 8 Dec 2026 | Addis 4H #Shorts`).
 
 ## Sunday weekly video (5–7 min, English + Amharic)
 
