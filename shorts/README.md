@@ -8,7 +8,7 @@
 
 ## Schedule
 
-- **Monday–Saturday — 4H Scan Short** (~55 s) in **English and Amharic**: which markets are closest to an addis-4H Signal, the
+- **Monday–Saturday — 4H Scan Short** (~55 s) in **English only** (Amharic dropped 17 Dec 2026; the generator still writes scan-spec-am.json, unused): which markets are closest to an addis-4H Signal, the
   past 24 h honestly (wins and losses), and the 4 checks. Saturday is crypto only (gold and US stocks are closed).
 - **Sunday — weekly video** (5–7 min, 16:9 for YouTube + a framed vertical version for TikTok) in **English and Amharic**:
   the past week and the week ahead.
@@ -27,7 +27,7 @@ Amharic voice lines: numbers as Amharic words ("አርባ ስድስት ሺህ �
 Amharic screens: `"lang": "am"` switches the badge and end card; the bundled Noto Sans Ethiopic font renders the text.
 Post each language separately: push one language's files + its meta.json to `shorts`, run Post Short, then the other — a new upload, not a rerun.
 
-## 4H Scan Short (Mon–Sat, English + Amharic)
+## 4H Scan Short (Mon–Sat, English only)
 
 1. **Scan:** run the **4H scan** workflow (`gh api -X POST repos/addiserp/signal-dashboard/actions/workflows/scan.yml/dispatches -f ref=main`;
    Saturday: add `-f inputs[stocks]=none -f inputs[gold]=0` for crypto only).
@@ -41,9 +41,9 @@ Post each language separately: push one language's files + its meta.json to `sho
 2. **Specs + charts:** `python3 shorts/scan_short.py scan.json OUT_DIR` → `OUT_DIR/scan-spec-en.json`, `OUT_DIR/scan-spec-am.json` and the
    chart images (every number comes from scan.json; voice numbers as words — Amharic words in the Amharic spec). Wording is a
    **watchlist** ("needs a 4H close above X"), never "buy now". Symbols not in the live alerts are marked "scan only".
-3. **Amharic voice:** `python3 shorts/voice.py OUT_DIR/scan-spec-am.json > lines.json` → Voice-over workflow (above) → VOICE_DIR.
+3. ~~Amharic voice~~ — not made any more (English only since 17 Dec 2026).
 4. **Build:** `python3 shorts/make_short.py OUT_DIR/scan-spec-en.json EMPTY_DIR OUT_DIR --voice --mood <mood>` and
-   `python3 shorts/make_short.py OUT_DIR/scan-spec-am.json EMPTY_DIR OUT_DIR --voice-dir VOICE_DIR --mood <mood>` (~55–65 s each).
+   (~55–65 s). The Amharic build (`--voice-dir VOICE_DIR` on scan-spec-am.json) is no longer made.
 5. **Check and post** each language (titles like `4H SCAN · ETH 2/4 · Tue 8 Dec 2026 | Addis 4H #Shorts` /
    `4H ስካን · ETH 2/4 · ማክሰኞ 8 ዲሴምበር 2026 | Addis 4H #Shorts`).
 
