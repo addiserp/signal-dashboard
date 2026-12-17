@@ -30,3 +30,10 @@ jobs:
           TIKTOK_REFRESH_TOKEN: ${{ secrets.TIKTOK_REFRESH_TOKEN }}
           TIKTOK_PRIVACY: ${{ vars.TIKTOK_PRIVACY }}
         run: python3 shorts/post_short.py /tmp/short
+      - name: Send the files to Telegram (for easy manual upload)
+        if: always()
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN || vars.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID || vars.TELEGRAM_CHAT_ID }}
+          TELEGRAM_UPLOAD_CHAT_ID: ${{ secrets.TELEGRAM_UPLOAD_CHAT_ID || vars.TELEGRAM_UPLOAD_CHAT_ID }}
+        run: bash shorts/send_telegram.sh /tmp/short

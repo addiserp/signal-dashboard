@@ -92,6 +92,11 @@ Post each language separately: push one language's files + its meta.json to `sho
      && git commit -qm "short SLUG" && git push -fq https://github.com/addiserp/signal-dashboard HEAD:refs/heads/shorts
    ```
 
+7. **Telegram copy (for manual upload):** after posting, Post Short also sends the four files (as files, original quality) and the
+   title + caption to your Telegram bot (`shorts/send_telegram.sh`, the alerts bot `TELEGRAM_BOT_TOKEN`). Recipient: the
+   `TELEGRAM_UPLOAD_CHAT_ID` secret if set, else the FIRST id in `TELEGRAM_CHAT_ID` — never the whole alert list. Resend by hand:
+   Actions → **Send Short to Telegram** (`send-telegram.yml`), which never posts to YouTube or TikTok.
+
 ## One-time setup for auto-posting (no fees)
 
 Both platforms keep API uploads **private** until they have reviewed the app (the reviews are free). Until then, make
