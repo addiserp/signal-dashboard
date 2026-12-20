@@ -1,0 +1,32 @@
+name: Send Short to Telegram
+# Sends the Short on the "shorts" branch (2 videos, thumbnail, cover, title + caption) to your Telegram bot chat for
+# easy manual upload. Post Short does this automatically after posting; run this by hand to resend. See shorts/README.md.
+on:
+  workflow_dispatch:
+    inputs:
+      only:
+        description: "optional: resend only files whose name contains this (e.g. tiktok.mp4); empty = everything"
+        default: ""
+permissions:
+  contents: read
+concurrency:
+  group: send-telegram
+  cancel-in-progress: false
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get the Short from the "shorts" branch
+        run: |
+          git fetch --depth=1 origin +refs/heads/shorts:refs/remotes/origin/shorts
+          mkdir -p /tmp/short && git archive refs/remotes/origin/shorts | tar -x -C /tmp/short
+          ls -la /tmp/short
+      - name: Send to Telegram
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN || vars.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID || vars.TELEGRAM_CHAT_ID }}
+          TELEGRAM_UPLOAD_CHAT_ID: ${{ secrets.TELEGRAM_UPLOAD_CHAT_ID || vars.TELEGRAM_UPLOAD_CHAT_ID }}
+          ONLY: ${{ github.event.inputs.only }}
+        run: bash shorts/send_telegram.sh /tmp/short
