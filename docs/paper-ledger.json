@@ -1,0 +1,76 @@
+{
+ "system": "addis-4H Signals",
+ "since": "2026-11-28",
+ "note": "Paper trades of the live rule, after fees and funding, in R (1R = the amount risked). Written by alerts/run.mjs when a trade closes; past trades are never changed.",
+ "closed": 6,
+ "wins": 1,
+ "totalR": -0.47,
+ "trades": [
+  {
+   "sym": "BTCUSDT",
+   "sys": "filters",
+   "dir": -1,
+   "t": 1796068800,
+   "exitT": 1796083200,
+   "entry": 58104,
+   "stop0": 60081.917,
+   "exit": 60081.917,
+   "net": -1.0328139949755222
+  },
+  {
+   "sym": "ETHUSDT",
+   "sys": "filters",
+   "dir": -1,
+   "t": 1796284800,
+   "exitT": 1796328000,
+   "entry": 1577.71,
+   "stop0": 1650.334,
+   "exit": 1650.334,
+   "net": -1.0265692333113021
+  },
+  {
+   "sym": "ETHUSDT",
+   "sys": "filters",
+   "dir": -1,
+   "t": 1796428800,
+   "exitT": 1796572800,
+   "entry": 1414.43,
+   "stop0": 1536.696,
+   "exit": 1454.21,
+   "net": -0.3434499901853338
+  },
+  {
+   "sym": "BTCUSDT",
+   "sys": "filters",
+   "dir": -1,
+   "t": 1796284800,
+   "exitT": 1796601600,
+   "entry": 56173.55,
+   "stop0": 58484.662000000004,
+   "exit": 47314.31,
+   "net": 3.782982602098038
+  },
+  {
+   "sym": "BTCUSDT",
+   "sys": "filters",
+   "dir": -1,
+   "t": 1797436800,
+   "exitT": 1797465600,
+   "entry": 42846.72,
+   "stop0": 45008.501,
+   "exit": 45008.501,
+   "net": -1.0232931173416735
+  },
+  {
+   "sym": "ETHUSDT",
+   "sys": "filters",
+   "dir": -1,
+   "t": 1797292800,
+   "exitT": 1797494400,
+   "entry": 1384.6,
+   "stop0": 1433.888,
+   "exit": 1422.93,
+   "net": -0.8272239693231648
+  }
+ ]
+}
