@@ -17,6 +17,8 @@ jobs:
       fail-fast: false
       matrix:
         api: [ 36, 35, 29 ]
+        round: [ 1 ]
+        include: [ { api: 36, round: 2 }, { api: 36, round: 3 } ]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -39,11 +41,11 @@ jobs:
           script: python3 research/android_test.py ${{ matrix.api }}
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: "shots-${{ matrix.api }}", path: "shots/*.png" }
+        with: { name: "shots-${{ matrix.api }}-${{ matrix.round }}", path: "shots/*.png" }
       - name: Publish the screenshots
         if: always()
         run: |
           mkdir -p /tmp/o && python3 -c "import glob,subprocess; [subprocess.run(['convert',f,'-resize','25%','-quality','80','/tmp/o/'+f.split('/')[-1][:-4]+'.jpg']) for f in glob.glob('shots/*.png')]" || cp shots/*.png /tmp/o/
           git config user.name snapshot-bot; git config user.email snapshot-bot@users.noreply.github.com
           git checkout -q --orphan as-tmp; git rm -rfq --cached .; mkdir /tmp/r; mv ./* /tmp/r/; cp /tmp/o/* .; git add *.jpg *.png 2>/dev/null || git add *.jpg
-          git commit -qm "android ${{ matrix.api }} screens"; git push -fq origin HEAD:refs/heads/android-snaps-${{ matrix.api }}
+          git commit -qm "android ${{ matrix.api }} round ${{ matrix.round }} screens"; git push -fq origin HEAD:refs/heads/android-snaps-${{ matrix.api }}-${{ matrix.round }}

@@ -49,5 +49,7 @@ tap("More"); ok("turn notifications on", tap("Notify me", 30, False)); time.slee
 if api >= 33: ok("permission question", tap("Allow", 10))
 jobs = sh("shell dumpsys jobscheduler"); ok("hourly check is scheduled", PKG in jobs)
 log = sh("logcat -d"); crash = [l for l in log.splitlines() if ("FATAL EXCEPTION" in l and "UiAutomation" not in l) or (PKG in l and "ANR in" in l)]; web = re.findall(r"chromium[^\n]*(?:Uncaught|SyntaxError)[^\n]*", log); print("page errors:", web[:4] or "none")
+print("restarts:", re.findall(r"page still blank[^\n]*", log) or "none")
+if bad: print("\n".join([l[:200] for l in log.splitlines() if re.search(r"chromium|WebView|Zygote.*webview|cr_|Addis4H|lowmemory", l)][:50]))
 ok("no crash", not crash, crash[:3])
 print(f"{bad} failed" if bad else "all passed"); sys.exit(1 if bad else 0)

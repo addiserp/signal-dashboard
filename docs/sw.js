@@ -3,7 +3,7 @@ const CACHE = "signals-v58";
 const SHELL = [
   "./", "./index.html", "./manifest.webmanifest",
   "./icons/icon-192.png", "./icons/icon-512.png", "./icons/maskable-512.png", "./icons/apple-touch-icon.png",
-  "https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js",
+  "./lib/lightweight-charts-4.2.0.js",
 ];
 
 self.addEventListener("install", (e) => {
