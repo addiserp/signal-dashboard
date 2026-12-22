@@ -180,7 +180,7 @@
   .msg.err{color:#ef4444}
   .toggles{display:flex;gap:12px;flex-wrap:wrap}
   .tf-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:middle}
-  .loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--muted);background:rgba(22,27,36,.6);z-index:3}
+  .loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--muted);background:rgba(22,27,36,.95);z-index:3}
 
   /* ---------- market grade ---------- */
   #gradeView{display:flex;flex-direction:column;gap:12px;padding:12px var(--gutter);max-width:1100px;margin:0 auto}
@@ -974,9 +974,9 @@ const PRESETS = {
 
 // Macro drivers that move BTC, ETH, gold and US tech
 const TAPE = [
-  {proName:"TVC:DXY", title:"Dollar index"},
-  {proName:"TVC:US10Y", title:"US 10Y yield"},
-  {proName:"TVC:VIX", title:"VIX"},
+  {proName:"CAPITALCOM:DXY", title:"Dollar index"},
+  {proName:"FRED:DGS10", title:"US 10Y yield"},
+  {proName:"CAPITALCOM:VIX", title:"VIX"},
   {proName:"FOREXCOM:SPXUSD", title:"S&P 500"},
   {proName:"FOREXCOM:NSXUSD", title:"Nasdaq 100"},
   {proName:"CRYPTOCAP:BTC.D", title:"BTC dominance"},
@@ -1733,6 +1733,8 @@ function tlSwitch(i) {
   if (i !== tlActive) {
     tlActive = i; save("tvdash.tlActive", i); ccTouched = false; dcLevels = null;
     document.getElementById("dcTop").innerHTML = `<div class="neutral">Loading ${tlSyms[i].name}…</div>`;
+    document.getElementById("bsName").textContent = tlSyms[i].name; document.getElementById("bsPrice").textContent = "—";
+    for (const id of ["bsBias", "bsTf", "bsRaySetup"]) document.getElementById(id).innerHTML = `<span class="badge neutral">—</span>`;
     document.getElementById("ccEntry").value = document.getElementById("ccStop").value = "";
     document.getElementById("ccOut").innerHTML = `<tr><td class="neutral">Loading ${tlSyms[i].name}…</td></tr>`;
   }
