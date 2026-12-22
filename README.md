@@ -33,3 +33,7 @@ Analysis tab → **🔔 Phone notifications**: tick the symbols, switch **Notify
 background (Android WorkManager runs `assets/bg.html` — the same signal engine, no charts — in a hidden WebView) and
 notifies each new addis-4H signal once. `bg.html` is generated from `index.html`: `python3 tools/make_bg.py docs/index.html docs/bg.html`
 (copy it to `app/src/main/assets/` too).
+
+## 🔄 Reverse signal (Test tab, version 55+)
+Takes the opposite side of every signal and closes where the normal trade's stop loss is hit (trailing or first stop), with or
+without its own stop. Engine: `DonchianFilters.reverse`; study on seven markets: `research/reverse.mjs`.

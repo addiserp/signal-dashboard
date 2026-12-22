@@ -104,3 +104,10 @@ The backtest says the system earned about +0.15R to +0.25R per trade. The scorec
 - **Crude oil is not backtested yet** (Binance CLUSDT started in April 2026). Treat its alerts as watch-only or trade very small.
 - GitHub pauses scheduled jobs in a repository with no activity for 60 days. If alerts stop, open **Actions** and re-enable the workflow (or push any small change).
 - Not financial advice.
+
+## Reliability and paper results (22 Dec 2026)
+- A dropped connection to Telegram or Binance is tried 4 times. A message that still can't be delivered waits in an outbox and goes out at the next run (marked "Delayed"), only to the people who missed it; it is dropped after 12 hours.
+- **Stop hit** is reported within about 15 minutes, while the 4H candle is still open. The final paper result follows when the candle closes.
+- **Gold** uses PAXG (Binance spot), the same data as the app and the backtest.
+- `docs/paper-ledger.json` is the permanent paper record. The alert job commits it whenever a paper trade closes and never changes past trades.
+- `node alerts/test.mjs` checks all of this without sending anything.

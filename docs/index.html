@@ -4464,14 +4464,15 @@ function rvRender(out) {
   const row = (name, z, id) => {
     const cls = id === sel ? ` class="df-mine"` : "", nm = id ? `<a href="#" data-rv="${id}">${name}</a>` : name;
     if (!z || !z.n) return `<tr${cls}><td>${nm}</td><td colspan="7" class="neutral">no trades</td></tr>`;
-    return `<tr${cls}><td>${nm}</td><td>${z.n}</td><td>${(z.winRate * 100).toFixed(0)}%</td><td>${col(z.avgR, btFmtR(z.avgR))}</td><td>${btFmtR(z.worst)}</td><td>${z.ret <= -99.5 ? `<b class="bear" style="background:none;border:0">wiped out</b>` : col(z.ret, (z.ret >= 0 ? "+" : "") + z.ret.toFixed(0) + "%")}</td><td>−${z.dd.toFixed(0)}%</td><td>${tbtVerdict(z)}</td></tr>`;
+    return `<tr${cls}><td>${nm}</td><td>${z.n}</td><td>${(z.winRate * 100).toFixed(0)}%</td><td>${col(z.avgR, btFmtR(z.avgR))}</td><td>${btFmtR(z.worst)}</td><td>${z.ret <= -99.5 ? `<b class="bear" style="background:none;border:0">wiped out</b>` : col(z.ret, (z.ret >= 0 ? "+" : "") + z.ret.toFixed(0) + "%")}</td><td>−${z.dd.toFixed(0)}%</td><td>${id && id.endsWith("0") && z.avgR > 0 ? `<span class="badge bear">no loss limit</span>` : tbtVerdict(z)}</td></tr>`;
   };
   document.getElementById("rvTable").innerHTML = row(`<b>Normal signal</b> <span class="neutral">(${RV_SRC[o.src]})</span>`, out.base) + RV.map((v) => row(`Reverse · ${rvName(v)}`, out.rows[v.id], v.id)).join("");
   document.querySelectorAll("#rvTable a[data-rv]").forEach((a) => a.onclick = (e) => { e.preventDefault(); save("tvdash.rvSel", a.dataset.rv); rvRender(rvLast); });
-  const good = RV.filter((v) => out.rows[v.id].n >= 30 && out.rows[v.id].avgR > 0).sort((a, b) => out.rows[b.id].avgR - out.rows[a.id].avgR), b = out.base.avgR || 0;
+  const lucky = RV.some((v) => !v.safety && out.rows[v.id].n && out.rows[v.id].avgR > 0);
+  const good = RV.filter((v) => v.safety && out.rows[v.id].n >= 30 && out.rows[v.id].avgR > 0).sort((a, b) => out.rows[b.id].avgR - out.rows[a.id].avgR), b = out.base.avgR || 0;
   document.getElementById("rvNote").innerHTML = (good.length
-    ? `<b>${good.length} of 8 reverse versions made money here.</b> Best: ${rvName(good[0])}, ${btFmtR(out.rows[good[0].id].avgR)} per trade against ${btFmtR(b)} for the normal signal. The best of 8 tries always flatters: check it on another coin and period.`
-    : `<b>No reverse version made money here.</b> The normal signal made ${btFmtR(b)} per trade.`) + ` A high win % is normal for the reverse side: many small wins, and a few very large losses (see “Worst trade”). Tap a version to see its trades and curve.`;
+    ? `<b>${good.length} of the 6 reverse versions with their own stop made money here.</b> Best: ${rvName(good[0])}, ${btFmtR(out.rows[good[0].id].avgR)} per trade against ${btFmtR(b)} for the normal signal. The best of several tries always flatters: check it on another coin and period.`
+    : `<b>No reverse version with its own stop made money here.</b> The normal signal made ${btFmtR(b)} per trade.`) + ` A high win % is normal for the reverse side: many small wins, and a few very large losses (see “Worst trade”).${lucky ? " <b>A version without its own stop looks good here only because no trend has run away from it yet</b>: on other coins the same version lost the whole account." : ""} Tap a version to see its trades and curve.`;
   document.getElementById("rvTradesNote").textContent = rvName(V);
   const HOW = { target: "normal trade's stop price ✅", stop: "own stop loss ❌", open: "still open" };
   document.getElementById("rvTrades").innerHTML = [...out.last[sel]].reverse().map((t) => `<tr><td>${new Date(t.t * 1000).toLocaleDateString()}</td><td>${t.dir > 0 ? "SELL" : "BUY"}</td><td>${col(t.dir, t.dir > 0 ? "bought" : "sold")}</td>

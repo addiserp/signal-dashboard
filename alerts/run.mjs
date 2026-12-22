@@ -302,6 +302,8 @@ function statusLine(sym, res, source) {
     const ck = res.now;
     if (res.trendNow && !res.trendNow.above && (res.trendNow.len || 200) === 200) return `• <b>${sym.name}</b>: no trade, price ${fmt(res.last.c)}. Below its 200-day average (${fmt(res.trendNow.sma)}) — no signals until it's back above.`;
     const watch = res.trendNow && res.trendNow.len === 50 ? ` ${res.side < 0 ? "📉 Below" : "📈 Above"} its 50-day average (${fmt(res.trendNow.sma)}) — watching for <b>${res.side < 0 ? "sells" : "buys"}</b>.` : "";
+    // buys only and below the 50-day average: nothing can fire, so don't say "watching for buys"
+    if (res.trendNow && res.trendNow.len === 50 && !res.trendNow.above && res.side > 0) return `• <b>${sym.name}</b>: no trade, price ${fmt(res.last.c)}. 📉 Below its 50-day average (${fmt(res.trendNow.sma)}) — buys only, so no signals until a daily close is back above.`;
     const n = F.KEYS.filter((k, b) => NEED & (1 << b)).filter((k) => ck[k]).length;
     const lvl = ENTRY === "donchian" ? ` ${res.side < 0 ? `A sell needs a 4H close below <b>${fmt(res.lo20)}</b>` : `A buy needs a 4H close above <b>${fmt(res.hi20)}</b>`} (${pct(res.side < 0 ? res.lo20 : res.hi20, res.last.c)} away) with the filters agreeing.` : "";
     return `• <b>${sym.name}</b>: no trade, price ${fmt(res.last.c)}. Filters now: ${F.KEYS.filter((k, b) => (NEED | PLUS) & (1 << b)).map((k) => `${tick(ck[k])} ${F.FILTERS[k].name}`).join(" · ")} (${n}/${NEED_NAMES.length} needed agree)${watch}${lvl}`;

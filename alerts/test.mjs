@@ -15,6 +15,7 @@ function run(dir, env = {}) {
 { const d = box(), a = run(d, { MODE: "summary" });
   ok("daily summary reaches all 3", a.code === 0 && a.msgs.length >= 3 && new Set(a.msgs.map((m) => m[0])).size === 3, a.out);
   ok("summary title has the system name", a.msgs.some((m) => m[1].includes("Daily status · addis-4H Signals")) && !a.msgs.some((m) => m[1].includes("${")));
+  ok("ZEC below its 50-day average isn't called above", a.msgs.some((m) => /ZECUSDT<\/b>: no trade[^\n]*Below its 50-day average[^\n]*buys only/.test(m[1])));
   ok("paper ledger written", existsSync(join(d, "ledger.json")) && Array.isArray(JSON.parse(readFileSync(join(d, "ledger.json"))).trades)); }
 { const a = run(box(), { MODE: "summary", TG: "flaky" }); ok("every second call drops: still all delivered", a.code === 0 && new Set(a.msgs.map((m) => m[0])).size === 3 && !(a.state.outbox || []).length, a.out); }
 { const d = box(), a = run(d, { MODE: "summary", TG: "down" });

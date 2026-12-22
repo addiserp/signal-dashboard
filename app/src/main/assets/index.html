@@ -643,10 +643,11 @@
       <div class="bt-modes" id="btModes" role="tablist" aria-label="Strategy">
         <button type="button" data-mode="intraday">Intraday playbooks<small>Ray · BOS+OTE · Sweep · Precision — 15m / 1h / 4h</small></button>
         <button type="button" data-mode="trend">Trend following<small>Donchian · EMA · Structure — 4H / 1D</small></button>
+        <button type="button" data-mode="reverse">Reverse signal<small>Does the opposite: buy → sell, sell → buy — 4H / 1D</small></button>
       </div>
-      <select id="btMode" hidden><option value="intraday">Intraday playbooks</option><option value="trend">Trend following</option></select>
+      <select id="btMode" hidden><option value="intraday">Intraday playbooks</option><option value="trend">Trend following</option><option value="reverse">Reverse signal</option></select>
       <label class="tf-lbl">Period <select id="btPeriod">
-        <option value="3">Last 3 months</option><option value="6">Last 6 months</option><option value="12" selected>Last 12 months</option><option value="36">Last 3 years</option><option value="60">Last 5 years</option>
+        <option value="3">Last 3 months</option><option value="6">Last 6 months</option><option value="12" selected>Last 12 months</option><option value="36">Last 3 years</option><option value="60">Last 5 years</option><option value="since2018">2018 → today</option>
         <option value="pre2025">2024 → 19 Jan 2025 (before Trump's 2nd term)</option>
         <option value="y2025">20 Jan 2025 → 19 Jan 2026 (first year of the term)</option>
         <option value="y2023">Calendar 2023</option>
@@ -655,12 +656,13 @@
       <label class="tf-lbl bt-intra">Entry timeframe <select id="btTf"><option value="15m" selected>15m</option><option value="1h">1h</option><option value="4h">4h</option></select></label>
       <label class="tf-lbl bt-intra">Target <select id="btR"><option value="1.5">1.5R</option><option value="2" selected>2R</option><option value="3">3R</option></select></label>
       <label class="chk bt-intra"><input type="checkbox" id="btCost" checked> Include fees (0.05% per side)</label>
+      <label class="tf-lbl bt-rev" hidden>Signals to reverse <select id="btRevSrc"><option value="live" selected>addis-4H Signals (live rule)</option><option value="plain">Plain Donchian breakout</option><option value="mine">Donchian + my filter switches</option></select></label>
       <label class="tf-lbl bt-trend" hidden>Candles <select id="btTTf"><option value="4h" selected>4H</option><option value="1d">1D</option></select></label>
       <label class="tf-lbl bt-trend" hidden>Direction <select id="btSide"><option value="long" selected>Long only</option><option value="both">Long + short</option></select></label>
       <label class="tf-lbl bt-trend" hidden>Fees <select id="btFee"><option value="0.05" selected>Taker 0.05%</option><option value="0.02">Maker 0.02%</option><option value="0">None</option></select></label>
       <label class="chk bt-trend" hidden><input type="checkbox" id="btFund" checked> Funding 0.01% / 8h</label>
       <label class="tf-lbl bt-trend" hidden>Risk per trade <select id="btRisk"><option value="0.5">0.5%</option><option value="1" selected>1%</option><option value="2">2%</option><option value="3">3%</option><option value="4">4% — aggressive</option></select></label>
-      <button id="btCoinCheck" class="primary" type="button" title="Trend following · last 5 years · 4H · long only · real fees and funding · every symbol">✅ Check Donchian 4H on all coins</button>
+      <button id="btCoinCheck" class="primary bt-only-trend" type="button" title="Trend following · last 5 years · 4H · long only · real fees and funding · every symbol">✅ Check Donchian 4H on all coins</button>
       <button id="btRun" class="primary">Run backtest</button>
       <button id="btRunAll">Test all symbols</button>
     </div>
@@ -738,6 +740,35 @@
     </section>
   </div>
 
+  <div id="btRResults" hidden>
+    <section class="tv-card">
+      <div class="tv-top" id="rvHead"></div>
+      <div style="overflow-x:auto"><table class="tt">
+        <thead><tr><th>Trade</th><th>Trades</th><th>Win %</th><th>Avg per trade</th><th>Worst trade</th><th>Account result</th><th>Max drawdown</th><th>Verdict</th></tr></thead>
+        <tbody id="rvTable"></tbody>
+      </table></div>
+      <div class="msg" id="rvNote"></div>
+    </section>
+    <section class="tv-card" style="margin-top:12px">
+      <div class="card-title">Account growth: normal vs reverse <small id="rvChartNote">start = 100</small></div>
+      <div id="rvChart" style="height:340px"></div>
+    </section>
+    <section class="tv-card" style="margin-top:12px">
+      <div class="card-title">Last 30 reverse trades <small id="rvTradesNote"></small></div>
+      <div style="overflow-x:auto"><table class="tt">
+        <thead><tr><th>Entry</th><th>Signal</th><th>Reverse trade</th><th class="hide-sm">Entry price</th><th class="hide-sm">Exit price</th><th>Held</th><th>Closed by</th><th>Result</th></tr></thead>
+        <tbody id="rvTrades"></tbody>
+      </table></div>
+    </section>
+  </div>
+  <section class="tv-card" id="btRevAll" hidden style="margin-top:12px">
+    <div class="card-title">All symbols — normal vs reverse <small>avg per trade · trades, with the current settings (tap “Test all symbols”)</small></div>
+    <div style="overflow-x:auto"><table class="tt">
+      <thead><tr><th>Symbol</th><th>Normal signal</th><th>Reverse, closes at the trailing stop</th><th>Reverse, closes at the first stop</th><th>Best reverse version</th></tr></thead>
+      <tbody id="rvAll"></tbody>
+    </table></div>
+  </section>
+
   <section class="tv-card" id="btTrendAll" hidden>
     <div class="card-title">All symbols — trend following <small>account return · trades · avg R · max drawdown</small></div>
     <div class="msg">How to read the coin check: a coin is worth turning on in <b>alerts/config.json</b> only if <b>Donchian breakout</b> shows at least <b>+0.10R per trade over 60+ trades</b> and a max drawdown you could live with. Short histories (SPCX, HYPE, crude oil) can't pass yet.</div>
@@ -754,7 +785,8 @@
       <tbody id="btAll"></tbody>
     </table></div>
   </section>
-  <div class="msg bt-trend" hidden><b>Trend following systems.</b> They trade 4H or daily candles, hold for days to weeks and use wide stops that follow price, so fees are small compared with the risk. <b>Donchian breakout</b>: buy when a candle closes above the highest high of the last 20 candles; first stop 2×ATR below; exit when price breaks the lowest low of the last 10 candles. <b>EMA trend</b>: buy when price closes above the 50 EMA while the 50 EMA is above the 200 EMA; the stop trails 3×ATR below the highest high since entry. <b>Structure trend</b>: buy on a BOS/CHoCH up while the daily structure is bullish; stop under the last swing low, raised to each new higher low; exit after a bearish CHoCH/BOS. Short trades are the mirror image (choose "Long + short"). Entries fill at the next candle's open, stops at the stop price (or the open if price gaps through it). Funding is charged on every open position as a cost, which is conservative. Trend systems usually win only 30–45% of trades and earn their money from a few big winners — expect long losing streaks.</div>
+  <div class="msg bt-rev" hidden><b>Reverse signal.</b> When the system says BUY, this test <b>sells</b> at the same price; when it says SELL, it <b>buys</b>. The reverse trade <b>closes in profit at the price where the normal trade's stop loss is hit</b>: either the stop as it trails (the moment the normal trade ends) or its first stop, 2×ATR away. Without a stop of its own, a reverse trade loses for as long as the trend runs, so the table also tests an own stop at 1×, 2× and 3× the normal risk. 1R = what is lost at the reverse trade's own stop (without one: the normal trade's risk). If a candle touches both prices, the loss counts first. Fees and funding are paid by both sides, so the reverse of a losing system is not automatically a winner.</div>
+  <div class="msg bt-only-trend" hidden><b>Trend following systems.</b> They trade 4H or daily candles, hold for days to weeks and use wide stops that follow price, so fees are small compared with the risk. <b>Donchian breakout</b>: buy when a candle closes above the highest high of the last 20 candles; first stop 2×ATR below; exit when price breaks the lowest low of the last 10 candles. <b>EMA trend</b>: buy when price closes above the 50 EMA while the 50 EMA is above the 200 EMA; the stop trails 3×ATR below the highest high since entry. <b>Structure trend</b>: buy on a BOS/CHoCH up while the daily structure is bullish; stop under the last swing low, raised to each new higher low; exit after a bearish CHoCH/BOS. Short trades are the mirror image (choose "Long + short"). Entries fill at the next candle's open, stops at the stop price (or the open if price gaps through it). Funding is charged on every open position as a cost, which is conservative. Trend systems usually win only 30–45% of trades and earn their money from a few big winners — expect long losing streaks.</div>
   <div class="msg bt-intra"><b>How the test works.</b> Candles are replayed one by one and each decision only uses what was known at that moment. A trade is entered on the next candle after its signal (BOS + OTE uses a limit order at 70.5% of the BOS leg). The stop and a fixed target (1.5R, 2R or 3R) are set at entry; if one candle touches both, the stop counts first. Trades still open after 24 hours (15m), 2 days (1h) or 5 days (4h) are closed at market. Fees of 0.05% per side are taken off every trade. <b>Ray bounce</b> needs 4H structure in the same direction and a candle that touches the ray and closes back on the right side. <b>BOS + OTE</b> needs a BOS that agrees with 4H structure. <b>Sweep reversal</b> needs a wick through the previous day's high or low that closes back inside, then a CHoCH/BOS the other way within 12 candles. <b>Precision Entry</b> is the "Precision Entry Signal" TradingView indicator: EMA 21 crosses EMA 55, price on the right side of EMA 200, RSI ≥ 55 (≤ 45 for shorts), volume above its 20-candle average and a close beyond the last 5/5 pivot from the past 50 candles; stop 1.5×ATR, target as chosen (the indicator's default is 2R). "Keep" = at least 30 trades, more than +0.1R per trade and profit factor above 1.2. Gold before December 2025 is tested on PAXG, a Binance token backed by physical gold that follows the gold price closely. "Avg daily range" shows how volatile the tested period was, so you can compare calm and wild markets. Past results don't guarantee future results; the trend rays here are drawn on the entry timeframe only, so they differ a little from the top-down rays on the Analysis tab. Not financial advice.</div>
 </div>
 
@@ -2157,6 +2189,9 @@ function bsWhen(t) {
 
 // Gold: addis-4H signals only while gold is above its 200-day average (watch-only — gold worked only in strong trends)
 const A4_TREND200 = new Set(["XAUUSDT", "PAXGUSDT"]);
+// Gold signals are worked out on PAXG (gold-backed token, Binance spot) in the app, the live screen, the phone check and Telegram alike:
+// it is what gold was backtested on and GitHub's servers can read it. The chart still shows XAUUSDT.
+function a4Src(s) { return s && s.sym === "XAUUSDT" ? { ...s, market: "spot", sym: "PAXGUSDT" } : s; }
 // N-day simple average of the daily closes; the state known at time t = the last daily candle closed by then
 function a4TrendN(daily, n) {
   const d = daily || []; const sma = []; let sum = 0;
@@ -2209,18 +2244,34 @@ function ntRender() {
   };
   document.getElementById("ntTest").onclick = () => { save("tvdash.notifySyms", syms()); try { A.postMessage("check"); } catch (err) { /* older app */ } setTimeout(ntRender, 20000); };
 }
+let a4GoldData = null, a4GoldAt = 0, a4GoldBusy = null;
+function a4Gold() {          // PAXG 4H + 1D candles, refreshed every 2 minutes
+  if (a4GoldData && Date.now() - a4GoldAt < 120e3) return Promise.resolve(a4GoldData);
+  if (!a4GoldBusy) {
+    const s = a4Src({ sym: "XAUUSDT" });
+    a4GoldBusy = Promise.all([tlFetch(s, "4h"), tlFetch(s, "1d")]).then(([a, b]) => { a4GoldData = { "4h": a, "1d": b }; a4GoldAt = Date.now(); return a4GoldData; }).finally(() => { a4GoldBusy = null; });
+  }
+  return a4GoldBusy;
+}
 function dcRender() {
   const box = document.getElementById("dcTop");
   if (!box) return;
   const s = tlSyms[tlActive];
-  const all = tlData && tlData["4h"];
+  const isGold = s.sym === "XAUUSDT";
+  if (isGold && (!a4GoldData || Date.now() - a4GoldAt > 120e3)) {
+    const first = !a4GoldData;
+    a4Gold().then(() => { if (tlSyms[tlActive].sym === "XAUUSDT") dcRender(); }).catch(() => { if (first) box.innerHTML = `<div class="neutral">Couldn't load the gold candles (PAXG). Try again in a minute.</div>`; });
+    if (first) { box.innerHTML = `<div class="neutral">Loading gold candles…</div>`; dcLevels = null; return; }
+  }
+  const src = isGold ? a4GoldData : tlData;
+  const all = src && src["4h"];
   if (!all || all.length < 240) {
     box.innerHTML = `<div class="neutral">Not enough 4H history for ${s.name} yet.</div>`;
     document.getElementById("dcTrades").innerHTML = ""; document.getElementById("dcPaper").innerHTML = ""; dcLevels = null; ccRender(); return;
   }
   const nowS = Date.now() / 1000;
   const c = all.filter((x) => x.t + 14400 <= nowS);            // closed candles only
-  const d = ((tlData && tlData["1d"]) || []).filter((x) => x.t + 86400 <= nowS);
+  const d = ((src && src["1d"]) || []).filter((x) => x.t + 86400 <= nowS);
   const r = a4Run(c, d, s.sym), gold = r.gold, tNow = r.trend;
   r.hi20 = null;
   const live = all[all.length - 1].c;
@@ -2251,7 +2302,7 @@ function dcRender() {
       <div style="flex:1;min-width:240px"><div class="muted">Last 4H close · ${r.side > 0 ? "buy" : "sell"} checks</div><div>${chk(r.ck)}</div></div>
       <div><div class="muted">First stop would be about</div><div>${tlFmt(stop)} <span class="neutral" style="font-size:11px">(2×ATR)</span></div></div>`;
   }
-  box.innerHTML = `<div><div class="muted">Symbol</div><div class="big">${s.name}</div><div style="margin-top:4px">${tested}</div></div>` + state;
+  box.innerHTML = `<div><div class="muted">Symbol</div><div class="big">${s.name}</div><div style="margin-top:4px">${tested}</div>${isGold ? `<div class="neutral" style="font-size:11px;margin-top:4px">prices here: PAXG, the same data as the Telegram alerts (a little different from the XAUUSDT chart)</div>` : ""}</div>` + state;
   if (!document.getElementById("ntOn")) try { ntRender(); } catch (e) { /* not ready */ }
 
   // paper trading since the chosen date
@@ -3680,7 +3731,37 @@ function bsCards(ov, vol, price, tfLabel, R) {
     return { combos, pass, base, hasVol: X.hasVol, ctx: X, only, on, top, lowDD, most, tested, evalMask };
   }
 
-  const api = { FILTERS, KEYS, study, checks, context, runDonchian, runFiltersOnly, replayFilters, replayDonchian, masks, oscRating, oscLabel, summarize, maskOf, TF_SEC };
+  // Reverse signal: for every trade of a normal system take the opposite side at the same entry price, and close where the
+  // normal trade's stop loss is hit. o.close "trail": the normal trade's stop as it trails (the moment the normal trade ends) ·
+  // "first": its first stop only (2×ATR). o.safety: the reverse trade's own stop loss, in multiples of the normal trade's risk
+  // (0 = none: the loss has no limit). 1R = the money lost at the reverse trade's own stop (without one: the normal trade's risk).
+  // If one candle touches both prices, the own stop counts first. One reverse trade at a time.
+  function reverse(X, base, o = {}) {
+    const { c, sec } = X, n = c.length, S = o.safety || 0, trail = o.close !== "first";
+    const fee = (o.feePct == null ? 0.05 : o.feePct) / 100, funding = (o.fundingPct == null ? 0.01 : o.fundingPct) / 100;
+    const at = new Map(c.map((x, i) => [x.t, i])), out = [];
+    let busy = -1;
+    for (const t of base) {
+      const k0 = at.get(t.t);
+      if (k0 == null || k0 <= busy) continue;
+      const d = t.dir, risk = Math.abs(t.entry - t.stop0), unit = S ? S * risk : risk, own = S ? t.entry + d * S * risk : null;
+      let tp = t.stop0, k = k0, price = null, how = "open";
+      for (; k < n; k++) {
+        const x = c[k];
+        if (d > 0 ? x.o <= tp : x.o >= tp) { price = x.o; how = "target"; break; }                    // opened beyond the closing price
+        if (S && (d > 0 ? x.h >= own : x.l <= own)) { price = d > 0 ? Math.max(x.o, own) : Math.min(x.o, own); how = "stop"; break; }
+        if (d > 0 ? x.l <= tp : x.h >= tp) { price = tp; how = "target"; break; }
+        if (trail) tp = d > 0 ? Math.max(tp, X.lo10[k]) : Math.min(tp, X.hi10[k]);
+      }
+      if (price == null) { k = n - 1; price = c[k].c; }
+      busy = k;
+      const cost = fee * (t.entry + price) + funding * ((k - k0 + 1) * sec / 3600 / 8) * t.entry;
+      out.push({ dir: -d, t: t.t, exitT: c[k].t, entry: t.entry, stop0: own, target: t.stop0, exit: price, how, r: (-d * (price - t.entry) - cost) / unit, bars: k - k0 + 1 });
+    }
+    return out;
+  }
+
+  const api = { FILTERS, KEYS, study, checks, context, runDonchian, runFiltersOnly, replayFilters, replayDonchian, reverse, masks, oscRating, oscLabel, summarize, maskOf, TF_SEC };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.DonchianFilters = api;
 })(typeof window !== "undefined" ? window : globalThis);
@@ -3704,6 +3785,7 @@ function btPeriod() {
   let a, b, label;
   if (/^\d+$/.test(v)) { b = now; a = now - +v * 30.44 * day; label = `last ${v} months`; }
   else if (v === "pre2025") { a = utc(2024, 0, 1); b = utc(2025, 0, 20); label = "1 Jan 2024 → 19 Jan 2025 (before the inauguration)"; }
+  else if (v === "since2018") { a = utc(2018, 0, 1); b = now; label = "1 Jan 2018 → today"; }
   else if (v === "y2023") { a = utc(2023, 0, 1); b = utc(2024, 0, 1); label = "calendar 2023"; }
   else if (v === "y2025") { a = utc(2025, 0, 20); b = utc(2026, 0, 20); label = "20 Jan 2025 → 19 Jan 2026 (first year of the term)"; }
   else {
@@ -3818,8 +3900,9 @@ function btBuildChips() {
 function btSaveKey(s, o) { return `tvdash.bt.${s.market}:${s.sym}|${o.entryTf}|${o.period.id}|${o.targetR}|${o.costPct}`; }
 
 function btShowSaved() {
-  if (typeof btMode === "function" && btMode() === "trend") { tbtShowSaved(); return; }
-  document.getElementById("btTResults").hidden = true;
+  if (typeof btMode === "function" && btMode() === "trend") { document.getElementById("btRResults").hidden = true; tbtShowSaved(); return; }
+  if (typeof btMode === "function" && btMode() === "reverse") { rvShowSaved(); return; }
+  document.getElementById("btTResults").hidden = document.getElementById("btRResults").hidden = true;
   const s = tlSyms[btActive], o = btOpts();
   const saved = load(btSaveKey(s, o), null);
   if (saved) btRender(saved, false);
@@ -3955,7 +4038,7 @@ function btRenderAll() {
 document.getElementById("btRun").onclick = async () => {
   if (btBusy) return; btBusy = true;
   document.getElementById("btRun").disabled = document.getElementById("btRunAll").disabled = true;
-  try { if (btMode() === "trend") await tbtRun(btActive); else await btRun(btActive); }
+  try { if (btMode() === "trend") await tbtRun(btActive); else if (btMode() === "reverse") await rvRun(btActive); else await btRun(btActive); }
   catch (e) { document.getElementById("btProg").textContent = `Couldn't run the backtest (${e.message}). Check your connection; Binance can be blocked on some networks.`; }
   finally { btBusy = false; document.getElementById("btRun").disabled = document.getElementById("btRunAll").disabled = false; }
 };
@@ -3966,6 +4049,7 @@ document.getElementById("btRunAll").onclick = async () => {
     for (let i = 0; i < tlSyms.length; i++) {
       try {
         if (btMode() === "trend") { const out = await tbtRun(i, i !== btActive); if (i === btActive) tbtRender(out); }
+        else if (btMode() === "reverse") await rvRun(i, i !== btActive);
         else { const out = await btRun(i, i !== btActive); if (i === btActive) btRender(out, true); }
       }
       catch (e) { document.getElementById("btProg").textContent = `${tlSyms[i].name}: skipped (${e.message})`; await btSleep(800); }
@@ -3974,7 +4058,7 @@ document.getElementById("btRunAll").onclick = async () => {
   } finally { btBusy = false; document.getElementById("btRun").disabled = document.getElementById("btRunAll").disabled = false; }
 };
 function btCustomVis() { document.getElementById("btCustom").hidden = document.getElementById("btPeriod").value !== "custom"; }
-["btMode", "btPeriod", "btTf", "btR", "btCost", "btFrom", "btTo", "btTTf", "btSide", "btFee", "btFund", "btRisk"].forEach((id) => {
+["btMode", "btPeriod", "btTf", "btR", "btCost", "btFrom", "btTo", "btTTf", "btSide", "btFee", "btFund", "btRisk", "btRevSrc"].forEach((id) => {
   const el = document.getElementById(id);
   const v = load("tvdash." + id, null);
   if (v !== null) { if (el.type === "checkbox") el.checked = v; else el.value = v; }
@@ -4300,12 +4384,126 @@ function tbtShowSaved() {
 }
 
 function btModeVis() {
-  const trend = btMode() === "trend";
-  document.querySelectorAll(".bt-intra").forEach((e) => e.hidden = trend);
-  document.querySelectorAll(".bt-trend").forEach((e) => e.hidden = !trend);
-  document.getElementById("btIntraAll").hidden = trend;
+  const m = btMode(), trend = m === "trend", rev = m === "reverse", intra = !trend && !rev;
+  document.querySelectorAll(".bt-intra").forEach((e) => e.hidden = !intra);
+  document.querySelectorAll(".bt-trend").forEach((e) => e.hidden = intra);          // settings shared by both 4H / 1D modes
+  document.querySelectorAll(".bt-only-trend").forEach((e) => e.hidden = !trend);
+  document.querySelectorAll(".bt-rev").forEach((e) => e.hidden = !rev);
+  document.getElementById("btIntraAll").hidden = !intra;
   document.getElementById("btTrendAll").hidden = !trend;
+  document.getElementById("btRevAll").hidden = !rev;
   if (!trend) document.getElementById("btTResults").hidden = true;
+  if (!rev) document.getElementById("btRResults").hidden = true;
+  if (!intra) document.getElementById("btResults").hidden = true;
+}
+
+// ================= Backtest view: Reverse signal mode =================
+// every version: where the reverse trade closes × its own stop loss
+const RV = [["trail", 0], ["trail", 1], ["trail", 2], ["trail", 3], ["first", 0], ["first", 1], ["first", 2], ["first", 3]].map(([close, safety]) => ({ id: close + safety, close, safety }));
+const RV_SRC = { live: "addis-4H Signals", plain: "Plain Donchian", mine: "Donchian + my switches" };
+const rvName = (v) => `closes at the ${v.close === "trail" ? "trailing" : "first"} stop · ${v.safety ? `own stop ${v.safety}× away` : "no own stop"}`;
+function rvOpts() {
+  const o = tbtOpts(), src = document.getElementById("btRevSrc").value;
+  const need = src === "plain" ? 0 : src === "mine" ? dfMask() : 2 | 8 | 32 | 64;      // live rule: Trend lines + Volume + Oscillators + 50-day side
+  return { ...o, src, need };
+}
+// the live rule checks gold against its 200-day average instead of the 50-day
+function rvNeed(s, o) { return o.src === "live" && s.sym === "XAUUSDT" ? 2 | 8 | 32 | 128 : o.need; }
+function rvKey(s, o) { return `${tbtKey(s, o)}|rv|${rvNeed(s, o)}`; }
+// account curve that can't go below zero (a reverse trade without its own stop can lose more than the account)
+function rvStats(ts, risk) {
+  if (!ts.length) return { n: 0 };
+  let eq = 100, peak = 100, dd = 0, gp = 0, gl = 0, w = 0, sum = 0, worst = 0; const pts = [];
+  for (const t of [...ts].sort((a, b) => a.exitT - b.exitT)) {
+    sum += t.r; if (t.r > 0) { w++; gp += t.r; } else gl -= t.r; worst = Math.min(worst, t.r);
+    eq = Math.max(0, eq * (1 + risk / 100 * t.r)); peak = Math.max(peak, eq); dd = Math.max(dd, (peak - eq) / peak * 100); pts.push([t.exitT, +eq.toFixed(2)]);
+  }
+  return { n: ts.length, winRate: w / ts.length, avgR: sum / ts.length, totalR: sum, pf: gl ? gp / gl : Infinity, worst, ret: eq - 100, dd, pts };
+}
+const rvThin = (p, m = 160) => p.length <= m ? p : p.filter((_, i) => i % Math.ceil(p.length / m) === 0 || i === p.length - 1);
+async function rvRun(idx, quiet) {
+  const s0 = tlSyms[idx], o = rvOpts();
+  let s = s0, proxy = null;
+  const prog = document.getElementById("btProg"), bar = document.getElementById("btBar");
+  const show = (f, txt) => { bar.style.width = Math.round(f * 100) + "%"; prog.textContent = txt; };
+  const dl = (src) => tbtLoad(src, o, (f) => show(f, `${s0.name}: downloading ${o.period.label}, ${o.tf} candles… ${Math.round(f * 100)}%`));
+  show(0.02, `${s0.name}: downloading ${o.period.label}, ${o.tf} candles…`);
+  if (BT_PROXY[s.sym]) { proxy = BT_PROXY[s.sym]; s = { name: s0.name, market: proxy.market, sym: proxy.sym }; }
+  const data = await dl(s);
+  if (data[o.tf].length < 260) throw new Error(`not enough ${s.sym} history for ${o.period.label} on ${o.tf} — pick a longer or more recent period`);
+  show(0.98, `${s0.name}: reversing the signals…`);
+  await btSleep(20);
+  const X = DonchianFilters.context(data, o.tf), cost = { feePct: o.feePct, fundingPct: o.fundingPct };
+  const base = DonchianFilters.runDonchian(X, { ...cost, sides: o.sides, startT: data.startT }, rvNeed(s0, o));
+  const st = rvStats(base, o.risk), rows = {}, last = {}, eq = { base: rvThin(st.pts || []) };
+  delete st.pts;
+  for (const v of RV) {
+    const ts = DonchianFilters.reverse(X, base, { ...cost, close: v.close, safety: v.safety }), z = rvStats(ts, o.risk);
+    eq[v.id] = rvThin(z.pts || []); delete z.pts; rows[v.id] = z;
+    last[v.id] = ts.slice(-30).map((t) => ({ dir: t.dir, t: t.t, entry: t.entry, exit: t.exit, how: t.how, r: dfR3(t.r), bars: t.bars }));
+  }
+  const c = X.c, out = { sym: s0.name, opts: o, from: data.startT > c[0].t ? data.startT : c[0].t, to: c[c.length - 1].t, proxy: proxy ? proxy.note : null, base: st, rows, last, eq };
+  save("tvdash.rv." + rvKey(s0, o), out);
+  const all = load("tvdash.rvAll", {}); all[rvKey(s0, o)] = { base: [st.n, st.avgR], rows: Object.fromEntries(RV.map((v) => [v.id, [rows[v.id].n, rows[v.id].avgR]])) }; save("tvdash.rvAll", all);
+  show(1, `${s0.name}${proxy ? " (as PAXG)" : ""}: done — ${st.n || 0} signals reversed, from ${new Date(out.from * 1000).toLocaleDateString()} to ${new Date(out.to * 1000).toLocaleDateString()}.`);
+  if (!quiet) rvRender(out);
+  rvRenderAll();
+  return out;
+}
+let rvChart = null, rvSeries = [], rvLast = null;
+function rvSel() { const v = load("tvdash.rvSel", "trail0"); return RV.some((x) => x.id === v) ? v : "trail0"; }
+function rvRender(out) {
+  rvLast = out;
+  document.getElementById("btResults").hidden = document.getElementById("btTResults").hidden = true;
+  document.getElementById("btRResults").hidden = false;
+  const o = out.opts, sel = rvSel(), V = RV.find((x) => x.id === sel), col = (x, t) => `<b class="${x >= 0 ? "bull" : "bear"}" style="background:none;border:0">${t}</b>`;
+  document.getElementById("rvHead").innerHTML = `<div><div class="muted">Symbol</div><div class="big">${out.sym}</div></div>
+    <div><div class="muted">Period</div><div><b>${new Date(out.from * 1000).toLocaleDateString()} → ${new Date(out.to * 1000).toLocaleDateString()}</b></div></div>
+    <div><div class="muted">Settings</div><div>${RV_SRC[o.src]} · ${o.tf} candles · ${o.sides === "both" ? "buy + sell signals" : "buy signals only"} · fees ${o.feePct}%/side · funding ${o.fundingPct ? "0.01%/8h" : "off"} · risk ${o.risk}% per trade</div></div>
+    ${out.proxy ? `<div style="flex-basis:100%"><span class="neutral" style="font-size:12px">${out.proxy}</span></div>` : ""}`;
+  const row = (name, z, id) => {
+    const cls = id === sel ? ` class="df-mine"` : "", nm = id ? `<a href="#" data-rv="${id}">${name}</a>` : name;
+    if (!z || !z.n) return `<tr${cls}><td>${nm}</td><td colspan="7" class="neutral">no trades</td></tr>`;
+    return `<tr${cls}><td>${nm}</td><td>${z.n}</td><td>${(z.winRate * 100).toFixed(0)}%</td><td>${col(z.avgR, btFmtR(z.avgR))}</td><td>${btFmtR(z.worst)}</td><td>${z.ret <= -99.5 ? `<b class="bear" style="background:none;border:0">wiped out</b>` : col(z.ret, (z.ret >= 0 ? "+" : "") + z.ret.toFixed(0) + "%")}</td><td>−${z.dd.toFixed(0)}%</td><td>${id && id.endsWith("0") && z.avgR > 0 ? `<span class="badge bear">no loss limit</span>` : tbtVerdict(z)}</td></tr>`;
+  };
+  document.getElementById("rvTable").innerHTML = row(`<b>Normal signal</b> <span class="neutral">(${RV_SRC[o.src]})</span>`, out.base) + RV.map((v) => row(`Reverse · ${rvName(v)}`, out.rows[v.id], v.id)).join("");
+  document.querySelectorAll("#rvTable a[data-rv]").forEach((a) => a.onclick = (e) => { e.preventDefault(); save("tvdash.rvSel", a.dataset.rv); rvRender(rvLast); });
+  const lucky = RV.some((v) => !v.safety && out.rows[v.id].n && out.rows[v.id].avgR > 0);
+  const good = RV.filter((v) => v.safety && out.rows[v.id].n >= 30 && out.rows[v.id].avgR > 0).sort((a, b) => out.rows[b.id].avgR - out.rows[a.id].avgR), b = out.base.avgR || 0;
+  document.getElementById("rvNote").innerHTML = (good.length
+    ? `<b>${good.length} of the 6 reverse versions with their own stop made money here.</b> Best: ${rvName(good[0])}, ${btFmtR(out.rows[good[0].id].avgR)} per trade against ${btFmtR(b)} for the normal signal. The best of several tries always flatters: check it on another coin and period.`
+    : `<b>No reverse version with its own stop made money here.</b> The normal signal made ${btFmtR(b)} per trade.`) + ` A high win % is normal for the reverse side: many small wins, and a few very large losses (see “Worst trade”).${lucky ? " <b>A version without its own stop looks good here only because no trend has run away from it yet</b>: on other coins the same version lost the whole account." : ""} Tap a version to see its trades and curve.`;
+  document.getElementById("rvTradesNote").textContent = rvName(V);
+  const HOW = { target: "normal trade's stop price ✅", stop: "own stop loss ❌", open: "still open" };
+  document.getElementById("rvTrades").innerHTML = [...out.last[sel]].reverse().map((t) => `<tr><td>${new Date(t.t * 1000).toLocaleDateString()}</td><td>${t.dir > 0 ? "SELL" : "BUY"}</td><td>${col(t.dir, t.dir > 0 ? "bought" : "sold")}</td>
+    <td class="hide-sm">${tlFmt(t.entry)}</td><td class="hide-sm">${tlFmt(t.exit)}</td><td>${t.bars} ${o.tf === "4h" ? "×4h" : "days"}</td><td>${t.how === "target" && t.r <= 0 ? "normal trade's trailed stop" : HOW[t.how]}</td><td>${col(t.r, btFmtR(t.r))}</td></tr>`).join("") || `<tr><td colspan="8" class="neutral">no trades</td></tr>`;
+  if (!window.LightweightCharts) { window.addEventListener("load", () => rvRender(out), { once: true }); return; }
+  if (!rvChart) rvChart = LightweightCharts.createChart(document.getElementById("rvChart"), {
+    autoSize: true, layout: { background: { type: "solid", color: "#161b24" }, textColor: "#8a93a6", fontSize: 11 }, grid: { vertLines: { color: "rgba(38,45,58,.6)" }, horzLines: { color: "rgba(38,45,58,.6)" } },
+    rightPriceScale: { borderColor: "#262d3a", mode: LightweightCharts.PriceScaleMode.Logarithmic }, timeScale: { borderColor: "#262d3a" }, localization: { priceFormatter: (p) => p.toFixed(p < 10 ? 1 : 0) } });
+  rvSeries.forEach((x) => rvChart.removeSeries(x)); rvSeries = [];
+  for (const [id, color, title] of [["base", "#22c55e", "Normal"], [sel, "#f97316", "Reverse"]]) {
+    const se = rvChart.addLineSeries({ color, lineWidth: 2, priceLineVisible: false, title }); let lt = out.from;
+    se.setData([{ time: out.from, value: 100 }].concat((out.eq[id] || []).map(([t, v]) => { lt = Math.max(lt + 1, t); return { time: lt, value: Math.max(0.1, v) }; }))); rvSeries.push(se);
+  }
+  rvChart.timeScale().fitContent();
+}
+function rvRenderAll() {
+  const o = rvOpts(), all = load("tvdash.rvAll", {});
+  const cell = (x) => x && x[0] ? `<b class="${x[1] >= 0 ? "bull" : "bear"}" style="background:none;border:0">${btFmtR(x[1])}</b> <span class="neutral" style="font-size:11px">${x[0]}</span>` : `<span class="neutral">—</span>`;
+  document.getElementById("rvAll").innerHTML = tlSyms.map((s) => {
+    const r = all[rvKey(s, o)];
+    if (!r) return `<tr><td><b>${s.name}</b></td><td colspan="4" class="neutral">not tested with these settings</td></tr>`;
+    const best = RV.filter((v) => r.rows[v.id][0]).sort((a, b) => r.rows[b.id][1] - r.rows[a.id][1])[0];
+    return `<tr><td><b>${s.name}</b></td><td>${cell(r.base)}</td><td>${cell(r.rows.trail0)}</td><td>${cell(r.rows.first0)}</td><td>${best ? cell(r.rows[best.id]) + `<div class="neutral" style="font-size:11px">${rvName(best)}</div>` : "—"}</td></tr>`;
+  }).join("");
+}
+function rvShowSaved() {
+  const s = tlSyms[btActive], o = rvOpts(), saved = load("tvdash.rv." + rvKey(s, o), null);
+  document.getElementById("btResults").hidden = document.getElementById("btTResults").hidden = true;
+  if (saved && saved.opts.risk === o.risk) rvRender(saved);
+  else { document.getElementById("btRResults").hidden = true; document.getElementById("btProg").textContent = `No reverse-signal result for ${s.name} with these settings yet. Tap "Run backtest".`; }
+  rvRenderAll();
 }
 
 /* ==== grade/grade-core.js + grade/grade-view.js (tools/add_grade.py) ==== */
@@ -4953,6 +5151,7 @@ if (LIVE_MODE) (function liveMode() {
   const pctTxt = (x) => (x >= 0 ? "+" : "") + x.toFixed(2) + "%";
   const closed = (arr, sec) => (arr || []).filter((x) => x.t + sec <= Date.now() / 1000);
   function system(data, sym) {
+    if (sym && sym.sym === "XAUUSDT") { a4Gold().catch(() => {}); if (!a4GoldData) return null; data = a4GoldData; }     // gold signals: PAXG, as on Telegram
     const c = closed(data["4h"], 14400), d = closed(data["1d"], 86400);
     if (c.length < 240 || d.length < 40) return null;
     const r = a4Run(c, d, sym ? sym.sym : "");
@@ -5248,6 +5447,7 @@ if (LIVE_MODE) (function liveMode() {
       const s = tlSyms[i];
       try {
         const [c4, d1] = await Promise.all([tlFetch(s, "4h"), tlFetch(s, "1d")]);
+        if (s.sym === "XAUUSDT") await a4Gold();
         extra[i] = extra[i] || {};
         try { extra[i].phase = SMC.phase(PHASE_REF[s.sym] ? await tlFetch({ market: "spot", sym: PHASE_REF[s.sym] }, "1d") : d1); } catch (e) { extra[i].phase = SMC.phase(d1); }
         try { Object.assign(extra[i], await fundOi(s.sym)); } catch (e) { /* no perpetual for this symbol */ }
