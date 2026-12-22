@@ -1,0 +1,10 @@
+// which element receives a tap on the Strategy buttons, before and after a reverse test (phone size) + is the website up to date
+import { chromium, devices } from "playwright"; import { resolve } from "node:path";
+console.log("SITE", (await (await fetch("https://addiserp.github.io/signal-dashboard/sw.js?" + Date.now())).text()).match(/signals-v\d+/)[0]);
+const b = await chromium.launch({ channel: "chrome" }), p = await (await b.newContext({ ...devices["Pixel 5"] })).newPage();
+await p.goto("file://" + resolve("docs/index.html")); await p.click('#views button[data-view="bt"]'); await p.waitForTimeout(3000);
+const probe = (l) => p.evaluate((l) => { scrollTo(0, 0); const out = [...document.querySelectorAll("#btModes button")].map((e) => { const r = e.getBoundingClientRect(), h = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); let c = h, path = []; while (c && path.length < 5) { path.push(c.tagName + "#" + c.id + "." + String(c.className).slice(0, 30)); c = c.parentElement; } return e.dataset.mode + " y" + Math.round(r.y) + "-" + Math.round(r.bottom) + " -> " + path.join(" < "); }); return l + "\n" + out.join("\n") + "\niframes: " + [...document.querySelectorAll("iframe")].map((f) => { const r = f.getBoundingClientRect(); return (f.title || f.id || f.src.slice(0, 40)) + " " + [r.x, r.y, r.width, r.height].map(Math.round) + " pos " + getComputedStyle(f).position; }).join(" | "); }, l);
+const go = async (l) => { console.log(await probe(l)); for (const m of ["trend", "intraday", "reverse"]) { await p.evaluate(() => scrollTo(0, 0)); await p.click(`#btModes button[data-mode="${m}"]`); await p.waitForTimeout(400); console.log("  tapped", m, "->", await p.evaluate(() => btMode() + " scroll " + scrollY)); } };
+await go("BEFORE"); await p.click("#btRun"); await p.waitForFunction(() => /done —|Couldn't/.test(document.getElementById("btProg").textContent), null, { timeout: 300000 }); await go("AFTER RUN");
+await p.click('#rvTable a[data-rv="trailp3"]'); await p.waitForTimeout(1500); await go("AFTER TAP ON A VERSION");
+await p.screenshot({ path: "snaps/mode.jpg", type: "jpeg", quality: 80 }); await b.close();
