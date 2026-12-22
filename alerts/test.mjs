@@ -1,0 +1,37 @@
+// node alerts/test.mjs — checks delivery, retries, the outbox, the live stop alert and the paper ledger (nothing is really sent)
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, existsSync, rmSync, writeFileSync } from "node:fs";
+import { join, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+const here = dirname(fileURLToPath(import.meta.url));
+let bad = 0; const ok = (name, c, extra = "") => { console.log(`${c ? "ok  " : "FAIL"} ${name}${c ? "" : "  " + extra}`); if (!c) bad++; };
+const box = () => mkdtempSync("/tmp/alerts-");
+function run(dir, env = {}) {
+  const sent = join(dir, "sent.txt"); rmSync(sent, { force: true });
+  const r = spawnSync("node", ["--import", join(here, "test-mock.mjs"), join(here, "run.mjs")], { encoding: "utf8", env: { ...process.env, TELEGRAM_BOT_TOKEN: "1:" + "a".repeat(35), TELEGRAM_CHAT_ID: "111,222,333", RETRY_WAITS: "1,1,1", STATE_FILE: join(dir, "state.json"), LEDGER_FILE: join(dir, "ledger.json"), SENT: sent, MODE: "auto", ...env } });
+  const msgs = existsSync(sent) ? readFileSync(sent, "utf8").trim().split("\n").map((x) => JSON.parse(x)) : [];
+  return { code: r.status, out: r.stdout + r.stderr, msgs, state: existsSync(join(dir, "state.json")) ? JSON.parse(readFileSync(join(dir, "state.json"), "utf8")) : null };
+}
+{ const d = box(), a = run(d, { MODE: "summary" });
+  ok("daily summary reaches all 3", a.code === 0 && a.msgs.length >= 3 && new Set(a.msgs.map((m) => m[0])).size === 3, a.out);
+  ok("summary title has the system name", a.msgs.some((m) => m[1].includes("Daily status · addis-4H Signals")) && !a.msgs.some((m) => m[1].includes("${")));
+  ok("paper ledger written", existsSync(join(d, "ledger.json")) && Array.isArray(JSON.parse(readFileSync(join(d, "ledger.json"))).trades)); }
+{ const a = run(box(), { MODE: "summary", TG: "flaky" }); ok("every second call drops: still all delivered", a.code === 0 && new Set(a.msgs.map((m) => m[0])).size === 3 && !(a.state.outbox || []).length, a.out); }
+{ const d = box(), a = run(d, { MODE: "summary", TG: "down" });
+  ok("Telegram down: job doesn't fail, 3+ messages wait", a.code === 0 && a.msgs.length === 0 && a.state.outbox.length >= 3, a.out);
+  ok("no chat id in the saved state", !/"(111|222|333)"/.test(JSON.stringify(a.state)));
+  const n = a.state.outbox.length, b = run(d);
+  ok("next run delivers them, marked as delayed", b.msgs.filter((m) => m[1].startsWith("⏰ <b>Delayed")).length === n && b.state.outbox.length === 0, b.out);
+  const c = run(d); ok("and only once", !c.msgs.some((m) => m[1].startsWith("⏰ <b>Delayed")), c.out); }
+{ const d = box(), a = run(d, { MODE: "summary", TG: "one-drops" });
+  ok("one person's line drops: the others get it, theirs waits", new Set(a.msgs.map((m) => m[0])).size === 2 && a.state.outbox.length >= 1, a.out);
+  const b = run(d); ok("then only that person gets it", b.msgs.filter((m) => /Delayed/.test(m[1])).every((m) => m[0] === "222") && b.msgs.some((m) => /Delayed/.test(m[1])), b.out); }
+{ const a = run(box(), { MODE: "summary", TG: "blocked" }); ok("a person who blocked the bot isn't queued", a.code === 0 && !(a.state.outbox || []).length && /blocked the bot/.test(a.out), a.out); }
+{ const d = box(); run(d); const a = run(d, { SPIKE: "1" }), h = a.msgs.filter((m) => /stop hit at/.test(m[1]) && /open 4H candle/.test(m[1]));
+  ok("stop hit inside the open candle is reported now", h.length >= 3, a.out + JSON.stringify(a.msgs));
+  const b = run(d, { SPIKE: "1" }); ok("and only once", !b.msgs.some((m) => /open 4H candle/.test(m[1]))); if (process.argv[2] === "-v" && h[0]) console.log(h[0][1]); }
+{ const d = box(), rec = { sym: "BTCUSDT", sys: "filters", dir: -1, t: Date.UTC(2026, 11, 3, 8) / 1000, exitT: Date.UTC(2026, 11, 14) / 1000, entry: 1, stop0: 2, exit: 1, net: 3.78 };
+  writeFileSync(join(d, "ledger.json"), JSON.stringify({ trades: [rec, { ...rec, t: Date.UTC(2026, 10, 26) / 1000 }] })); const a = run(d);
+  const t = JSON.parse(readFileSync(join(d, "ledger.json"))).trades;
+  ok("cache lost: the paper record comes back from the repo file", t.some((x) => x.net === 3.78) && a.code === 0, a.out); ok("trades of the older rule aren't counted", !t.some((x) => x.t < Date.UTC(2026, 10, 28) / 1000)); }
+console.log(bad ? `${bad} failed` : "all passed"); process.exit(bad ? 1 : 0);

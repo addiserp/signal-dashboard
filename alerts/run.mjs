@@ -17,6 +17,7 @@ import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
+import { createHash } from "node:crypto";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const require = createRequire(import.meta.url);
@@ -46,10 +47,20 @@ const now = Math.floor(Date.now() / 1000);
 
 // ---------- data ----------
 const UA = { "User-Agent": "Mozilla/5.0 (Addis 4H alerts)" };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const WAITS = (process.env.RETRY_WAITS || "2000,5000,10000").split(",").map(Number);   // pauses between tries when the network drops
 async function getJSON(url) {
-  const r = await fetch(url, { headers: UA });
-  if (!r.ok) throw new Error(`HTTP ${r.status} from ${new URL(url).host}`);
-  return r.json();
+  for (let i = 0; ; i++) {
+    let err, again = true;
+    try {
+      const r = await fetch(url, { headers: UA, signal: AbortSignal.timeout(15000) });
+      if (r.ok) return await r.json();
+      err = new Error(`HTTP ${r.status} from ${new URL(url).host}`);
+      again = r.status >= 500 || r.status === 429;             // 4xx (blocked, wrong symbol) won't get better by waiting
+    } catch (e) { err = e; }
+    if (!again || i >= WAITS.length) throw err;
+    await sleep(WAITS[i]);
+  }
 }
 function closedOnly(c) { return c.filter((x) => x.t + TF_SEC <= now); }
 function openCandle(c) { const x = c[c.length - 1]; return x && x.t + TF_SEC > now ? x : null; }
@@ -153,15 +164,32 @@ function sizeLine(entry, stop, dir = 1) {
 }
 
 // ---------- paper-trading ledger (survives beyond the candle window) ----------
-function recordPaper(state, sym, res) {
+// docs/paper-ledger.json in the repo is the permanent, public copy (the Actions cache can be emptied by GitHub at any time)
+const LEDGER_FILE = process.env.LEDGER_FILE || join(here, "..", "docs", "paper-ledger.json");
+function loadLedger(state) {
   state.ledger = state.ledger || {};
+  if (state.goldSrc !== "PAXG") {        // 22 Dec 2026: gold moved from Yahoo GC=F to PAXG, the data it was backtested on
+    for (const [k, x] of Object.entries(state.ledger)) if (/^Gold/.test(x.sym)) delete state.ledger[k];
+    if (state.lastT) delete state.lastT["Gold (XAU)"];
+    state.goldSrc = "PAXG";
+  }
+  try { for (const x of JSON.parse(readFileSync(LEDGER_FILE, "utf8")).trades) state.ledger[`${x.sym}|${x.sys}|${x.t}`] = x; } catch { /* first run */ }
+}
+function saveLedger(state) {
+  const trades = Object.values(state.ledger).filter((x) => x.sys === SYSTEM && x.t >= LIVE_SINCE).sort((a, b) => a.exitT - b.exitT || (a.sym < b.sym ? -1 : 1));
+  const total = trades.reduce((a, x) => a + x.net, 0);
+  const text = JSON.stringify({ system: SYS_NAME, since: cfg.liveSince, note: "Paper trades of the live rule, after fees and funding, in R (1R = the amount risked). Written by alerts/run.mjs when a trade closes; past trades are never changed.", closed: trades.length, wins: trades.filter((x) => x.net > 0).length, totalR: +total.toFixed(2), trades }, null, 1) + "\n";
+  let old = ""; try { old = readFileSync(LEDGER_FILE, "utf8"); } catch { /* first run */ }
+  if (text !== old) { writeFileSync(LEDGER_FILE, text); console.log(`paper ledger: ${trades.length} closed trade(s), ${R(total)}`); }
+}
+function recordPaper(state, sym, res) {
   for (const t of res.trades) {
-    if (t.t < LIVE_SINCE) continue;
+    if (t.t < LIVE_SINCE || state.ledger[`${sym.name}|${SYSTEM}|${t.t}`]) continue;
     state.ledger[`${sym.name}|${SYSTEM}|${t.t}`] = { sym: sym.name, sys: SYSTEM, dir: t.dir, t: t.t, exitT: t.exitT, entry: t.entry, stop0: t.stop0, exit: t.exit, net: D.netR(t, COST) };
   }
 }
 function paperOf(state, name) {
-  const trades = Object.values(state.ledger || {}).filter((x) => x.sym === name && (x.sys || "donchian") === SYSTEM);
+  const trades = Object.values(state.ledger || {}).filter((x) => x.sym === name && (x.sys || "donchian") === SYSTEM && x.t >= LIVE_SINCE);   // trades of an older rule don't count
   const total = trades.reduce((a, x) => a + x.net, 0);
   return { n: trades.length, wins: trades.filter((x) => x.net > 0).length, total };
 }
@@ -232,7 +260,8 @@ New 10-candle ${ev.dir > 0 ? "low" : "high"} after the ${eat(closeT)} close; pri
     const tr = res.trades.find((x) => x.exitT === ev.t);
     const net = tr ? D.netR(tr, COST) : ev.r;
     const p = paperOf(state, sym.name);
-    return `${lateHead}🔴 ${tag} — <b>stop hit at ${fmt(ev.price)}</b>
+    const told = tr && state.sent[`${sym.name}|livestop|${tr.t}`];
+    return `${told ? "" : lateHead}${told ? "📒" : "🔴"} ${tag} — <b>${told ? "final result of the stopped trade" : `stop hit at ${fmt(ev.price)}`}</b>
 Trade closed: <b>${R(net)}</b> after fees and funding (${R(ev.r)} before), entry ${fmt(ev.entry)}. Waiting for the next ${SYSTEM === "filters" ? "signal" : "breakout"}.
 📒 Paper trading since ${sinceText}: ${p.n} trade${p.n === 1 ? "" : "s"}, ${p.wins} win${p.wins === 1 ? "" : "s"}, <b>${R(p.total)}</b>
 <i>${source} · candle ${when(ev.t)}</i>`;
@@ -248,6 +277,23 @@ Price ${fmt(live.c)} is above the 20-candle high (${fmt(res.hi20)}) while the 4H
 It becomes a BUY signal only if the candle <b>closes</b> above ${fmt(res.hi20)} at ${eat(closeT)} (in about ${mins >= 60 ? Math.floor(mins / 60) + "h " : ""}${mins % 60} min).
 Don't buy yet — wait for the close message.
 <i>${source}</i>`;
+}
+
+// the stop is hit while the 4H candle is still open: say so now, not up to 4 hours later
+function liveStop(res, live) {
+  if (!live) return null;
+  const p = res.position || (res.pending ? { dir: res.pending.dir, entry: live.o, stop: res.pending.stop, stop0: res.pending.stop, entryT: live.t } : null);
+  if (!p) return null;
+  if (!res.position && (p.dir > 0 ? live.o <= p.stop : live.o >= p.stop)) return null;      // opened beyond the stop: never entered
+  if (p.dir > 0 ? live.l > p.stop : live.h < p.stop) return null;
+  const price = p.dir > 0 ? Math.min(live.o, p.stop) : Math.max(live.o, p.stop);
+  return { ...p, price, net: D.netR({ dir: p.dir, entry: p.entry, stop0: p.stop0, t: p.entryT, exit: price, exitT: live.t }, COST) };
+}
+function liveStopMessage(sym, h, live, source) {
+  return `🔴 <b>${sym.name} · ${SYS_NAME}</b> — <b>stop hit at ${fmt(h.price)}</b>
+Price ${h.dir > 0 ? "fell to" : "rose to"} ${fmt(h.dir > 0 ? live.l : live.h)} during the open 4H candle; now ${fmt(live.c)}.
+The ${h.dir > 0 ? "long" : "short"} from ${fmt(h.entry)} is over: about <b>${R(h.net)}</b> after costs. If your stop order didn't close it, close it now.
+<i>${source} · checked every 15 min · the paper result follows at the 4H close</i>`;
 }
 
 function statusLine(sym, res, source) {
@@ -275,23 +321,58 @@ function hintFor(d, status) {
   return "";
 }
 
-// sends to every chat id; one person's problem never stops the others
+// one Telegram call. A dropped connection, a 5xx or "too many requests" is tried again; a refusal (wrong id, blocked) is not.
+let netDown = false;     // after one full round of failed tries, the rest of this run goes straight to the outbox
+async function tg(method, body) {
+  let why = "";
+  for (let i = 0; ; i++) {
+    let wait = WAITS[i];
+    try {
+      const r = await fetch(`${process.env.TELEGRAM_API || "https://api.telegram.org"}/bot${TOKEN}/${method}`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}), signal: AbortSignal.timeout(15000),
+      });
+      const j = await r.json().catch(() => ({}));
+      if (r.ok && j.ok) return { ok: true, result: j.result };
+      why = j.description || `HTTP ${r.status}`;
+      if (r.status !== 429 && r.status < 500) return { ok: false, refused: true, status: r.status, why };
+      if (r.status === 429 && j.parameters && j.parameters.retry_after) wait = Math.min(30, j.parameters.retry_after) * 1000 + 500;
+    } catch (e) { why = "no connection to Telegram"; }
+    if (netDown || i >= WAITS.length) { netDown = true; return { ok: false, refused: false, status: 0, why }; }
+    await sleep(wait);
+  }
+}
+const chatKey = (id) => createHash("sha256").update(id).digest("hex").slice(0, 12);   // no chat ids in the saved state
+const OUTBOX_MAX = 12 * 3600;     // an undelivered message is dropped after 12 hours
+
+async function sendTo(id, text) {
+  const r = await tg("sendMessage", { chat_id: id, text, parse_mode: "HTML", disable_web_page_preview: true });
+  if (r.ok) return "ok";
+  if (r.status === 401) fail(`Telegram refused the bot token (${r.why}). Copy it again from @BotFather.`);
+  if (r.refused) { failedChats.set(id, `${r.why}${hintFor(r.why, r.status) ? " → " + hintFor(r.why, r.status) : ""}`); return "refused"; }
+  return "retry";
+}
+// sends to every chat id; one person's problem never stops the others. What the network kept from arriving waits in the
+// outbox and goes out at the next run, only to the people who missed it.
 async function send(text) {
   if (DRY) { console.log("[dry run]\n" + text + "\n"); return; }
-  let delivered = 0;
   for (const id of CHATS) {
     if (failedChats.has(id)) continue;
-    const r = await fetch(`https://api.telegram.org/bot${TOKEN}/sendMessage`, {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ chat_id: id, text, parse_mode: "HTML", disable_web_page_preview: true }),
-    }).catch((e) => ({ ok: false, status: 0, json: async () => ({ description: e.message }) }));
-    const j = await r.json().catch(() => ({}));
-    if (r.ok && j.ok) { delivered++; continue; }
-    const d = j.description || `HTTP ${r.status}`;
-    if (r.status === 401) fail(`Telegram refused the bot token (${d}). Copy it again from @BotFather.`);
-    failedChats.set(id, `${d}${hintFor(d, r.status) ? " → " + hintFor(d, r.status) : ""}`);
+    if (await sendTo(id, text) === "retry") (state.outbox = state.outbox || []).push({ to: chatKey(id), text, t: now });
   }
-  if (!delivered && failedChats.size === CHATS.length) reportFailures(true);
+  if (failedChats.size === CHATS.length) { saveState(state); reportFailures(true); }
+}
+async function flushOutbox() {
+  const box = (state.outbox || []).filter((m) => now - m.t < OUTBOX_MAX);
+  state.outbox = [];
+  if (!box.length || DRY) { state.outbox = box; return; }
+  let sent = 0;
+  for (const m of box) {
+    const id = CHATS.find((x) => chatKey(x) === m.to);
+    if (!id || failedChats.has(id)) continue;
+    const res = await sendTo(id, `⏰ <b>Delayed ${ago(m.t)}</b> by a connection problem — check the price before acting.\n${m.text}`);
+    if (res === "ok") sent++; else if (res === "retry") state.outbox.push(m);
+  }
+  console.log(`outbox: ${sent} delayed message(s) delivered, ${state.outbox.length} still waiting`);
 }
 
 function reportFailures(fatal) {
@@ -314,9 +395,13 @@ if (!DRY) {
   if (!/^\d+:[A-Za-z0-9_-]{30,}$/.test(TOKEN)) fail("TELEGRAM_BOT_TOKEN doesn't look like a bot token (it should look like 123456789:AA…). Copy it again from @BotFather.");
   const bad = CHATS.filter((id) => !/^-?\d+$/.test(id));
   if (bad.length) fail(`TELEGRAM_CHAT_ID should be numbers separated by commas (like 123456789,987654321), but "${bad[0].slice(0, 3)}…" isn't a number. Get each person's Id from @userinfobot.`);
-  const me = await fetch(`https://api.telegram.org/bot${TOKEN}/getMe`).then((r) => r.json()).catch((e) => ({ ok: false, description: e.message }));
-  if (!me.ok) fail(`Telegram doesn't accept the bot token (${me.description || "unknown error"}). Copy it again from @BotFather.`);
-  console.log(`Telegram bot: @${me.result.username} · sending to ${CHATS.length} recipient(s): ${CHATS.map(mask).join(", ")}`);
+  const me = await tg("getMe");
+  if (!me.ok && me.refused) fail(`Telegram doesn't accept the bot token (${me.why}). Copy it again from @BotFather.`);
+  if (!me.ok) {
+    if (MODE === "test") fail(`Can't reach Telegram right now (${me.why}). The token wasn't checked; run the test again in a few minutes.`);
+    console.log(`::warning title=Telegram not reachable::${me.why}; new messages wait in the outbox for the next run`);
+  }
+  console.log(`Telegram bot: @${me.ok ? me.result.username : "?"} · sending to ${CHATS.length} recipient(s): ${CHATS.map(mask).join(", ")}`);
 }
 
 // ---------- main ----------
@@ -329,6 +414,8 @@ function saveState(s) {
 }
 
 const state = loadState();
+loadLedger(state);
+await flushOutbox();
 const status = [], problems = [], opens = {};
 let sentCount = 0;
 for (const sym of cfg.symbols.filter((s) => s.enabled)) {
@@ -368,6 +455,11 @@ for (const sym of cfg.symbols.filter((s) => s.enabled)) {
     const key = `${sym.name}|early|${data.live.t}`;
     if (!state.sent[key]) { await send(earlyMessage(sym, res, data.live, data.source)); state.sent[key] = now; sentCount++; }
   }
+  const hit = liveStop(res, data.live);
+  if (hit && !state.sent[`${sym.name}|livestop|${hit.entryT}`]) {
+    await send(liveStopMessage(sym, hit, data.live, data.source));
+    state.sent[`${sym.name}|livestop|${hit.entryT}`] = now; sentCount++;
+  }
   // every event since the previous run (first run: only the last candle). Capped at 3 days.
   state.lastT = state.lastT || {};
   const fromT = Math.max(state.lastT[sym.name] != null ? state.lastT[sym.name] + 1 : res.last.t, now - 3 * 86400);
@@ -390,7 +482,7 @@ const today = new Date().toISOString().slice(0, 10);
 const hourUTC = new Date().getUTCHours();
 const wantSummary = MODE === "test" || MODE === "summary" || (MODE === "auto" && hourUTC >= cfg.dailySummaryHourUTC && state.summaryDay !== today);
 if (wantSummary) {
-  const head = MODE === "test" ? "✅ <b>Addis 4H alerts are working</b>" : "☀️ <b>Daily status · ${SYS_NAME}</b>";
+  const head = MODE === "test" ? "✅ <b>Addis 4H alerts are working</b>" : `☀️ <b>Daily status · ${SYS_NAME}</b>`;
   const body = status.length ? status.join("\n") : "No symbol could be loaded.";
   // paper-trading scorecard (net of fees and funding)
   const names = cfg.symbols.filter((s) => s.enabled).map((s) => s.name);
@@ -408,6 +500,8 @@ if (wantSummary) {
   sentCount++;
 }
 saveState(state);
+if (!DRY || process.env.LEDGER_FILE) saveLedger(state);
+if ((state.outbox || []).length) console.log(`::warning title=Telegram::${state.outbox.length} message(s) wait in the outbox; the next run sends them`);
 reportFailures(false);
 if (MODE === "test" && !DRY) console.log(`test message delivered to ${CHATS.length - failedChats.size} of ${CHATS.length} recipient(s)`);
 console.log(`done — ${sentCount} message(s) sent${problems.length ? `, ${problems.length} symbol(s) failed` : ""}`);

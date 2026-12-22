@@ -11,6 +11,9 @@ on:
         options: [auto, test, summary]
         default: auto
 
+permissions:
+  contents: write      # saves docs/paper-ledger.json when a paper trade closes
+
 concurrency:
   group: donchian-alerts
   cancel-in-progress: false
@@ -46,3 +49,13 @@ jobs:
         with:
           path: .alert-state
           key: alert-state-${{ github.run_id }}
+
+      - name: Save the paper results in the repository
+        if: always()
+        run: |
+          git add docs/paper-ledger.json 2>/dev/null || exit 0
+          git diff --cached --quiet && exit 0
+          git config user.name "alerts-bot" && git config user.email "alerts-bot@users.noreply.github.com"
+          git commit -qm "paper: ledger $(date -u +%F' '%H:%M)"
+          for i in 1 2 3 4 5; do git pull -q --rebase origin main && git push -q origin HEAD:main && exit 0; sleep $((i * 3)); done
+          echo "::warning title=Paper ledger::could not push; the next run tries again"

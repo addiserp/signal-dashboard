@@ -525,7 +525,37 @@
     return { combos, pass, base, hasVol: X.hasVol, ctx: X, only, on, top, lowDD, most, tested, evalMask };
   }
 
-  const api = { FILTERS, KEYS, study, checks, context, runDonchian, runFiltersOnly, replayFilters, replayDonchian, masks, oscRating, oscLabel, summarize, maskOf, TF_SEC };
+  // Reverse signal: for every trade of a normal system take the opposite side at the same entry price, and close where the
+  // normal trade's stop loss is hit. o.close "trail": the normal trade's stop as it trails (the moment the normal trade ends) ·
+  // "first": its first stop only (2×ATR). o.safety: the reverse trade's own stop loss, in multiples of the normal trade's risk
+  // (0 = none: the loss has no limit). 1R = the money lost at the reverse trade's own stop (without one: the normal trade's risk).
+  // If one candle touches both prices, the own stop counts first. One reverse trade at a time.
+  function reverse(X, base, o = {}) {
+    const { c, sec } = X, n = c.length, S = o.safety || 0, trail = o.close !== "first";
+    const fee = (o.feePct == null ? 0.05 : o.feePct) / 100, funding = (o.fundingPct == null ? 0.01 : o.fundingPct) / 100;
+    const at = new Map(c.map((x, i) => [x.t, i])), out = [];
+    let busy = -1;
+    for (const t of base) {
+      const k0 = at.get(t.t);
+      if (k0 == null || k0 <= busy) continue;
+      const d = t.dir, risk = Math.abs(t.entry - t.stop0), unit = S ? S * risk : risk, own = S ? t.entry + d * S * risk : null;
+      let tp = t.stop0, k = k0, price = null, how = "open";
+      for (; k < n; k++) {
+        const x = c[k];
+        if (d > 0 ? x.o <= tp : x.o >= tp) { price = x.o; how = "target"; break; }                    // opened beyond the closing price
+        if (S && (d > 0 ? x.h >= own : x.l <= own)) { price = d > 0 ? Math.max(x.o, own) : Math.min(x.o, own); how = "stop"; break; }
+        if (d > 0 ? x.l <= tp : x.h >= tp) { price = tp; how = "target"; break; }
+        if (trail) tp = d > 0 ? Math.max(tp, X.lo10[k]) : Math.min(tp, X.hi10[k]);
+      }
+      if (price == null) { k = n - 1; price = c[k].c; }
+      busy = k;
+      const cost = fee * (t.entry + price) + funding * ((k - k0 + 1) * sec / 3600 / 8) * t.entry;
+      out.push({ dir: -d, t: t.t, exitT: c[k].t, entry: t.entry, stop0: own, target: t.stop0, exit: price, how, r: (-d * (price - t.entry) - cost) / unit, bars: k - k0 + 1 });
+    }
+    return out;
+  }
+
+  const api = { FILTERS, KEYS, study, checks, context, runDonchian, runFiltersOnly, replayFilters, replayDonchian, reverse, masks, oscRating, oscLabel, summarize, maskOf, TF_SEC };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.DonchianFilters = api;
 })(typeof window !== "undefined" ? window : globalThis);

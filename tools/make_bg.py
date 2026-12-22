@@ -44,8 +44,8 @@ async function bgCheck() {{
   const now = Date.now() / 1000, notes = [], log = [];
   for (const s of syms) {{
     try {{
-      const c = (await tlFetch(s, "4h")).filter((x) => x.t + 14400 <= now);
-      const d = (await tlFetch(s, "1d")).filter((x) => x.t + 86400 <= now);
+      const c = (await tlFetch(a4Src(s), "4h")).filter((x) => x.t + 14400 <= now);
+      const d = (await tlFetch(a4Src(s), "1d")).filter((x) => x.t + 86400 <= now);
       if (c.length < 240 || d.length < 40) {{ log.push(s.name + ": not enough candles"); continue; }}
       const r = a4Run(c, d, s.sym);
       const ev = r.pending ? r.events.filter((e) => e.type === "signal").pop() : null;
