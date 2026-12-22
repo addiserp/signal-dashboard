@@ -14,6 +14,7 @@ on:
       - "research/**"
       - "shorts/**"
       - ".github/workflows/research.yml"
+      - ".github/workflows/android-test.yml"
       - ".github/workflows/snapshot.yml"
       - ".github/workflows/tts.yml"
       - ".github/workflows/watchdog-test.yml"
@@ -34,7 +35,7 @@ jobs:
       - uses: android-actions/setup-android@v3
         with:
           # the default list asks for the old "tools" package, which no longer exists
-          packages: "platform-tools platforms;android-34 build-tools;34.0.0"
+          packages: "platform-tools platforms;android-36 build-tools;36.0.0 build-tools;35.0.0"
 
       - name: Prepare signing key
         env:
@@ -55,12 +56,18 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           chmod +x gradlew
-          ./gradlew assembleRelease --no-daemon --stacktrace
+          ./gradlew assembleRelease bundleRelease --no-daemon --stacktrace
 
       - name: Rename APK
-        run: cp app/build/outputs/apk/release/app-release.apk Addis-4H.apk
+        run: cp app/build/outputs/apk/release/app-release.apk Addis-4H.apk && cp app/build/outputs/bundle/release/app-release.aab Addis-4H-play-store.aab
 
       - uses: actions/upload-artifact@v4
         with:
           name: Addis-4H-apk
           path: Addis-4H.apk
+
+      # the file Google Play asks for (phones can't install it directly)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Addis-4H-play-store
+          path: Addis-4H-play-store.aab

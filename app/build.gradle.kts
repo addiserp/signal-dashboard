@@ -4,14 +4,14 @@ plugins {
 
 android {
     namespace = "com.signals.dashboard"
-    compileSdk = 34
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.addiserp.signals"
         minSdk = 24
-        targetSdk = 34
-        versionCode = 57
-        versionName = "57.0"
+        targetSdk = 36
+        versionCode = 58
+        versionName = "58.0"
     }
 
     // Permanent release key from GitHub secrets (see SIGNING.md). Without it the build falls back to

@@ -7,12 +7,16 @@ import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.view.WindowInsets;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
+import android.window.OnBackInvokedCallback;
+import android.window.OnBackInvokedDispatcher;
 
 import androidx.webkit.WebViewAssetLoader;
 import androidx.webkit.WebViewCompat;
@@ -29,6 +33,7 @@ public class MainActivity extends Activity {
     private static final String HOST = "appassets.androidplatform.net";
     private static final String HOME = "https://" + HOST + "/assets/index.html";
     private WebView web;
+    private Object backCallback;      // OnBackInvokedCallback (Android 13+), only registered while the page can go back
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -36,7 +41,19 @@ public class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
         web = new WebView(this);
         web.setBackgroundColor(Color.parseColor("#0e1117"));
-        setContentView(web);
+        // Android 15+ draws apps behind the status bar, navigation bar and keyboard: keep the page between them
+        FrameLayout root = new FrameLayout(this);
+        root.setBackgroundColor(Color.parseColor("#0e1117"));
+        root.addView(web, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        if (Build.VERSION.SDK_INT >= 35) {
+            getWindow().setNavigationBarContrastEnforced(false);
+            root.setOnApplyWindowInsetsListener((v, insets) -> {
+                android.graphics.Insets i = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
+                v.setPadding(i.left, i.top, i.right, i.bottom);
+                return WindowInsets.CONSUMED;
+            });
+        }
+        setContentView(root);
 
         final WebViewAssetLoader loader = new WebViewAssetLoader.Builder()
                 .setDomain(HOST)
@@ -69,6 +86,11 @@ public class MainActivity extends Activity {
                 } catch (Exception ignored) {
                 }
                 return true;
+            }
+
+            @Override
+            public void doUpdateVisitedHistory(WebView view, String url, boolean isReload) {
+                updateBack();
             }
         });
         web.setWebChromeClient(new WebChromeClient());
@@ -112,6 +134,27 @@ public class MainActivity extends Activity {
         web.saveState(outState);
     }
 
+    /**
+     * Android 13+: any screen -> Signals -> leave the app. The callback is only registered while the page has
+     * somewhere to go back to, so on the Signals screen the system shows its own "back to home" animation.
+     */
+    private void updateBack() {
+        if (Build.VERSION.SDK_INT < 33) return;
+        boolean can = web.canGoBack();
+        if (can && backCallback == null) {
+            OnBackInvokedCallback cb = () -> {
+                if (web.canGoBack()) web.goBack();
+                else finish();
+            };
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, cb);
+            backCallback = cb;
+        } else if (!can && backCallback != null) {
+            getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback((OnBackInvokedCallback) backCallback);
+            backCallback = null;
+        }
+    }
+
+    /** Android 12 and older. */
     @Override
     @SuppressWarnings("deprecation")
     public void onBackPressed() {
