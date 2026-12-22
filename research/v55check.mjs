@@ -13,7 +13,7 @@ const tx = async (q) => (await p.textContent(q)).replace(/\s+/g, " ");
 console.log("PROG", await tx("#btProg")); console.log("HEAD", await tx("#rvHead"));
 console.log("TABLE", (await p.$$eval("#rvTable tr", (x) => x.map((e) => e.innerText.replace(/\s+/g, " ")))).join("\n      ")); console.log("NOTE", await tx("#rvNote"));
 await p.click('#rvTable a[data-rv="first1"]'); await p.waitForTimeout(1500); console.log("TRADES", await tx("#rvTradesNote"), await p.$$eval("#rvTrades tr", (x) => x.length + " rows · " + x[0].innerText.replace(/\s+/g, " ")));
-await p.locator("#btView").screenshot({ path: "snaps/v55-rev.jpg", type: "jpeg", quality: 85 });
+await p.locator("#btRResults > section").first().screenshot({ path: "snaps/v55-rev.jpg", type: "jpeg", quality: 85 });
 console.log("visible in reverse mode:", await p.$$eval(".bt-controls label, .bt-controls button", (x) => x.filter((e) => e.offsetParent).map((e) => e.innerText.split("\n")[0].slice(0, 24)).join(" | ")));
 for (const m of ["trend", "intraday", "reverse"]) { await p.click(`#btModes button[data-mode="${m}"]`); await p.waitForTimeout(300); console.log("mode", m, await p.evaluate(() => ["btResults", "btTResults", "btRResults", "btIntraAll", "btTrendAll", "btRevAll"].filter((i) => !document.getElementById(i).hidden).join(","))); }
 await p.click('#views button[data-view="bos"]'); await p.locator("#bsSyms button", { hasText: "XAU" }).first().click(); await p.waitForTimeout(12000); console.log("GOLD", (await tx("#dcTop")).slice(0, 420));

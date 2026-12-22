@@ -136,6 +136,8 @@
   .bt-modes button small{display:block;font-weight:400;color:var(--muted);font-size:11px;margin-top:2px}
   .bt-modes button.on{background:var(--accent);border-color:var(--accent);color:#fff}
   .bt-modes button.on small{color:rgba(255,255,255,.85)}
+  #rvTable td:first-child{min-width:190px;line-height:1.35}#rvTable a{color:#93c5fd;text-decoration:none;font-weight:600}#rvTable a small{display:block;color:var(--muted);font-weight:400}
+  #rvTable td{padding-top:7px;padding-bottom:7px}
   .bt-bar{height:4px;background:var(--line);margin:0 14px;border-radius:2px;overflow:hidden}
   .bt-bar div{height:100%;width:0;background:var(--accent);transition:width .3s}
   button:disabled{opacity:.5;cursor:wait}
@@ -4466,7 +4468,7 @@ function rvRender(out) {
     if (!z || !z.n) return `<tr${cls}><td>${nm}</td><td colspan="7" class="neutral">no trades</td></tr>`;
     return `<tr${cls}><td>${nm}</td><td>${z.n}</td><td>${(z.winRate * 100).toFixed(0)}%</td><td>${col(z.avgR, btFmtR(z.avgR))}</td><td>${btFmtR(z.worst)}</td><td>${z.ret <= -99.5 ? `<b class="bear" style="background:none;border:0">wiped out</b>` : col(z.ret, (z.ret >= 0 ? "+" : "") + z.ret.toFixed(0) + "%")}</td><td>−${z.dd.toFixed(0)}%</td><td>${id && id.endsWith("0") && z.avgR > 0 ? `<span class="badge bear">no loss limit</span>` : tbtVerdict(z)}</td></tr>`;
   };
-  document.getElementById("rvTable").innerHTML = row(`<b>Normal signal</b> <span class="neutral">(${RV_SRC[o.src]})</span>`, out.base) + RV.map((v) => row(`Reverse · ${rvName(v)}`, out.rows[v.id], v.id)).join("");
+  document.getElementById("rvTable").innerHTML = row(`<b>Normal signal</b> <span class="neutral">(${RV_SRC[o.src]})</span>`, out.base) + RV.map((v) => row(`${v.id === sel ? "● " : ""}Reverse · ${v.safety ? `own stop ${v.safety}×` : "no own stop"}<small>closes at the ${v.close === "trail" ? "trailing" : "first"} stop</small>`, out.rows[v.id], v.id)).join("");
   document.querySelectorAll("#rvTable a[data-rv]").forEach((a) => a.onclick = (e) => { e.preventDefault(); save("tvdash.rvSel", a.dataset.rv); rvRender(rvLast); });
   const lucky = RV.some((v) => !v.safety && out.rows[v.id].n && out.rows[v.id].avgR > 0);
   const good = RV.filter((v) => v.safety && out.rows[v.id].n >= 30 && out.rows[v.id].avgR > 0).sort((a, b) => out.rows[b.id].avgR - out.rows[a.id].avgR), b = out.base.avgR || 0;
