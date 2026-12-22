@@ -1297,17 +1297,17 @@
   // Reverse signal: for every trade of a normal system take the opposite side at the same entry price, and close where the
   // normal trade's stop loss is hit. o.close "trail": the normal trade's stop as it trails (the moment the normal trade ends) ·
   // "first": its first stop only (2×ATR). o.safety: the reverse trade's own stop loss, in multiples of the normal trade's risk
-  // (0 = none: the loss has no limit). 1R = the money lost at the reverse trade's own stop (without one: the normal trade's risk).
+  // (0 = none: the loss has no limit), or o.stopPct: a fixed % of the entry price. 1R = the money lost at the reverse trade's own stop (without one: the normal trade's risk).
   // If one candle touches both prices, the own stop counts first. One reverse trade at a time.
   function reverse(X, base, o = {}) {
-    const { c, sec } = X, n = c.length, S = o.safety || 0, trail = o.close !== "first";
+    const { c, sec } = X, n = c.length, P = (o.stopPct || 0) / 100, S = P || o.safety || 0, trail = o.close !== "first";
     const fee = (o.feePct == null ? 0.05 : o.feePct) / 100, funding = (o.fundingPct == null ? 0.01 : o.fundingPct) / 100;
     const at = new Map(c.map((x, i) => [x.t, i])), out = [];
     let busy = -1;
     for (const t of base) {
       const k0 = at.get(t.t);
       if (k0 == null || k0 <= busy) continue;
-      const d = t.dir, risk = Math.abs(t.entry - t.stop0), unit = S ? S * risk : risk, own = S ? t.entry + d * S * risk : null;
+      const d = t.dir, risk = Math.abs(t.entry - t.stop0), unit = P ? P * t.entry : S ? S * risk : risk, own = S ? t.entry + d * unit : null;
       let tp = t.stop0, k = k0, price = null, how = "open";
       for (; k < n; k++) {
         const x = c[k];
@@ -1343,6 +1343,13 @@ function a4TrendN(daily, n) {
 function a4Trend200(daily) { return a4TrendN(daily, 200); }
 // symbols that never sell: gold, silver, oil, stocks and ZEC (short trades tested badly / at 0R); other crypto may sell
 const A4_NOSELL = /^(ZEC|XAU|XAG|PAXG|CL|SPCX|NVDA|TSLA|META|GOOGL|AAPL|AMZN|MSFT|QQQ|SPY|MU|COIN|MSTR|HOOD|AMD|INTC|NFLX|PLTR|ANT)USDT$/;
+// Sells run at half size; total open risk = what every open trade would still lose at its stop, in % of the account
+const A4_SELL_SIZE = 0.5;
+function a4OpenRisk(r, riskPct) {
+  const p = r.position;
+  if (p) return { dir: p.dir, pct: Math.max(0, p.dir * (p.entry - p.stop) / Math.abs(p.entry - p.stop0)) * riskPct * (p.dir < 0 ? A4_SELL_SIZE : 1) };
+  return r.pending ? { dir: r.pending.dir, pct: riskPct * (r.pending.dir < 0 ? A4_SELL_SIZE : 1) } : null;
+}
 // addis-4H Signals (rule of 28 Nov 2026): BUY = a closed 4H candle above the 20-candle high (Donchian breakout) while Trend lines + Volume +
 // Oscillators agree and the daily close is above its 50-day average; SELL = the mirror below the 20-candle low while the daily close is
 // below the 50-day average (crypto only). Gold: buys only, above its 200-day average. A+ = the 1D structure agrees.
@@ -1391,13 +1398,16 @@ const fmt = (x) => x >= 1000 ? x.toLocaleString("en-US", { maximumFractionDigits
 async function bgCheck() {
   const syms = load("tvdash.notifySyms", []) || [];
   const sent = load("tvdash.notified", {}) || {};
-  const now = Date.now() / 1000, notes = [], log = [];
+  const now = Date.now() / 1000, notes = [], log = [], book = [];
+  const risk = +load("tvdash.ccRisk", 1) || 1, max = +load("tvdash.ccMax", 2) || 2;
   for (const s of syms) {
     try {
       const c = (await tlFetch(a4Src(s), "4h")).filter((x) => x.t + 14400 <= now);
       const d = (await tlFetch(a4Src(s), "1d")).filter((x) => x.t + 86400 <= now);
       if (c.length < 240 || d.length < 40) { log.push(s.name + ": not enough candles"); continue; }
       const r = a4Run(c, d, s.sym);
+      const open = r.gold ? null : a4OpenRisk(r, risk);
+      if (open) book.push([s.name, open]);
       const ev = r.pending ? r.events.filter((e) => e.type === "signal").pop() : null;
       log.push(s.name + ": " + (ev ? "SIGNAL" : r.position ? "in a trade" : "waiting"));
       if (!ev || now - (ev.t + 14400) > 8 * 3600) continue;            // only fresh signals (closed in the last 8 hours)
@@ -1408,10 +1418,13 @@ async function bgCheck() {
       notes.push({
         id: key,
         title: (ev.aplus ? "⭐ A+ " : ev.dir > 0 ? "🟢 " : "🔻 ") + s.name + " — " + side + (ev.aplus ? " setup" : " signal"),
-        body: (ev.checks && ev.checks.gap ? "💪 Strong push (the breakout left a gap). " : "") + "4H close " + fmt(ev.price) + " · stop " + fmt(ev.stop) + " (2×ATR) · Breakout + Trend lines + Volume + Oscillators agree" + (ev.aplus ? " + 1D structure" : "") + ". Not financial advice.",
+        body: (ev.checks && ev.checks.gap ? "💪 Strong push (the breakout left a gap). " : "") + "4H close " + fmt(ev.price) + " · stop " + fmt(ev.stop) + " (2×ATR) · Breakout + Trend lines + Volume + Oscillators agree" + (ev.aplus ? " + 1D structure" : "") + "." + (ev.dir < 0 ? " Sells: half size." : ""),
       });
     } catch (e) { log.push(s.name + ": " + e.message); }
   }
+  // total open risk of the chosen symbols, now that all of them are known
+  const total = book.reduce((a, [, b]) => a + b.pct, 0);
+  for (const n of notes) n.body += (total > max + 1e-9 ? " 🚨 Total open risk " + +total.toFixed(2) + "% is over your " + max + "% limit (" + book.map(([m, b]) => m + " " + (b.dir > 0 ? "long" : "short")).join(", ") + ")." : "") + " Not financial advice.";
   for (const [k, t] of Object.entries(sent)) if (t < now - 30 * 86400) delete sent[k];
   save("tvdash.notified", sent);
   save("tvdash.notifyLast", { at: now, log });

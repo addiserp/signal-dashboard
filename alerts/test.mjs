@@ -16,6 +16,8 @@ function run(dir, env = {}) {
   ok("daily summary reaches all 3", a.code === 0 && a.msgs.length >= 3 && new Set(a.msgs.map((m) => m[0])).size === 3, a.out);
   ok("summary title has the system name", a.msgs.some((m) => m[1].includes("Daily status · addis-4H Signals")) && !a.msgs.some((m) => m[1].includes("${")));
   ok("ZEC below its 50-day average isn't called above", a.msgs.some((m) => /ZECUSDT<\/b>: no trade[^\n]*Below its 50-day average[^\n]*buys only/.test(m[1])));
+  if (process.argv[2] === "-v") console.log(a.msgs[0][1]);
+  ok("summary shows the total open risk", a.msgs.some((m) => /Open risk now: [\d.]+%<\/b> of 2%/.test(m[1])), a.msgs.map((m) => m[1]).join("\n"));
   ok("paper ledger written", existsSync(join(d, "ledger.json")) && Array.isArray(JSON.parse(readFileSync(join(d, "ledger.json"))).trades)); }
 { const a = run(box(), { MODE: "summary", TG: "flaky" }); ok("every second call drops: still all delivered", a.code === 0 && new Set(a.msgs.map((m) => m[0])).size === 3 && !(a.state.outbox || []).length, a.out); }
 { const d = box(), a = run(d, { MODE: "summary", TG: "down" });
@@ -35,4 +37,13 @@ function run(dir, env = {}) {
   writeFileSync(join(d, "ledger.json"), JSON.stringify({ trades: [rec, { ...rec, t: Date.UTC(2026, 10, 26) / 1000 }] })); const a = run(d);
   const t = JSON.parse(readFileSync(join(d, "ledger.json"))).trades;
   ok("cache lost: the paper record comes back from the repo file", t.some((x) => x.net === 3.78) && a.code === 0, a.out); ok("trades of the older rule aren't counted", !t.some((x) => x.t < Date.UTC(2026, 10, 28) / 1000)); }
+{ // a fresh sell on BTC and ETH: walk the clock back so that the breakout candle has just closed
+  let sig = [], big = [];
+  for (let left = 14; left >= 1 && !sig.length; left--) { sig = run(box(), { FALL: String(left) }).msgs.filter((m) => m[0] === "111" && /SELL s/.test(m[1])); if (sig.length) big = run(box(), { FALL: String(left), CONFIG_PATCH: '{"maxTotalRiskPct":0.75,"accountUSDT":1000}' }).msgs.filter((m) => m[0] === "111" && /SELL s/.test(m[1])); }
+  if (process.argv[2] === "-v") console.log([sig[0], big[0]].map((m) => m && m[1]).join("\n---\n"));
+  ok("sell signals say half size", sig.length > 0 && sig.every((m) => /Size: <b>half<\/b> \(0\.5% risk instead of 1%\)/.test(m[1])), JSON.stringify(sig));
+  ok("a late alert in the entry candle isn't called skipped", sig.every((m) => !/<b>Skip:/.test(m[1])), JSON.stringify(sig));
+  ok("and count the other coin's trade", sig.some((m) => /Total open risk with this trade: <b>1%<\/b> of 2%/.test(m[1]) && /2 trades in the same direction/.test(m[1])), JSON.stringify(sig));
+  ok("over the limit: a warning with what is left", big.some((m) => /🚨 <b>Total risk 1% — over the 0\.75% limit/.test(m[1]) && /at most 0\.25%/.test(m[1])), JSON.stringify(big));
+  ok("position size uses the half risk", big.some((m) => /Size at 0\.5% risk of/.test(m[1])), JSON.stringify(big)); }
 console.log(bad ? `${bad} failed` : "all passed"); process.exit(bad ? 1 : 0);

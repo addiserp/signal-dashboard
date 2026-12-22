@@ -23,7 +23,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const require = createRequire(import.meta.url);
 const D = require("./donchian-core.js");
 
-const cfg = JSON.parse(readFileSync(join(here, "config.json"), "utf8"));
+const cfg = { ...JSON.parse(readFileSync(join(here, "config.json"), "utf8")), ...JSON.parse(process.env.CONFIG_PATCH || "{}") };      // CONFIG_PATCH: tests only
 const F = require("./dfilters.js");
 const SYSTEM = cfg.system || "filters";
 const bits = (names) => (names || []).reduce((m, n) => { const b = F.KEYS.indexOf(n); if (b < 0) throw new Error(`unknown filter "${n}" in config.json (use ${F.KEYS.join(", ")})`); return m | (1 << b); }, 0);
@@ -44,6 +44,11 @@ const TF_SEC = 4 * 3600;
 const COST = { feePct: cfg.feePct == null ? 0.05 : cfg.feePct, fundingPct: cfg.fundingPct == null ? 0.01 : cfg.fundingPct };
 const LIVE_SINCE = Math.floor(Date.parse((cfg.liveSince || "2026-10-27") + "T00:00:00Z") / 1000);
 const now = Math.floor(Date.now() / 1000);
+// sells run at half size (they test weaker than buys, and it cut the worst drawdown from 14.6% to 10.7% on BTC + ETH + ZEC)
+const SELL_SIZE = cfg.sellSize == null ? 0.5 : cfg.sellSize;
+const SELL_SIZE_SINCE = Date.parse((cfg.sellSizeSince || "2026-12-22") + "T12:00:00Z") / 1000;
+const MAX_RISK = cfg.maxTotalRiskPct == null ? 2 : cfg.maxTotalRiskPct;      // total open risk above this gets a warning (0 = off)
+const sizeOf = (dir) => dir < 0 ? SELL_SIZE : 1;
 
 // ---------- data ----------
 const UA = { "User-Agent": "Mozilla/5.0 (Addis 4H alerts)" };
@@ -154,9 +159,10 @@ const R = (x) => (x >= 0 ? "+" : "") + x.toFixed(2) + "R";
 function sizeLine(entry, stop, dir = 1) {
   if (!cfg.accountUSDT) return "\n<i>Tip: set accountUSDT in alerts/config.json to get the position size here.</i>";
   const lev = cfg.leverage || 1;
-  const z = D.size({ account: cfg.accountUSDT, riskPct: cfg.riskPct, entry, stop, leverage: lev, dir });
+  const rp = +(cfg.riskPct * sizeOf(dir)).toFixed(3);
+  const z = D.size({ account: cfg.accountUSDT, riskPct: rp, entry, stop, leverage: lev, dir });
   if (!z) return "";
-  let line = `\nSize at ${cfg.riskPct}% risk of ${fmt(cfg.accountUSDT)} USDT: <b>${z.qty.toPrecision(3)}</b> units = ${fmt(z.notional)} USDT`;
+  let line = `\nSize at ${rp}% risk of ${fmt(cfg.accountUSDT)} USDT: <b>${z.qty.toPrecision(3)}</b> units = ${fmt(z.notional)} USDT`;
   if (lev > 1) line += ` · margin ${fmt(z.margin)} USDT at ${lev}×`;
   if (z.liqBeforeStop) line += `\n⚠️ At ${lev}× you would be liquidated (≈${fmt(z.liq)}) before the stop — use lower leverage.`;
   else if (z.tooBig) line += `\n⚠️ The margin is more than your account — use more leverage or a smaller risk %.`;
@@ -185,13 +191,13 @@ function saveLedger(state) {
 function recordPaper(state, sym, res) {
   for (const t of res.trades) {
     if (t.t < LIVE_SINCE || state.ledger[`${sym.name}|${SYSTEM}|${t.t}`]) continue;
-    state.ledger[`${sym.name}|${SYSTEM}|${t.t}`] = { sym: sym.name, sys: SYSTEM, dir: t.dir, t: t.t, exitT: t.exitT, entry: t.entry, stop0: t.stop0, exit: t.exit, net: D.netR(t, COST) };
+    state.ledger[`${sym.name}|${SYSTEM}|${t.t}`] = { sym: sym.name, sys: SYSTEM, dir: t.dir, t: t.t, exitT: t.exitT, entry: t.entry, stop0: t.stop0, exit: t.exit, net: D.netR(t, COST), size: t.t >= SELL_SIZE_SINCE ? sizeOf(t.dir) : 1 };
   }
 }
 function paperOf(state, name) {
   const trades = Object.values(state.ledger || {}).filter((x) => x.sym === name && (x.sys || "donchian") === SYSTEM && x.t >= LIVE_SINCE);   // trades of an older rule don't count
-  const total = trades.reduce((a, x) => a + x.net, 0);
-  return { n: trades.length, wins: trades.filter((x) => x.net > 0).length, total };
+  const total = trades.reduce((a, x) => a + x.net, 0), sized = trades.reduce((a, x) => a + x.net * (x.size == null ? 1 : x.size), 0);
+  return { sized, n: trades.length, wins: trades.filter((x) => x.net > 0).length, total };
 }
 const sinceText = new Date(LIVE_SINCE * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
@@ -202,7 +208,8 @@ const CHASE_R = 0.5;        // a late entry is OK only within 0.5R of the signal
 // what to do now with a signal that is reported late
 function lateSignalAdvice(ev, res, livePrice) {
   const entryT = ev.t + TF_SEC;
-  const p = res.position && res.position.entryT === entryT ? res.position : null;
+  // the entry candle is still open: the trade is planned, not skipped
+  const p = res.position && res.position.entryT === entryT ? res.position : res.pending && res.last.t === ev.t ? { dir: ev.dir, stop: ev.stop } : null;
   const done = res.trades.find((x) => x.t === entryT);
   if (done) return `\n⏹ <b>Already over:</b> this trade was stopped out at ${fmt(done.exit)} (${R(done.r)}). Nothing to do.`;
   if (!p) return `\n⏹ <b>Skip:</b> the next candle opened beyond the stop, so the system didn't take this trade.`;
@@ -213,6 +220,30 @@ function lateSignalAdvice(ev, res, livePrice) {
   if (moved > CHASE_R) return `\n🚫 <b>Don't chase:</b> ${where} Too far from the entry — wait for the next signal.`;
   if (p.dir > 0 ? px <= p.stop : px >= p.stop) return `\n🚫 <b>Don't enter:</b> ${where} Price is already at the stop.`;
   return `\n✅ <b>Still OK to enter:</b> ${where}`;
+}
+
+// ---------- open risk over all symbols ----------
+// What each open trade would still lose if its stop is hit, in % of the account. A stop that already locks in profit counts as 0.
+const book = new Map();       // symbol -> { dir, pct }
+function bookOf(res, stopped) {
+  if (stopped) return null;
+  if (res.position) { const p = res.position; return { dir: p.dir, pct: Math.max(0, p.dir * (p.entry - p.stop) / Math.abs(p.entry - p.stop0)) * cfg.riskPct * sizeOf(p.dir) }; }
+  return res.pending ? { dir: res.pending.dir, pct: cfg.riskPct * sizeOf(res.pending.dir) } : null;
+}
+const pc1 = (x) => (Math.round(x * 100) / 100).toString() + "%";
+const bookText = (list) => list.map(([n, b]) => `${n.replace("USDT", "")} ${b.dir > 0 ? "long" : "short"} ${b.pct > 0.005 ? pc1(b.pct) : "0% (stop in profit)"}`).join(" · ");
+function riskLines(sym, dir) {
+  if (sym.watchOnly) return "";
+  const mine = book.get(sym.name);
+  let out = dir < 0 && SELL_SIZE !== 1 ? `\n⚖️ Size: <b>${SELL_SIZE === 0.5 ? "half" : `${SELL_SIZE}×`}</b> (${pc1(cfg.riskPct * SELL_SIZE)} risk instead of ${pc1(cfg.riskPct)}) — sells test weaker than buys.` : "";
+  if (!mine || mine.dir !== dir) return out;               // the trade is already over
+  const others = [...book].filter(([n]) => n !== sym.name), rest = others.reduce((a, [, b]) => a + b.pct, 0), total = rest + mine.pct;
+  const same = others.filter(([, b]) => b.dir === dir && b.pct > 0.005).length;
+  const list = others.length ? ` (already open: ${bookText(others)})` : "";
+  if (MAX_RISK && total > MAX_RISK + 1e-9) out += `\n🚨 <b>Total risk ${pc1(total)} — over the ${pc1(MAX_RISK)} limit</b>${list}. ${MAX_RISK - rest > 0.05 ? `Risk at most ${pc1(MAX_RISK - rest)} on this one, or skip it.` : "Skip this one, or close another first."}`;
+  else out += `\n🧮 Total open risk with this trade: <b>${pc1(total)}</b>${MAX_RISK ? ` of ${pc1(MAX_RISK)}` : ""}${list}`;
+  if (same) out += `\n⚠️ ${same + 1} trades in the same direction: coins often move together, so they can all lose at once.`;
+  return out;
 }
 
 const tick = (ok) => ok ? "✅" : "❌";
@@ -229,7 +260,7 @@ function eventMessage(sym, ev, res, source, livePrice) {
   const lateHead = late ? `⏰ <b>Late alert</b> — the 4H candle closed at ${eat(closeT)}, ${ago(closeT)} ago.\n` : "";
   if (ev.type === "signal" && SYSTEM === "filters") {
     const side = ev.dir > 0 ? "BUY" : "SELL";
-    const short = ev.dir < 0 ? `\n⚠️ Sells usually test weaker than buys — consider half size.` : "";
+    const short = riskLines(sym, ev.dir);
     const what = (ENTRY === "donchian" ? ["Breakout"] : []).concat(NEED_NAMES).join(" + ");
     const head = ev.aplus ? `⭐ <b>A+ ${side} setup</b> — ${what} + 1D structure agree` : `<b>${side} signal</b> — ${what} agree`;
     return `${lateHead}${ev.dir > 0 ? "🟢" : "🔻"} ${tag} — ${head}
@@ -418,7 +449,7 @@ function saveState(s) {
 const state = loadState();
 loadLedger(state);
 await flushOutbox();
-const status = [], problems = [], opens = {};
+const status = [], problems = [], opens = {}, items = [];
 let sentCount = 0;
 for (const sym of cfg.symbols.filter((s) => s.enabled)) {
   let data;
@@ -448,7 +479,12 @@ for (const sym of cfg.symbols.filter((s) => s.enabled)) {
   recordPaper(state, sym, res);
   status.push(statusLine(sym, res, data.source));
   opens[sym.name] = res.position && res.position.entryT >= LIVE_SINCE ? D.netR({ dir: res.position.dir, entry: res.position.entry, stop0: res.position.stop0, t: res.position.entryT, exit: res.last.c, exitT: res.last.t }, COST) : null;
-  const lastK = data.c.length - 1;
+  items.push({ sym, data, res });
+  const open = sym.watchOnly ? null : bookOf(res, !!liveStop(res, data.live));
+  if (open) book.set(sym.name, open);
+}
+// second pass: the messages, now that the open trades of every symbol are known
+for (const { sym, data, res } of items) {
   const fresh = now - (res.last.t + TF_SEC) < 8 * 3600;        // ignore stale data
   console.log(`${sym.name}: ${data.c.length} candles from ${data.source}, last closed ${when(res.last.t)}${fresh ? "" : " (stale)"}`);
   if (MODE !== "auto" || !fresh) continue;
@@ -488,16 +524,18 @@ if (wantSummary) {
   const body = status.length ? status.join("\n") : "No symbol could be loaded.";
   // paper-trading scorecard (net of fees and funding)
   const names = cfg.symbols.filter((s) => s.enabled).map((s) => s.name);
-  let all = 0, n = 0, w = 0;
+  let all = 0, sized = 0, n = 0, w = 0;
   const rows = names.map((nm) => {
-    const p = paperOf(state, nm); all += p.total; n += p.n; w += p.wins;
+    const p = paperOf(state, nm); all += p.total; sized += p.sized; n += p.n; w += p.wins;
     const o = opens[nm] != null ? ` · open ${R(opens[nm])}` : "";
     return `• ${nm}: ${p.n} closed${p.n ? `, ${p.wins} win${p.wins === 1 ? "" : "s"}, ${R(p.total)}` : ""}${o}`;
   });
-  const acct = cfg.riskPct ? ` ≈ ${(all * cfg.riskPct).toFixed(1)}% of the account at ${cfg.riskPct}% risk` : "";
+  const acct = cfg.riskPct ? ` ≈ ${(sized * cfg.riskPct).toFixed(1)}% of the account at ${cfg.riskPct}% risk${SELL_SIZE !== 1 ? `, sells ${SELL_SIZE === 0.5 ? "half size" : SELL_SIZE + "×"} since 22 Dec` : ""}` : "";
   const score = `\n\n📒 <b>Paper trading since ${sinceText}</b> (after fees + funding)\n${rows.join("\n")}\nTotal: <b>${R(all)}</b> over ${n} closed trade${n === 1 ? "" : "s"}${n ? acct : ""}`;
+  const openPct = [...book.values()].reduce((a, b) => a + b.pct, 0);
+  const risk = `\n\n🧮 <b>Open risk now: ${pc1(openPct)}</b>${MAX_RISK ? ` of ${pc1(MAX_RISK)}${openPct > MAX_RISK + 1e-9 ? " 🚨 over the limit" : ""}` : ""}${book.size ? ` (${bookText([...book])})` : " — no open trades"}`;
   const warn = problems.length ? `\n\n⚠️ ${problems.join("\n⚠️ ")}` : "";
-  await send(`${head}\n${body}${score}${warn}\n<i>Not financial advice.</i>`);
+  await send(`${head}\n${body}${risk}${score}${warn}\n<i>Not financial advice.</i>`);
   if (MODE === "auto") state.summaryDay = today;
   sentCount++;
 }

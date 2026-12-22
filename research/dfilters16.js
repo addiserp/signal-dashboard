@@ -528,17 +528,17 @@
   // Reverse signal: for every trade of a normal system take the opposite side at the same entry price, and close where the
   // normal trade's stop loss is hit. o.close "trail": the normal trade's stop as it trails (the moment the normal trade ends) ·
   // "first": its first stop only (2×ATR). o.safety: the reverse trade's own stop loss, in multiples of the normal trade's risk
-  // (0 = none: the loss has no limit). 1R = the money lost at the reverse trade's own stop (without one: the normal trade's risk).
+  // (0 = none: the loss has no limit), or o.stopPct: a fixed % of the entry price. 1R = the money lost at the reverse trade's own stop (without one: the normal trade's risk).
   // If one candle touches both prices, the own stop counts first. One reverse trade at a time.
   function reverse(X, base, o = {}) {
-    const { c, sec } = X, n = c.length, S = o.safety || 0, trail = o.close !== "first";
+    const { c, sec } = X, n = c.length, P = (o.stopPct || 0) / 100, S = P || o.safety || 0, trail = o.close !== "first";
     const fee = (o.feePct == null ? 0.05 : o.feePct) / 100, funding = (o.fundingPct == null ? 0.01 : o.fundingPct) / 100;
     const at = new Map(c.map((x, i) => [x.t, i])), out = [];
     let busy = -1;
     for (const t of base) {
       const k0 = at.get(t.t);
       if (k0 == null || k0 <= busy) continue;
-      const d = t.dir, risk = Math.abs(t.entry - t.stop0), unit = S ? S * risk : risk, own = S ? t.entry + d * S * risk : null;
+      const d = t.dir, risk = Math.abs(t.entry - t.stop0), unit = P ? P * t.entry : S ? S * risk : risk, own = S ? t.entry + d * unit : null;
       let tp = t.stop0, k = k0, price = null, how = "open";
       for (; k < n; k++) {
         const x = c[k];

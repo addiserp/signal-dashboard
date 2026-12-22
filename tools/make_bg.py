@@ -41,13 +41,16 @@ const fmt = (x) => x >= 1000 ? x.toLocaleString("en-US", {{ maximumFractionDigit
 async function bgCheck() {{
   const syms = load("tvdash.notifySyms", []) || [];
   const sent = load("tvdash.notified", {{}}) || {{}};
-  const now = Date.now() / 1000, notes = [], log = [];
+  const now = Date.now() / 1000, notes = [], log = [], book = [];
+  const risk = +load("tvdash.ccRisk", 1) || 1, max = +load("tvdash.ccMax", 2) || 2;
   for (const s of syms) {{
     try {{
       const c = (await tlFetch(a4Src(s), "4h")).filter((x) => x.t + 14400 <= now);
       const d = (await tlFetch(a4Src(s), "1d")).filter((x) => x.t + 86400 <= now);
       if (c.length < 240 || d.length < 40) {{ log.push(s.name + ": not enough candles"); continue; }}
       const r = a4Run(c, d, s.sym);
+      const open = r.gold ? null : a4OpenRisk(r, risk);
+      if (open) book.push([s.name, open]);
       const ev = r.pending ? r.events.filter((e) => e.type === "signal").pop() : null;
       log.push(s.name + ": " + (ev ? "SIGNAL" : r.position ? "in a trade" : "waiting"));
       if (!ev || now - (ev.t + 14400) > 8 * 3600) continue;            // only fresh signals (closed in the last 8 hours)
@@ -58,10 +61,13 @@ async function bgCheck() {{
       notes.push({{
         id: key,
         title: (ev.aplus ? "⭐ A+ " : ev.dir > 0 ? "🟢 " : "🔻 ") + s.name + " — " + side + (ev.aplus ? " setup" : " signal"),
-        body: (ev.checks && ev.checks.gap ? "💪 Strong push (the breakout left a gap). " : "") + "4H close " + fmt(ev.price) + " · stop " + fmt(ev.stop) + " (2×ATR) · Breakout + Trend lines + Volume + Oscillators agree" + (ev.aplus ? " + 1D structure" : "") + ". Not financial advice.",
+        body: (ev.checks && ev.checks.gap ? "💪 Strong push (the breakout left a gap). " : "") + "4H close " + fmt(ev.price) + " · stop " + fmt(ev.stop) + " (2×ATR) · Breakout + Trend lines + Volume + Oscillators agree" + (ev.aplus ? " + 1D structure" : "") + "." + (ev.dir < 0 ? " Sells: half size." : ""),
       }});
     }} catch (e) {{ log.push(s.name + ": " + e.message); }}
   }}
+  // total open risk of the chosen symbols, now that all of them are known
+  const total = book.reduce((a, [, b]) => a + b.pct, 0);
+  for (const n of notes) n.body += (total > max + 1e-9 ? " 🚨 Total open risk " + +total.toFixed(2) + "% is over your " + max + "% limit (" + book.map(([m, b]) => m + " " + (b.dir > 0 ? "long" : "short")).join(", ") + ")." : "") + " Not financial advice.";
   for (const [k, t] of Object.entries(sent)) if (t < now - 30 * 86400) delete sent[k];
   save("tvdash.notified", sent);
   save("tvdash.notifyLast", {{ at: now, log }});
