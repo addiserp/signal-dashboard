@@ -3,7 +3,7 @@ name: Android emulator test
 # Builds the app and drives it on Android emulators: start, tabs, back button, keyboard, notification check.
 on:
   push:
-    branches: [ android16 ]
+    branches: [ android-test ]
   workflow_dispatch:
 
 permissions:
