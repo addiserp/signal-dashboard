@@ -327,7 +327,7 @@
     .tabbar button{border:0;background:transparent;color:var(--muted);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:54px;padding:4px 0;font-size:12px;font-weight:600}
     .tabbar button.on{color:#7fb0ff}
     .tabbar svg{width:23px;height:23px}
-    .subnav{max-width:none} .bar{min-height:57px}
+    .subnav{max-width:none} .bar{min-height:57px} .tv-top .badge{white-space:normal;border-radius:12px}
     body[data-group="chart"] .tape,body[data-group="tools"] .tape,body[data-group="more"] .tape{display:none}
     .card-title{flex-direction:column;gap:2px}
     .calc input{min-height:44px;font-size:16px}
@@ -1720,6 +1720,25 @@ async function tlFetch(s, interval) {
 
 const TL_CACHE = {};   // symbol -> timeframe -> {data, at}
 const TL_MAX_AGE = { "1M": 1800e3, "1w": 900e3, "1d": 300e3, "4h": 120e3, "1h": 50e3, "30m": 50e3, "15m": 50e3, "5m": 40e3 };
+// the chart data didn't load: never leave the previous symbol's signal on screen
+function dcNoData(s, e) {
+  if (s.sym === "XAUUSDT") { dcRender(); return; }        // gold signals use their own data
+  dcLevels = null;
+  document.getElementById("dcTop").innerHTML = `<div class="neutral">Couldn't load ${s.name} (${e.message}).</div>`;
+  for (const id of ["dcTrades", "dcPaper"]) document.getElementById(id).innerHTML = "";
+  if (!ccTouched) { document.getElementById("ccEntry").value = document.getElementById("ccStop").value = ""; }
+  ccRender();
+}
+function tlSwitch(i) {
+  if (i !== tlActive) {
+    tlActive = i; save("tvdash.tlActive", i); ccTouched = false; dcLevels = null;
+    document.getElementById("dcTop").innerHTML = `<div class="neutral">Loading ${tlSyms[i].name}…</div>`;
+    document.getElementById("ccEntry").value = document.getElementById("ccStop").value = "";
+    document.getElementById("ccOut").innerHTML = `<tr><td class="neutral">Loading ${tlSyms[i].name}…</td></tr>`;
+  }
+  tlRes = null; tlData = null;
+  document.getElementById("bsLoading").hidden = false; document.getElementById("bsLoading").textContent = "Loading candles…";
+}
 async function tlLoad() {
   if (tlBusy) return;
   tlBusy = true;
@@ -1743,6 +1762,7 @@ async function tlLoad() {
       else if (store[k]) data[k] = store[k].data;
       else failed.push(k);
     });
+    if (tlSyms[tlActive] !== s) return;             // you switched symbol meanwhile: this data is for the old one
     if (!Object.keys(data).length) throw parts.find((p) => p.status === "rejected")?.reason || new Error("no data");
     tlData = data;
     tlRes = TrendEngine.analyze(data);
@@ -1751,11 +1771,14 @@ async function tlLoad() {
       + (failed.length ? ` · no data for ${failed.join(", ")}` : "");
     renderActive();
   } catch (e) {
+    if (tlSyms[tlActive] !== s) return;
+    if (!tlData) dcNoData(s, e);
     msg.className = "msg err";
     msg.textContent = `Couldn't load ${s.sym} from Binance (${e.message}). Check your connection, or edit the symbol under Symbols. Binance can be blocked in some countries or networks.`;
     document.getElementById("bsLoading").textContent = "No data";
   } finally {
     tlBusy = false;
+    if (tlSyms[tlActive] !== s) tlLoad();
   }
 }
 
@@ -1824,12 +1847,7 @@ function tlBuildChips() {
   for (const pre of ["bs", "cc"]) {
     document.getElementById(pre + "Syms").innerHTML = tlSyms.map((s, i) => `<button data-i="${i}" class="${i === tlActive ? "on" : ""}">${s.name}</button>`).join("");
     document.querySelectorAll(`#${pre}Syms button`).forEach((b) => b.onclick = () => {
-      tlActive = +b.dataset.i; save("tvdash.tlActive", tlActive);
-      tlBuildChips(); tlRes = null; tlData = null;
-      for (const id of ["bsLoading"]) {
-        document.getElementById(id).hidden = false;
-        document.getElementById(id).textContent = "Loading candles…";
-      }
+      tlSwitch(+b.dataset.i); tlBuildChips();
       tlLoad();
     });
     if (pre === "cc") continue;
@@ -2515,7 +2533,7 @@ function hmState(x) {      // what matters for one symbol: 0 = new signal, 1 = o
   return { k: 2, n: r.blocked ? -1 : [r.ck.breakout, r.ck.rays, r.ck.volume, r.ck.osc].filter(Boolean).length };
 }
 function hmRow(s, x) {
-  if (!x) return `<button type="button" class="hm-row" data-sym="${s.sym}"><span class="n">${s.name}</span><span class="p neutral">${s.err ? "no data" : "loading…"}</span></button>`;
+  if (!x) return `<button type="button" class="hm-row" data-sym="${s.sym}"><span class="n">${s.name}</span><span class="p neutral">${s.err ? "no data" : "loading…"}</span>${s.err ? `<span class="d">Couldn't load prices. This symbol may be blocked on your network.</span>` : ""}</button>`;
   const z = hmState(x), r = x.r, side = (d) => d > 0 ? "BUY" : "SELL", half = z.dir < 0 ? " Half size." : "";
   let badge, text, ck = "";
   if (z.k === 0) { badge = `<span class="badge ${z.dir > 0 ? "bull" : "bear"}">${z.aplus ? "A+ " : ""}${side(z.dir)} SIGNAL</span>`; text = `New on the last 4H close. Stop ${tlFmt(z.stop)}.${half}`; }
@@ -2533,7 +2551,7 @@ function hmRow(s, x) {
 function hmOpen(sym) {
   let i = tlSyms.findIndex((s) => s.sym === sym);
   if (i < 0) { tlSyms.push({ name: sym, market: sym === "XAUUSDT" ? "futures" : "spot", sym }); save("tvdash.tlSyms", tlSyms); i = tlSyms.length - 1; }
-  if (i !== tlActive) { tlActive = i; save("tvdash.tlActive", i); tlRes = null; tlData = null; document.getElementById("bsLoading").hidden = false; document.getElementById("bsLoading").textContent = "Loading candles…"; }
+  if (i !== tlActive) tlSwitch(i);
   setView("bos");
 }
 const hmOtherSyms = () => tlSyms.filter((s) => !A4_ALERT.some((a) => a.sym === s.sym));
