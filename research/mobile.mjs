@@ -10,7 +10,8 @@ for (const page of (process.env.PAGES || "docs/index.html").split(",")) {
   const p = await ctx.newPage();
   p.on("pageerror", (e) => console.log(tag, "pageerror", e.message));
   await p.goto("file://" + resolve(page));
-  await p.click('#views button[data-view="bos"]');
+  await p.click("#riskOk");
+  await p.click('#tabbar button[data-group="chart"]');
   await p.waitForTimeout(15000);
   const m = await p.evaluate(() => {
     const r = (q) => { const e = document.querySelector(q); return e ? Math.round(e.getBoundingClientRect().height) : null; };
