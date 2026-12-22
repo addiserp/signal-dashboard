@@ -42,7 +42,7 @@ async function bgCheck() {{
   const syms = load("tvdash.notifySyms", []) || [];
   const sent = load("tvdash.notified", {{}}) || {{}};
   const now = Date.now() / 1000, notes = [], log = [], book = [];
-  const risk = +load("tvdash.ccRisk", 1) || 1, max = +load("tvdash.ccMax", 2) || 2;
+  const risk = +load("tvdash.ccRisk", 1) || 1, max = +load("tvdash.ccMax", 2) || 2, inHours = a4InHours(load("tvdash.hours", null));
   for (const s of syms) {{
     try {{
       const c = (await tlFetch(a4Src(s), "4h")).filter((x) => x.t + 14400 <= now);
@@ -56,12 +56,14 @@ async function bgCheck() {{
       if (!ev || now - (ev.t + 14400) > 8 * 3600) continue;            // only fresh signals (closed in the last 8 hours)
       const key = s.sym + "|" + ev.t + "|" + ev.dir;
       if (sent[key]) continue;
+      if (!inHours) {{ log.push(s.name + ": waits for your trading hours"); continue; }}      // told at the first check inside them
+      const old = (now - ev.t - 14400) / 3600;
       sent[key] = now;
       const side = ev.dir > 0 ? "BUY" : "SELL";
       notes.push({{
         id: key,
         title: (ev.aplus ? "⭐ A+ " : ev.dir > 0 ? "🟢 " : "🔻 ") + s.name + " — " + side + (ev.aplus ? " setup" : " signal"),
-        body: (ev.checks && ev.checks.gap ? "💪 Strong push (the breakout left a gap). " : "") + "4H close " + fmt(ev.price) + " · stop " + fmt(ev.stop) + " (2×ATR) · Breakout + Trend lines + Volume + Oscillators agree" + (ev.aplus ? " + 1D structure" : "") + "." + (ev.dir < 0 ? " Sells: half size." : ""),
+        body: (ev.checks && ev.checks.gap ? "💪 Strong push (the breakout left a gap). " : "") + "4H close " + fmt(ev.price) + " · stop " + fmt(ev.stop) + " (2×ATR) · Breakout + Trend lines + Volume + Oscillators agree" + (ev.aplus ? " + 1D structure" : "") + "." + (ev.dir < 0 ? " Sells: half size." : "") + (old > 1.5 ? " This signal is " + Math.round(old) + " h old: skip it if price has moved far." : ""),
       }});
     }} catch (e) {{ log.push(s.name + ": " + e.message); }}
   }}

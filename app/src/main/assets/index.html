@@ -318,7 +318,6 @@
   .hm-row .d{color:var(--muted);font-size:13px;grid-column:1/-1;line-height:1.45} .hm-row .s{grid-column:1/-1}
   .hm-ck{display:flex;flex-wrap:wrap;gap:4px 12px;grid-column:1/-1;font-size:12px;color:var(--muted)} .hm-ck span.y{color:#86efac}
   .up{color:#22c55e} .dn{color:#f87171}
-  #hmScan{min-height:44px;font-weight:600}
   @media (max-width:760px){
     body{padding-bottom:calc(66px + env(safe-area-inset-bottom))}
     .hd-title{display:block;font-size:18px;font-weight:700}
@@ -344,8 +343,22 @@
   }
   #ntBody>label,#ntBody>div:not(.msg){margin:0 14px 10px !important} #ntBody>label:first-child{margin-top:12px !important}
   @media (max-width:760px) and (max-height:430px) and (orientation:portrait),(max-width:760px) and (max-height:430px) and (pointer:coarse){ .tabbar{display:none} }      /* keyboard open */
+  #wiz{position:fixed;top:0;right:0;bottom:0;left:0;z-index:60;background:var(--bg);display:flex;flex-direction:column;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+  #wiz>div{width:100%;max-width:620px;margin:0 auto;padding:0 18px}
+  .wz-top{padding-top:14px !important} .wz-bar{height:4px;border-radius:2px;background:var(--line);overflow:hidden} .wz-bar i{display:block;height:100%;background:var(--accent);transition:width .2s}
+  .wz-row{display:flex;justify-content:space-between;align-items:center;min-height:48px;color:var(--muted);font-size:13px} .wz-row button{border:0;background:transparent;color:var(--muted);min-height:44px;padding:0 0 0 16px}
+  .wz-body{flex:1 1 auto;overflow-y:auto;padding-bottom:16px !important} .wz-body h2{font-size:24px;line-height:1.2;margin:4px 0 8px} .wz-body p{color:var(--muted);margin:0 0 16px;font-size:15px;line-height:1.5} .wz-body p b{color:var(--text)}
+  .wz-foot{display:flex;gap:8px;padding-top:12px !important;padding-bottom:14px !important;border-top:1px solid var(--line)} .wz-foot button{min-height:50px;font-size:16px;font-weight:600;padding:0 18px} .wz-foot #wzNext{flex:1}
+  .wz-opt{display:grid;gap:8px;margin-bottom:18px} .wz-opt>button{display:grid;grid-template-columns:1fr auto;align-items:center;gap:2px 12px;text-align:left;min-height:60px;padding:10px 14px;border-radius:12px;font-weight:600;font-size:16px}
+  .wz-opt>button small{grid-column:1;color:var(--muted);font-weight:400;font-size:13px} .wz-opt>button::after{content:"";grid-column:2;grid-row:1/3;width:20px;height:20px;border-radius:6px;border:2px solid #56607a}
+  .wz-opt>button.on{border-color:var(--accent);background:rgba(76,141,255,.10)} .wz-opt>button.on::after{content:"✓";background:var(--accent);border-color:var(--accent);color:#fff;font-size:14px;line-height:20px;text-align:center} .wz-opt.one>button::after{border-radius:50%} .wz-opt>button:disabled{opacity:1;cursor:default}
+  .wz-sub{font-weight:700;margin:0 0 8px} .wz-sub small{color:var(--muted);font-weight:400;margin-left:6px}
+  .wz-chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 20px} .wz-chips button{border-radius:999px;min-height:42px;padding:6px 15px;font-weight:600;color:var(--muted)} .wz-chips button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+  .wz-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:16px} .wz-fields label{display:flex;flex-direction:column;gap:5px;color:var(--muted);font-size:13px} .wz-fields input{width:100%;min-height:48px;font-size:17px;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:8px 12px;color-scheme:dark}
+  .wz-note{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-size:14px;line-height:1.5} .wz-err{color:#f87171;font-weight:600;min-height:20px}
+  body.wz-open{overflow:hidden}
   .views svg,.tabbar svg{fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
-  body.live>.tape,body.live>.subnav,body.live>.tabbar,body.live #homeView,body.live #calcView,body.live #moversView,body.live #moreView,body.live #gradeView{display:none!important}
+  body.live>.tape,body.live>.subnav,body.live>.tabbar,body.live #homeView,body.live #calcView,body.live #moversView,body.live #moreView,body.live #gradeView,body.live #wiz{display:none!important}
   /* ---------- LIVE MODE (?live=1) ---------- */
   #liveRoot{display:none}
   body.live{overflow:hidden;background:#0b0f16}
@@ -661,11 +674,8 @@
 
 <div id="homeView" hidden>
   <section class="tv-card hm-top" id="hmTop"><div class="msg">Checking the 4H candles…</div></section>
-  <div class="hm-h">Alert coins <small id="hmNext"></small></div>
+  <div class="hm-h">My symbols <small id="hmNext"></small></div>
   <div class="hm-list" id="hmList"></div>
-  <div class="hm-h">Other symbols <small>not in the Telegram alerts</small></div>
-  <div class="hm-list" id="hmOthers"></div>
-  <button type="button" id="hmScan">Check my other symbols</button>
   <section class="tv-card">
     <div class="card-title">Paper results <small id="hmSince"></small></div>
     <div id="hmPaper"><div class="msg">Loading…</div></div>
@@ -913,8 +923,8 @@
     <div id="ntBody"></div>
   </section>
   <section class="tv-card">
-    <div class="card-title">Settings</div>
-    <div class="act-row"><button type="button" id="editBtn">Edit symbols</button><button type="button" id="installBtn" hidden>Install app</button><a class="btn" href="https://t.me/addistrad" target="_blank" rel="noopener">Telegram channel</a></div>
+    <div class="card-title">Settings <small>markets, timeframes, trading hours, risk and notifications</small></div>
+    <div class="act-row"><button type="button" class="primary" id="setupBtn">My preferences</button><button type="button" id="editBtn">Edit symbols</button><button type="button" id="installBtn" hidden>Install app</button><a class="btn" href="https://t.me/addistrad" target="_blank" rel="noopener">Telegram channel</a></div>
   </section>
   <section class="tv-card">
     <div class="card-title">How to use a signal</div>
@@ -939,12 +949,11 @@
 
 <nav class="tabbar" id="tabbar" aria-label="Main menu"></nav>
 
-<dialog id="riskDlg">
-  <h2>Before you start</h2>
-  <p>Addis 4H shows trading signals and tested statistics. It is not financial advice, and it doesn't place trades for you.</p>
-  <p>Most signals lose a little and a few win a lot. Trading with leverage can lose all your money, so only risk what you can afford to lose.</p>
-  <div class="row"><button id="riskOk" class="primary">I understand</button></div>
-</dialog>
+<div id="wiz" role="dialog" aria-modal="true" aria-labelledby="wzTitle" hidden>
+  <div class="wz-top"><div class="wz-bar"><i id="wzBar"></i></div><div class="wz-row"><span id="wzStep"></span><button type="button" id="wzExit">Skip setup</button></div></div>
+  <div class="wz-body" id="wzBody"></div>
+  <div class="wz-foot"><button type="button" id="wzBack">Back</button><button type="button" id="wzSkip">Skip</button><button type="button" id="wzNext" class="primary">Next</button></div>
+</div>
 
 <dialog id="editDlg">
   <h2>Symbols</h2>
@@ -1000,6 +1009,7 @@ function save(key, val){ if (LIVE_MODE && /^tvdash\.(view|tlTf|tlActive|tlSyms)$
 
 let symbols  = load("tvdash.symbols", DEFAULTS);
 const DATA_VER = load("tvdash.ver", 4);
+if (!LIVE_MODE && load("tvdash.ver", null) === null) save("tvdash.fresh", true);      // first start ever: the setup suggests symbols
 if (DATA_VER < 5) {   // v5 added ZEC, HYPE, NEAR: append them to a saved list
   for (const d of ["BINANCE:ZECUSDT","BINANCE:HYPEUSDT","BINANCE:NEARUSDT"]) if (!symbols.includes(d)) symbols.push(d);
   save("tvdash.symbols", symbols);
@@ -1854,6 +1864,7 @@ function tlFibZone(f, price) {
   return `${(r * 100).toFixed(0)}%`;
 }
 
+const tlTfsShown = () => load("tvdash.tfs", null) || TL_TFS.map((x) => x.key);
 function tlBuildChips() {
   for (const pre of ["bs", "cc"]) {
     document.getElementById(pre + "Syms").innerHTML = tlSyms.map((s, i) => `<button data-i="${i}" class="${i === tlActive ? "on" : ""}">${s.name}</button>`).join("");
@@ -1861,8 +1872,10 @@ function tlBuildChips() {
       tlSwitch(+b.dataset.i); tlBuildChips();
       tlLoad();
     });
+    const onChip = document.querySelector(`#${pre}Syms button.on`), row = document.getElementById(pre + "Syms");
+    if (onChip && row.clientWidth) row.scrollLeft = onChip.offsetLeft - row.offsetLeft - (row.clientWidth - onChip.offsetWidth) / 2;
     if (pre === "cc") continue;
-    document.getElementById(pre + "Tfs").innerHTML = TL_TFS.map((x) => `<button data-tf="${x.key}" class="${x.key === tlTf ? "on" : ""}">${x.label}</button>`).join("");
+    document.getElementById(pre + "Tfs").innerHTML = TL_TFS.filter((x) => LIVE_MODE || x.key === tlTf || x.key === "4h" || tlTfsShown().includes(x.key)).map((x) => `<button data-tf="${x.key}" class="${x.key === tlTf ? "on" : ""}">${x.label}</button>`).join("");
     document.querySelectorAll(`#${pre}Tfs button`).forEach((b) => b.onclick = () => tlSelectTf(b.dataset.tf));
   }
 }
@@ -2371,7 +2384,18 @@ function a4TrendN(daily, n) {
 }
 function a4Trend200(daily) { return a4TrendN(daily, 200); }
 // symbols that never sell: gold, silver, oil, stocks and ZEC (short trades tested badly / at 0R); other crypto may sell
-const A4_NOSELL = /^(ZEC|XAU|XAG|PAXG|CL|SPCX|NVDA|TSLA|META|GOOGL|AAPL|AMZN|MSFT|QQQ|SPY|MU|COIN|MSTR|HOOD|AMD|INTC|NFLX|PLTR|ANT)USDT$/;
+const A4_NOSELL = /^(ZEC|XAU|XAG|PAXG|CL|SPCX|NVDA|TSLA|META|GOOGL|AAPL|AMZN|MSFT|QQQ|SPY|MU|COIN|MSTR|HOOD|AMD|INTC|NFLX|PLTR|ANT|AVGO|TSM|ORCL|BABA|CRCL|IWM|EWJ|XPT|XPD|BZ|NATGAS|COPPER|EUR|GBP)USDT$/;
+// Trading hours chosen in the setup: null = any time. Sessions follow the city's own clock, so summer time is handled.
+const A4_SESS = { asia: ["Asia", "Asia/Tokyo", 9, 18], london: ["London", "Europe/London", 8, 17], ny: ["New York", "America/New_York", 8, 17] };
+function a4ClockIn(zone, ms) { const p = new Intl.DateTimeFormat("en-GB", { timeZone: zone, hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(ms)).split(":"); return (+p[0] % 24) * 60 + +p[1]; }
+function a4InHours(h, ms) {
+  if (!h) return true;
+  ms = ms || Date.now();
+  if ((h.ids || []).some((id) => { const s = A4_SESS[id]; if (!s) return false; const m = a4ClockIn(s[1], ms); return m >= s[2] * 60 && m < s[3] * 60; })) return true;
+  if (!h.from || !h.to) return false;
+  const q = (t) => +t.slice(0, 2) * 60 + +t.slice(3, 5), a = q(h.from), b = q(h.to), d = new Date(ms), m = d.getHours() * 60 + d.getMinutes();
+  return a === b || (a < b ? m >= a && m < b : m >= a || m < b);
+}
 // Sells run at half size; total open risk = what every open trade would still lose at its stop, in % of the account
 const A4_SELL_SIZE = 0.5;
 function a4OpenRisk(r, riskPct) {
@@ -2522,17 +2546,23 @@ async function a4RunSym(s) {
   const live = a[a.length - 1].c;
   return a4Runs[s.sym] = { r: a4Run(c, d, s.sym), live, chg: live / d[d.length - 1].c - 1, last: c[c.length - 1], at: Date.now() };
 }
+const A4_PAPER = ["BTCUSDT", "ETHUSDT", "ZECUSDT"];      // the coins with Telegram alerts and a public paper record
+const a4RunErr = {}; let a4BookDirty = false;      // the symbol list changed while loading
 async function a4BookLoad(maxAge) {
   if (a4BookBusy || Date.now() - a4BookAt < (maxAge || 300e3)) return;
   a4BookBusy = true; a4BookErr = "";
-  for (const x of A4_ALERT) {
-    try { await a4RunSym(x); } catch (e) { a4BookErr = e.message; }
-    await btSleep(0);
+  const main = (y) => A4_PAPER.includes(y), list = tlSyms.concat(A4_ALERT.filter((x) => main(x.sym) && !tlSyms.some((q) => q.sym === x.sym))).sort((a, b) => main(b.sym) - main(a.sym));
+  for (const x of list) {
+    const old = a4Runs[x.sym];
+    if (old && Date.now() - old.at < (main(x.sym) ? 45e3 : 240e3)) continue;
+    try { await a4RunSym(main(x.sym) ? { sym: x.sym } : x); delete a4RunErr[x.sym]; } catch (e) { a4RunErr[x.sym] = a4BookErr = e.message; }
+    homeRender(); await btSleep(0);
   }
-  const have = A4_ALERT.filter((x) => !x.watch && a4Runs[x.sym]);
-  if (have.length === 3) a4BookData = Object.fromEntries(have.map((x) => [x.sym, a4OpenRisk(a4Runs[x.sym].r, 1)]));      // per 1% risk
-  a4BookAt = a4BookErr ? Date.now() - (maxAge ? 30e3 : 240e3) : Date.now(); a4BookBusy = false;
+  const have = tlSyms.filter((x) => a4Runs[x.sym] && !A4_TREND200.has(x.sym));
+  a4BookData = have.length ? Object.fromEntries(have.map((x) => [x.sym, a4OpenRisk(a4Runs[x.sym].r, 1)])) : null;      // per 1% risk
+  a4BookAt = have.length ? Date.now() : Date.now() - (maxAge ? 30e3 : 240e3); a4BookBusy = false;
   ccBookRender(); homeRender();
+  if (a4BookDirty) { a4BookDirty = false; a4BookAt = 0; a4BookLoad(1); }
 }
 // ---------- Signals screen ----------
 const hmR = (x) => `<b class="${x >= 0 ? "up" : "dn"}">${(x >= 0 ? "+" : "") + x.toFixed(2)}R</b>`;
@@ -2565,23 +2595,17 @@ function hmOpen(sym) {
   if (i !== tlActive) tlSwitch(i);
   setView("bos");
 }
-const hmOtherSyms = () => tlSyms.filter((s) => !A4_ALERT.some((a) => a.sym === s.sym));
-let hmScanning = false; const hmErr = {};
 function homeRender() {
   if (LIVE_MODE || view !== "home") return;
-  const have = A4_ALERT.filter((x) => a4Runs[x.sym]), $ = (id) => document.getElementById(id);
-  const order = [...A4_ALERT].sort((a, b) => { const f = (q) => { const x = a4Runs[q.sym]; if (!x) return 90; const z = hmState(x); return (q.watch ? 50 : 0) + z.k * 10 - (z.n || 0); }; return f(a) - f(b); });
-  $("hmList").innerHTML = order.map((x) => hmRow({ ...x, err: a4BookErr }, a4Runs[x.sym])).join("");
-  const oth = hmOtherSyms(), seenO = oth.filter((x) => a4Runs[x.sym] || hmErr[x.sym]);
-  $("hmOthers").innerHTML = seenO.map((x) => hmRow({ ...x, err: hmErr[x.sym] }, a4Runs[x.sym])).join("");
-  $("hmScan").hidden = !oth.length; $("hmScan").disabled = hmScanning;
-  if (!hmScanning) $("hmScan").textContent = seenO.length ? "Check them again" : `Check my ${oth.length} other symbols`;
-  $("hmOthers").previousElementSibling.hidden = !oth.length;
+  const $ = (id) => document.getElementById(id), mine = tlSyms.map((x) => ({ ...x, watch: A4_TREND200.has(x.sym) })), have = mine.filter((x) => a4Runs[x.sym]);
+  const rank = (q) => { const x = a4Runs[q.sym]; if (!x) return 90; const z = hmState(x); return (q.watch ? 15 : 0) + z.k * 10 - (z.n || 0); };
+  $("hmList").innerHTML = mine.sort((a, b) => rank(a) - rank(b)).map((x) => hmRow({ ...x, err: a4RunErr[x.sym] }, a4Runs[x.sym])).join("");
   document.querySelectorAll("#homeView .hm-row").forEach((b) => b.onclick = () => hmOpen(b.dataset.sym));
   const mins = Math.ceil((14400 - (Date.now() / 1000) % 14400) / 60);
   $("hmNext").textContent = `next check at the 4H close, in ${mins >= 60 ? Math.floor(mins / 60) + " h " : ""}${mins % 60} min`;
   if (!have.length) { $("hmTop").innerHTML = `<div class="msg${a4BookErr ? " err" : ""}">${a4BookErr ? `Couldn't load prices (${a4BookErr}). Check your connection; Binance is blocked on some networks.` : "Checking the 4H candles…"}</div>`; return; }
   // headline
+  const hrs = load("tvdash.hours", null), hoursLine = hrs ? `<div class="hm-nudge"><span>${a4InHours(hrs) ? "Your trading hours are open now" : "Outside your trading hours"}<br><small class="neutral">${hoursText(hrs)}</small></span></div>` : "";
   const st = have.filter((x) => !x.watch).map((x) => ({ ...x, z: hmState(a4Runs[x.sym]) })), sig = st.filter((x) => x.z.k === 0), open = st.filter((x) => x.z.k === 1 && !x.z.hit);
   const head = sig.length ? sig.map((x) => `${x.name}: ${x.z.dir > 0 ? "buy" : "sell"} signal`).join(", ") : open.length ? `No new signal. ${open.length} open trade${open.length > 1 ? "s" : ""}.` : "No signal right now";
   const subt = sig.length ? "Check the size in the calculator before you enter." : open.length ? "Keep the stops where the list shows them." : "Waiting is part of the plan. You'll see a signal here after a 4H candle closes.";
@@ -2590,30 +2614,20 @@ function homeRender() {
   const list = Object.values(a4BookData || {}).filter(Boolean), tot = list.reduce((a, b) => a + b.pct * risk * (b.dir < 0 && !half ? 1 / A4_SELL_SIZE : 1), 0), over = tot > max + 1e-9;
   const note = window.AndroidApp && !load("tvdash.notifyOn", false) ? `<div class="hm-nudge"><span>Phone notifications are off</span><button type="button" id="hmNote">Turn on</button></div>` : "";
   $("hmTop").innerHTML = `<div class="hm-head">${head}</div><div class="hm-sub">${subt}</div>
-    <div class="hm-risk"><div class="l"><span>Open risk if you follow every signal</span><b class="${over ? "dn" : ""}">${+tot.toFixed(2)}% of ${max}%</b></div><div class="hm-bar"><i class="${over ? "over" : ""}" style="width:${Math.min(100, tot / max * 100)}%"></i></div>${over ? `<div class="dn" style="margin-top:8px">Over your limit. Skip new trades until one closes.</div>` : ""}</div>${note}`;
+    <div class="hm-risk"><div class="l"><span>Open risk if you follow every signal</span><b class="${over ? "dn" : ""}">${+tot.toFixed(2)}% of ${max}%</b></div><div class="hm-bar"><i class="${over ? "over" : ""}" style="width:${Math.min(100, tot / max * 100)}%"></i></div>${over ? `<div class="dn" style="margin-top:8px">Over your limit. Skip new trades until one closes.</div>` : ""}</div>${hoursLine}${note}`;
   const nb = $("hmNote"); if (nb) nb.onclick = () => setView("more");
   // paper results since the start date
   const day = document.getElementById("dcSince").value || "2026-11-28", since = Date.parse(day + "T00:00:00Z") / 1000;
-  $("hmSince").textContent = `since ${new Date(since * 1000).toLocaleDateString([], { day: "numeric", month: "short", year: "numeric" })}`;
+  $("hmSince").textContent = `BTC, ETH and ZEC, the same as on Telegram, since ${new Date(since * 1000).toLocaleDateString([], { day: "numeric", month: "short", year: "numeric" })}`;
   let n = 0, w = 0, t = 0;
-  const rows = have.filter((x) => !x.watch).map((x) => { const q = a4Runs[x.sym], P = DonchianCore.paper(q.r.trades, q.r.position, q.last, since); n += P.n; w += P.wins; t += P.total; return `<tr><td><b>${x.name}</b></td><td>${P.n}</td><td>${P.wins}</td><td>${P.n ? hmR(P.total) : "–"}</td><td>${P.open ? hmR(P.open.r) : "–"}</td></tr>`; }).join("");
+  const rows = A4_ALERT.filter((x) => !x.watch && a4Runs[x.sym]).map((x) => { const q = a4Runs[x.sym], P = DonchianCore.paper(q.r.trades, q.r.position, q.last, since); n += P.n; w += P.wins; t += P.total; return `<tr><td><b>${x.name}</b></td><td>${P.n}</td><td>${P.wins}</td><td>${P.n ? hmR(P.total) : "–"}</td><td>${P.open ? hmR(P.open.r) : "–"}</td></tr>`; }).join("");
   $("hmPaper").innerHTML = `<table class="tt"><thead><tr><th>Coin</th><th>Closed</th><th>Wins</th><th>Result</th><th>Open now</th></tr></thead><tbody>${rows}<tr><td><b>Total</b></td><td>${n}</td><td>${w}</td><td>${n ? hmR(t) : "–"}</td><td></td></tr></tbody></table>${n < 30 ? `<div class="msg">${n} closed trade${n === 1 ? " is" : "s are"} too few to judge the system.</div>` : ""}`;
 }
-document.getElementById("hmScan").onclick = async () => {
-  if (hmScanning) return; hmScanning = true;
-  const L = hmOtherSyms();
-  for (let i = 0; i < L.length; i++) {
-    document.getElementById("hmScan").textContent = `Checking ${L[i].name} (${i + 1} of ${L.length})…`;
-    try { await a4RunSym(L[i]); delete hmErr[L[i].sym]; } catch (e) { hmErr[L[i].sym] = e.message; }
-    homeRender(); await btSleep(0);
-  }
-  hmScanning = false; homeRender();
-};
 function ccBookRender(dir, useRisk) {
   const el = document.getElementById("ccBook"); if (!el) return;
   if (dir != null) ccBookRender.last = [dir, useRisk]; else [dir, useRisk] = ccBookRender.last || [0, 0];
   if (!LIVE_MODE) a4BookLoad();
-  if (!a4BookData) { el.innerHTML = "Total open risk: checking BTC, ETH and ZEC…"; return; }
+  if (!a4BookData) { el.innerHTML = "Total open risk: checking your symbols…"; return; }
   const risk = parseFloat(document.getElementById("ccRisk").value) || 0, max = parseFloat(document.getElementById("ccMax").value) || 2, half = document.getElementById("ccHalf").checked;
   const list = Object.entries(a4BookData).filter(([, b]) => b).map(([s, b]) => [s, b.dir, b.pct * risk * (b.dir < 0 && !half ? 1 / A4_SELL_SIZE : 1)]);
   const me = tlSyms[tlActive].sym, others = list.filter(([s]) => s !== me), rest = others.reduce((a, x) => a + x[2], 0), total = rest + (dir ? useRisk : 0), P = (x) => +x.toFixed(2) + "%";
@@ -2621,7 +2635,7 @@ function ccBookRender(dir, useRisk) {
   const same = others.filter((x) => x[1] === dir && x[2] > 0.005).length;
   el.innerHTML = (total > max + 1e-9
     ? `🚨 <b class="bear" style="background:none;border:0">Total risk ${P(total)} with this trade: over your ${P(max)} limit.</b> ${max - rest > 0.05 ? `Risk at most ${P(max - rest)} here, or skip it.` : "Skip it, or close another trade first."}`
-    : `<b>Total open risk with this trade: ${P(total)}</b> of ${P(max)}.`) + ` ${txt ? `Other open signals: ${txt}.` : "No other open signal on BTC, ETH or ZEC."}${same ? ` ⚠️ ${same + 1} trades in the same direction can all lose at once.` : ""}<div class="neutral" style="font-size:11px">Assumes you follow the signals of these coins at your risk %. Trades you opened yourself aren't counted.</div>`;
+    : `<b>Total open risk with this trade: ${P(total)}</b> of ${P(max)}.`) + ` ${txt ? `Other open signals: ${txt}.` : "No other open signal on your symbols."}${same ? ` ⚠️ ${same + 1} trades in the same direction can all lose at once.` : ""}<div class="neutral" style="font-size:11px">Assumes you follow the signals of your symbols at your risk %. Trades you opened yourself aren't counted.</div>`;
 }
 function ccRender() {
   const v = (id) => parseFloat(document.getElementById(id).value);
@@ -5240,11 +5254,107 @@ function grChart() {
 setTimeout(renderTape, 2500);   // macro ticker after the main widgets
 setView(view);
 window.appStarted = true;
-if (!LIVE_MODE && !load("tvdash.riskOk", false)) {      // once, on the first start
-  const rd = document.getElementById("riskDlg");
-  document.getElementById("riskOk").onclick = () => { save("tvdash.riskOk", true); rd.close(); };
-  rd.addEventListener("cancel", (e) => e.preventDefault());
-  rd.showModal();
+
+// ================= Setup: risk notice + preferences (first start, and More -> My preferences) =================
+// every symbol below has Binance candles (checked 22 Dec 2026); tv = the same market for the TradingView ratings
+const WZ_CAT = [
+  { id: "crypto", name: "Crypto", note: "Bitcoin, Ether and other coins, open 24/7", pick: ["BTCUSDT", "ETHUSDT", "ZECUSDT"], list: [["BTCUSDT", "BTC"], ["ETHUSDT", "ETH"], ["ZECUSDT", "ZEC"], ["SOLUSDT", "SOL"], ["BNBUSDT", "BNB"], ["XRPUSDT", "XRP"], ["NEARUSDT", "NEAR"], ["HYPEUSDT", "HYPE", "futures"], ["DOGEUSDT", "DOGE"], ["ADAUSDT", "ADA"], ["LINKUSDT", "LINK"], ["AVAXUSDT", "AVAX"], ["SUIUSDT", "SUI"], ["LTCUSDT", "LTC"]].map(([sym, t, m]) => ({ sym, t, name: sym, market: m || "spot", tv: "BINANCE:" + sym })) },
+  { id: "stocks", name: "Stocks", note: "US companies such as Nvidia and Tesla", pick: ["NVDAUSDT", "TSLAUSDT", "AAPLUSDT"], list: ["NVDA", "TSLA", "AAPL", "MSFT", "AMZN", "META", "GOOGL", "AMD", "PLTR", "NFLX", "COIN", "HOOD", "MSTR", "SPCX"].map((t) => ({ sym: t + "USDT", t, name: t === "SPCX" ? "SPCXUSD" : t, market: "futures", tv: "NASDAQ:" + t })) },
+  { id: "commodity", name: "Commodities", note: "Gold, silver, oil, gas and copper", pick: ["XAUUSDT", "CLUSDT"], list: [["XAUUSDT", "Gold", "XAUUSD", "OANDA:XAUUSD"], ["XAGUSDT", "Silver", "XAGUSD", "OANDA:XAGUSD"], ["CLUSDT", "Oil (WTI)", "WTI OIL", "TVC:USOIL"], ["BZUSDT", "Oil (Brent)", "BRENT", "TVC:UKOIL"], ["NATGASUSDT", "Natural gas", "NATGAS", "CAPITALCOM:NATURALGAS"], ["COPPERUSDT", "Copper", "COPPER", "CAPITALCOM:COPPER"]].map(([sym, t, name, tv]) => ({ sym, t, name, market: "futures", tv })) },
+  { id: "other", name: "Others", note: "US indexes and currencies", pick: ["SPYUSDT", "QQQUSDT"], list: [["SPYUSDT", "S&P 500", "S&P 500", "futures", "AMEX:SPY"], ["QQQUSDT", "Nasdaq 100", "NASDAQ 100", "futures", "NASDAQ:QQQ"], ["EURUSDT", "Euro", "EURUSD", "spot", "OANDA:EURUSD"], ["GBPUSDT", "Pound", "GBPUSD", "spot", "OANDA:GBPUSD"]].map(([sym, t, name, market, tv]) => ({ sym, t, name, market, tv })) }];
+const WZ_MAX = 12;
+const wzClock = (m) => new Date(2026, 0, 1, Math.floor(m / 60) % 24, m % 60).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+function sessLocal(id) {      // the session's hours on this phone's clock
+  const [, zone, a, b] = A4_SESS[id], now = Date.now(), d = new Date(now), shift = d.getHours() * 60 + d.getMinutes() - a4ClockIn(zone, now), f = (h) => wzClock((((h * 60 + shift) % 1440) + 1440) % 1440);
+  return `${f(a)} – ${f(b)}`;
+}
+const hoursText = (h) => (h.ids || []).map((id) => `${A4_SESS[id][0]} ${sessLocal(id)}`).concat(h.from ? [`${h.from} – ${h.to}`] : []).join(" · ");
+const wz = { i: 0, steps: [], from: null };
+const WZ = {
+  risk: { must: true, next: "I understand", html: () => `<h2>Before you start</h2><p>Addis 4H shows trading signals and tested statistics. It is <b>not financial advice</b>, and it doesn't place trades for you.</p><p>Most signals lose a little and a few win a lot. Trading with leverage can lose all your money, so only risk what you can afford to lose.</p>`, save: () => save("tvdash.riskOk", true) },
+  markets: {
+    init() { this.syms = new Set(tlSyms.map((x) => x.sym)); this.open = new Set(WZ_CAT.filter((c) => c.list.some((x) => this.syms.has(x.sym))).map((c) => c.id)); if (!load("tvdash.setupDone", false) && load("tvdash.fresh", false)) { this.open = new Set(["crypto"]); this.syms = new Set(WZ_CAT[0].pick); } },
+    html() {
+      const own = tlSyms.filter((x) => !WZ_CAT.some((c) => c.list.some((y) => y.sym === x.sym)));
+      return `<h2>What do you trade?</h2><p>Pick your markets, then the symbols you want to follow (up to ${WZ_MAX}).</p><div class="wz-opt">${WZ_CAT.map((c) => `<button type="button" data-cat="${c.id}" class="${this.open.has(c.id) ? "on" : ""}" aria-pressed="${this.open.has(c.id)}">${c.name}<small>${c.note}</small></button>`).join("")}</div>
+      ${WZ_CAT.filter((c) => this.open.has(c.id)).map((c) => `<div class="wz-sub">${c.name}</div><div class="wz-chips">${c.list.map((x) => `<button type="button" data-sym="${x.sym}" class="${this.syms.has(x.sym) ? "on" : ""}" aria-pressed="${this.syms.has(x.sym)}">${x.t}</button>`).join("")}</div>`).join("")}
+      ${own.length ? `<div class="wz-sub">Your own</div><div class="wz-chips">${own.map((x) => `<button type="button" data-sym="${x.sym}" class="${this.syms.has(x.sym) ? "on" : ""}">${x.name}</button>`).join("")}</div>` : ""}
+      <div class="wz-err" id="wzErr"></div><div class="wz-note">The strategy is tested best on <b>BTC, ETH and ZEC</b>. Stocks and most commodities have less than a year of data here, so treat their signals with extra care. Stocks, commodities and currencies only give buy signals.</div>`;
+    },
+    click(b) {
+      if (b.dataset.cat) { const c = WZ_CAT.find((x) => x.id === b.dataset.cat); if (this.open.has(c.id)) { this.open.delete(c.id); c.list.forEach((x) => this.syms.delete(x.sym)); } else { this.open.add(c.id); c.pick.forEach((y) => { if (this.syms.size < WZ_MAX) this.syms.add(y); }); } }
+      else if (this.syms.has(b.dataset.sym)) this.syms.delete(b.dataset.sym);
+      else if (this.syms.size >= WZ_MAX) return `You can follow up to ${WZ_MAX} symbols. Remove one first.`;
+      else this.syms.add(b.dataset.sym);
+    },
+    save() {
+      if (!this.syms.size) return "Pick at least one symbol, or tap Skip.";
+      const all = WZ_CAT.reduce((a, c) => a.concat(c.list), []), old = tlSyms, list = all.filter((x) => this.syms.has(x.sym)).map((x) => old.find((o) => o.sym === x.sym) || { name: x.name, market: x.market, sym: x.sym }).concat(old.filter((o) => this.syms.has(o.sym) && !all.some((x) => x.sym === o.sym)));
+      if (list.map((x) => x.sym).join() === old.map((x) => x.sym).join()) return;
+      tlSyms = list; save("tvdash.tlSyms", tlSyms); tlActive = 0; save("tvdash.tlActive", 0); tlData = tlRes = null; btActive = 0; save("tvdash.btActive", 0); a4BookAt = 0; a4BookData = null;
+      const tv = list.map((x) => (all.find((y) => y.sym === x.sym) || {}).tv).filter(Boolean); if (tv.length) { symbols = tv; save("tvdash.symbols", symbols); active = 0; save("tvdash.active", 0); }
+      save("tvdash.notifySyms", (load("tvdash.notifySyms", []) || []).filter((x) => this.syms.has(x.sym)));
+    } },
+  tfs: {
+    init() { this.on = new Set(tlTfsShown()); this.on.add("4h"); },
+    html() { const N = { "1M": ["1 month", "the big picture"], "1w": ["1 week", "long-term trend"], "1d": ["1 day", "main trend, used for A+ signals"], "4h": ["4 hours", "always on: every signal comes from this one"], "1h": ["1 hour", "closer look"], "15m": ["15 minutes", "short-term moves"] }; return `<h2>Which timeframes do you want?</h2><p>These buttons appear above the chart. The chart opens on 4 hours.</p><div class="wz-opt">${TL_TFS.map((x) => `<button type="button" data-tf="${x.key}" class="${this.on.has(x.key) ? "on" : ""}" aria-pressed="${this.on.has(x.key)}" ${x.key === "4h" ? "disabled" : ""}>${N[x.key][0]}<small>${N[x.key][1]}</small></button>`).join("")}</div>`; },
+    click(b) { const k = b.dataset.tf; if (this.on.has(k)) this.on.delete(k); else this.on.add(k); this.on.add("4h"); },
+    save() { save("tvdash.tfs", TL_TFS.map((x) => x.key).filter((k) => this.on.has(k))); tlTf = "4h"; save("tvdash.tlTf", tlTf); } },
+  hours: {
+    init() { const h = load("tvdash.hours", null); this.ids = new Set(h ? h.ids : []); this.own = !!(h && h.from); this.from = (h && h.from) || "09:00"; this.to = (h && h.to) || "21:00"; },
+    any() { return !this.ids.size && !this.own; },
+    html() { return `<h2>When do you trade?</h2><p>Times are on your phone's clock. You can pick more than one.</p><div class="wz-opt"><button type="button" data-h="any" class="${this.any() ? "on" : ""}">Any time<small>tell me about every signal</small></button>${Object.keys(A4_SESS).map((id) => `<button type="button" data-h="${id}" class="${this.ids.has(id) ? "on" : ""}">${A4_SESS[id][0]} session<small>${sessLocal(id)}</small></button>`).join("")}<button type="button" data-h="own" class="${this.own ? "on" : ""}">My own hours<small>choose a start and an end</small></button></div>
+      ${this.own ? `<div class="wz-fields"><label>From<input type="time" id="wzFrom" value="${this.from}"></label><label>To<input type="time" id="wzTo" value="${this.to}"></label></div>` : ""}
+      <div class="wz-note">Phone notifications stay quiet outside these hours. A signal that comes while you're away is shown when your hours start, unless it is more than 8 hours old by then. Telegram alerts are not affected.</div>`; },
+    read() { const a = document.getElementById("wzFrom"), b = document.getElementById("wzTo"); if (a && a.value) this.from = a.value; if (b && b.value) this.to = b.value; },
+    click(b) { this.read(); const h = b.dataset.h; if (h === "any") { this.ids.clear(); this.own = false; } else if (h === "own") this.own = !this.own; else if (this.ids.has(h)) this.ids.delete(h); else this.ids.add(h); },
+    save() { this.read(); save("tvdash.hours", this.any() ? null : { ids: [...this.ids], ...(this.own ? { from: this.from, to: this.to } : {}) }); } },
+  money: {
+    init() { this.acct = +load("tvdash.ccAcct", 1000) || 1000; this.risk = +load("tvdash.ccRisk", 1) || 1; this.max = +load("tvdash.ccMax", 2) || 2; this.lev = +load("tvdash.ccLev", 5) || 5; },
+    html() { const O = [0.5, 1, 2, 3, 4], T = { 1: "typical drop was 10%", 2: "typical drop was 20%", 4: "typical drop was 37%" }; if (!O.includes(this.risk)) O.push(this.risk);
+      return `<h2>How much do you risk?</h2><p>The calculator uses this to size every trade. It stays on this phone.</p><div class="wz-fields"><label>Account (USDT)<input type="number" inputmode="decimal" min="0" id="wzAcct" value="${this.acct}"></label><label>Leverage (×)<input type="number" inputmode="numeric" min="1" max="125" id="wzLev" value="${this.lev}"></label></div>
+      <div class="wz-sub">Risk per trade</div><div class="wz-chips">${O.map((r) => `<button type="button" data-r="${r}" class="${r === this.risk ? "on" : ""}">${r}%</button>`).join("")}</div>
+      <div class="wz-fields"><label>Most open risk at once (%)<input type="number" inputmode="decimal" min="0.5" max="20" step="0.5" id="wzMax" value="${this.max}"></label></div><div class="wz-err" id="wzErr"></div>
+      <div class="wz-note">Risking <b>${this.risk}%</b> of ${this.acct.toLocaleString()} USDT means one losing trade costs about <b>${(this.acct * this.risk / 100).toLocaleString(undefined, { maximumFractionDigits: 2 })} USDT</b>.${T[this.risk] ? ` In a replay of 100 trades the ${T[this.risk]}.` : ""} Beginners usually stay at 1% or less. Sells use half.</div>`; },
+    read() { const v = (id, d) => { const e = document.getElementById(id), n = e ? parseFloat(e.value) : NaN; return n > 0 ? n : d; }; this.acct = v("wzAcct", this.acct); this.lev = Math.min(125, Math.max(1, v("wzLev", this.lev))); this.max = v("wzMax", this.max); },
+    click(b) { this.read(); this.risk = +b.dataset.r; if (this.max < this.risk) this.max = this.risk * 2; },
+    save() { this.read(); if (this.max < this.risk) return "Open risk at once can't be smaller than the risk of one trade."; for (const [k, v] of [["ccAcct", this.acct], ["ccRisk", this.risk], ["ccMax", this.max], ["ccLev", this.lev]]) { save("tvdash." + k, String(v)); document.getElementById(k).value = v; } } },
+  notify: {
+    init() { this.on = load("tvdash.setupDone", false) ? !!load("tvdash.notifyOn", false) : true; },
+    html() { return `<h2>Get signals on your phone?</h2><p>The app checks your symbols every hour in the background and notifies you when a new signal appears.</p><div class="wz-opt one"><button type="button" data-n="1" class="${this.on ? "on" : ""}">Yes, notify me<small>your phone will ask for permission next</small></button><button type="button" data-n="0" class="${this.on ? "" : "on"}">Not now<small>you can turn it on under More</small></button></div><div class="wz-note">Following: <b>${tlSyms.map((x) => x.name).join(", ")}</b></div>`; },
+    click(b) { this.on = b.dataset.n === "1"; },
+    save() { save("tvdash.notifySyms", tlSyms.map((x) => ({ name: x.name, market: x.market, sym: x.sym }))); save("tvdash.notifyOn", this.on); try { window.AndroidApp.postMessage(this.on ? "notify:on" : "notify:off"); } catch (e) { /* not in the app */ } } } };
+function wzShow(err) {
+  const key = wz.steps[wz.i], S = WZ[key], $ = (id) => document.getElementById(id), n = wz.steps.filter((k) => k !== "risk"), last = wz.i === wz.steps.length - 1, y = $("wzBody").scrollTop;
+  $("wzBody").innerHTML = S.html();
+  const h = $("wzBody").querySelector("h2"); h.id = "wzTitle"; h.tabIndex = -1;
+  $("wzStep").textContent = S.must ? "" : `Step ${n.indexOf(key) + 1} of ${n.length}`;
+  $("wzBar").style.width = `${S.must ? 0 : (n.indexOf(key) + 1) / n.length * 100}%`;
+  $("wzExit").hidden = $("wzSkip").hidden = !!S.must; $("wzExit").textContent = wz.again ? "Close" : "Skip setup"; $("wzBack").hidden = wz.i === 0 || WZ[wz.steps[wz.i - 1]].must;
+  $("wzNext").textContent = S.next || (last ? "Finish" : "Next");
+  if (err) { const e = $("wzErr"); if (e) { e.textContent = err; e.scrollIntoView({ block: "center" }); } }
+  $("wzBody").querySelectorAll("button").forEach((b) => b.onclick = () => { const y2 = $("wzBody").scrollTop, m = S.click(b); wzShow(m); if (!m) $("wzBody").scrollTop = y2; });
+}
+function wzGo(step) { wz.i += step; if (wz.i >= wz.steps.length) return wzClose(); const S = WZ[wz.steps[wz.i]]; if (step > 0 && S.init) S.init(); wzShow(); document.getElementById("wzBody").scrollTop = 0; }
+function wzClose() {
+  save("tvdash.setupDone", true);
+  document.getElementById("wiz").hidden = true; document.body.classList.remove("wz-open");
+  tlBuildChips(); buildSymTabs(); setView("home");
+  if (a4BookBusy) a4BookDirty = true; else { a4BookAt = 0; a4BookLoad(1); }
+}
+function wzOpen(again) {
+  wz.again = again; wz.i = 0;
+  wz.steps = (load("tvdash.riskOk", false) ? [] : ["risk"]).concat(again || !load("tvdash.setupDone", false) ? ["markets", "tfs", "hours", "money"].concat(window.AndroidApp ? ["notify"] : []) : []);
+  if (!wz.steps.length) return;
+  document.getElementById("wiz").hidden = false; document.body.classList.add("wz-open"); if (WZ[wz.steps[0]].init) WZ[wz.steps[0]].init(); wzShow();
+}
+document.getElementById("wzNext").onclick = () => { const e = WZ[wz.steps[wz.i]].save(); if (e) wzShow(e); else wzGo(1); };
+document.getElementById("wzSkip").onclick = () => wzGo(1);
+document.getElementById("wzBack").onclick = () => wzGo(-1);
+document.getElementById("wzExit").onclick = wzClose;
+document.getElementById("setupBtn").onclick = () => wzOpen(true);
+if (!LIVE_MODE) {
+  if (!load("tvdash.riskOk", false) || !load("tvdash.setupDone", false)) wzOpen(false);
 }
 
 /* ---- installable app (PWA) ---- */

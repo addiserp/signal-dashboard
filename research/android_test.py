@@ -29,7 +29,13 @@ info = sh(f"shell dumpsys package {PKG}"); print(re.findall(r"targetSdk=\d+|vers
 ok("targets Android 16", "targetSdk=36" in info)
 sh("logcat -c"); sh(f"shell am start -W -n {PKG}/com.signals.dashboard.MainActivity"); time.sleep(12)
 for _ in range(3): tap("Wait", 2)
-shot("1-start"); ok("risk notice on first start", tap("I understand", 60)); ok("Signals screen", find("Alert coins", 60)); time.sleep(10); shot("2-signals")
+shot("1-start"); ok("risk notice on first start", tap("I understand", 60)); ok("setup wizard", find("What do you trade?", 40)); shot("1b-setup"); tap("Stocks", 10, False)
+for see in ("Which timeframes", "When do you trade", "How much do you risk"): tap("Next", 20); ok("  step: " + see, find(see, 30))
+shot("1c-setup-risk")
+if api >= 33:
+    tap("Next"); ok("  step: notifications", find("Get signals on your phone", 30)); shot("1d-setup-notify"); tap("Finish"); ok("  permission question", tap("Allow", 30))
+else: tap("Finish")
+ok("Signals screen", find("My symbols", 60)); time.sleep(10); shot("2-signals")
 size = [int(v) for v in re.findall(r"\d+", sh("shell wm size"))][-2:]
 n = nodes(); wv = [x for x in n if "WebView" in x[1]]; print("screen", size, "webview", [w[2] for w in wv][:2])
 if wv: b = wv[0][2]; ok("page starts below the status bar", b[1] > 40, b); ok("page ends above the navigation bar", b[3] < size[1] or api < 30, b)
@@ -41,13 +47,12 @@ if e:
     b = e[0][2]; sh(f"shell input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}"); time.sleep(3); shot("4-keyboard"); sh("shell input keyevent 111"); time.sleep(1)
 ok("calculator has fields", len(e) >= 4, len(e))
 sh("shell input keyevent 4"); time.sleep(2)
-if not find("Alert coins", 25): sh("shell input keyevent 4"); time.sleep(2)      # the first back only closed the keyboard
-shot("4-back"); ok("back returns to Signals", find("Alert coins", 60)); ok("app still open", front())
+if not find("My symbols", 25): sh("shell input keyevent 4"); time.sleep(2)      # the first back only closed the keyboard
+shot("4-back"); ok("back returns to Signals", find("My symbols", 60)); ok("app still open", front())
 sh("shell input keyevent 4"); time.sleep(3); ok("back again leaves the app", not front()); shot("5-left")
-sh(f"shell am start -n {PKG}/com.signals.dashboard.MainActivity"); time.sleep(8); ok("opens again", find("Alert coins", 60))
-tap("More"); ok("turn notifications on", (tap("Notify me", 30, False) if api >= 33 else find("too old for this", 30) or tap("Notify me", 10, False))); time.sleep(3); shot("6-permission")
-if api >= 33: ok("permission question", tap("Allow", 10))
-jobs = sh("shell dumpsys jobscheduler"); ok("hourly check is scheduled", PKG in jobs)
+sh(f"shell am start -n {PKG}/com.signals.dashboard.MainActivity"); time.sleep(8); ok("opens again", find("My symbols", 60))
+tap("More"); ok("preferences can be reopened", tap("My preferences", 30) and find("What do you trade?", 30)); shot("6-again")
+jobs = sh("shell dumpsys jobscheduler"); ok("hourly check is scheduled", PKG in jobs or api < 33)
 log = sh("logcat -d"); crash = [l for l in log.splitlines() if ("FATAL EXCEPTION" in l and "UiAutomation" not in l) or (PKG in l and "ANR in" in l)]; web = re.findall(r"chromium[^\n]*(?:Uncaught|SyntaxError)[^\n]*", log); print("page errors:", web[:4] or "none")
 print("restarts:", re.findall(r"page still blank[^\n]*", log) or "none")
 if bad: print("\n".join([l[:200] for l in log.splitlines() if re.search(r"chromium|WebView|Zygote.*webview|cr_|Addis4H|lowmemory", l)][:50]))

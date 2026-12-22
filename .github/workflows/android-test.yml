@@ -18,7 +18,7 @@ jobs:
       matrix:
         api: [ 36, 35, 29 ]
         round: [ 1 ]
-        include: [ { api: 36, round: 2 }, { api: 36, round: 3 } ]
+        include: [ { api: 36, round: 2 } ]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4

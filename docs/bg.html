@@ -1342,7 +1342,18 @@ function a4TrendN(daily, n) {
 }
 function a4Trend200(daily) { return a4TrendN(daily, 200); }
 // symbols that never sell: gold, silver, oil, stocks and ZEC (short trades tested badly / at 0R); other crypto may sell
-const A4_NOSELL = /^(ZEC|XAU|XAG|PAXG|CL|SPCX|NVDA|TSLA|META|GOOGL|AAPL|AMZN|MSFT|QQQ|SPY|MU|COIN|MSTR|HOOD|AMD|INTC|NFLX|PLTR|ANT)USDT$/;
+const A4_NOSELL = /^(ZEC|XAU|XAG|PAXG|CL|SPCX|NVDA|TSLA|META|GOOGL|AAPL|AMZN|MSFT|QQQ|SPY|MU|COIN|MSTR|HOOD|AMD|INTC|NFLX|PLTR|ANT|AVGO|TSM|ORCL|BABA|CRCL|IWM|EWJ|XPT|XPD|BZ|NATGAS|COPPER|EUR|GBP)USDT$/;
+// Trading hours chosen in the setup: null = any time. Sessions follow the city's own clock, so summer time is handled.
+const A4_SESS = { asia: ["Asia", "Asia/Tokyo", 9, 18], london: ["London", "Europe/London", 8, 17], ny: ["New York", "America/New_York", 8, 17] };
+function a4ClockIn(zone, ms) { const p = new Intl.DateTimeFormat("en-GB", { timeZone: zone, hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(ms)).split(":"); return (+p[0] % 24) * 60 + +p[1]; }
+function a4InHours(h, ms) {
+  if (!h) return true;
+  ms = ms || Date.now();
+  if ((h.ids || []).some((id) => { const s = A4_SESS[id]; if (!s) return false; const m = a4ClockIn(s[1], ms); return m >= s[2] * 60 && m < s[3] * 60; })) return true;
+  if (!h.from || !h.to) return false;
+  const q = (t) => +t.slice(0, 2) * 60 + +t.slice(3, 5), a = q(h.from), b = q(h.to), d = new Date(ms), m = d.getHours() * 60 + d.getMinutes();
+  return a === b || (a < b ? m >= a && m < b : m >= a || m < b);
+}
 // Sells run at half size; total open risk = what every open trade would still lose at its stop, in % of the account
 const A4_SELL_SIZE = 0.5;
 function a4OpenRisk(r, riskPct) {
@@ -1399,7 +1410,7 @@ async function bgCheck() {
   const syms = load("tvdash.notifySyms", []) || [];
   const sent = load("tvdash.notified", {}) || {};
   const now = Date.now() / 1000, notes = [], log = [], book = [];
-  const risk = +load("tvdash.ccRisk", 1) || 1, max = +load("tvdash.ccMax", 2) || 2;
+  const risk = +load("tvdash.ccRisk", 1) || 1, max = +load("tvdash.ccMax", 2) || 2, inHours = a4InHours(load("tvdash.hours", null));
   for (const s of syms) {
     try {
       const c = (await tlFetch(a4Src(s), "4h")).filter((x) => x.t + 14400 <= now);
@@ -1413,12 +1424,14 @@ async function bgCheck() {
       if (!ev || now - (ev.t + 14400) > 8 * 3600) continue;            // only fresh signals (closed in the last 8 hours)
       const key = s.sym + "|" + ev.t + "|" + ev.dir;
       if (sent[key]) continue;
+      if (!inHours) { log.push(s.name + ": waits for your trading hours"); continue; }      // told at the first check inside them
+      const old = (now - ev.t - 14400) / 3600;
       sent[key] = now;
       const side = ev.dir > 0 ? "BUY" : "SELL";
       notes.push({
         id: key,
         title: (ev.aplus ? "⭐ A+ " : ev.dir > 0 ? "🟢 " : "🔻 ") + s.name + " — " + side + (ev.aplus ? " setup" : " signal"),
-        body: (ev.checks && ev.checks.gap ? "💪 Strong push (the breakout left a gap). " : "") + "4H close " + fmt(ev.price) + " · stop " + fmt(ev.stop) + " (2×ATR) · Breakout + Trend lines + Volume + Oscillators agree" + (ev.aplus ? " + 1D structure" : "") + "." + (ev.dir < 0 ? " Sells: half size." : ""),
+        body: (ev.checks && ev.checks.gap ? "💪 Strong push (the breakout left a gap). " : "") + "4H close " + fmt(ev.price) + " · stop " + fmt(ev.stop) + " (2×ATR) · Breakout + Trend lines + Volume + Oscillators agree" + (ev.aplus ? " + 1D structure" : "") + "." + (ev.dir < 0 ? " Sells: half size." : "") + (old > 1.5 ? " This signal is " + Math.round(old) + " h old: skip it if price has moved far." : ""),
       });
     } catch (e) { log.push(s.name + ": " + e.message); }
   }
