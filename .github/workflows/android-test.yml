@@ -6,6 +6,9 @@ on:
     branches: [ android16 ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -17,6 +20,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: "17" }
+      - run: which convert || (sudo apt-get update -q && sudo apt-get install -yq imagemagick) > /dev/null
       - uses: android-actions/setup-android@v3
         with: { packages: "platform-tools platforms;android-36 build-tools;36.0.0 build-tools;35.0.0" }
       - run: chmod +x gradlew && ./gradlew assembleRelease --no-daemon -q
@@ -35,3 +39,10 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "shots-${{ matrix.api }}", path: "shots/*.png" }
+      - name: Publish the screenshots
+        if: always()
+        run: |
+          mkdir -p /tmp/o && python3 -c "import glob,subprocess; [subprocess.run(['convert',f,'-resize','25%','-quality','80','/tmp/o/'+f.split('/')[-1][:-4]+'.jpg']) for f in glob.glob('shots/*.png')]" || cp shots/*.png /tmp/o/
+          git config user.name snapshot-bot; git config user.email snapshot-bot@users.noreply.github.com
+          git checkout -q --orphan as-tmp; git rm -rfq --cached .; mkdir /tmp/r; mv ./* /tmp/r/; cp /tmp/o/* .; git add *.jpg *.png 2>/dev/null || git add *.jpg
+          git commit -qm "android ${{ matrix.api }} screens"; git push -fq origin HEAD:refs/heads/android-snaps-${{ matrix.api }}

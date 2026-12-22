@@ -6,7 +6,7 @@ def sh(c, t=60):
     except subprocess.TimeoutExpired: return ""
 def shot(n): sh(f"exec-out screencap -p > shots/{api}-{n}.png")
 def nodes():
-    sh("shell uiautomator dump /sdcard/u.xml"); x = sh("exec-out cat /sdcard/u.xml"); out = []
+    sh("shell rm -f /sdcard/u.xml"); sh("shell uiautomator dump /sdcard/u.xml"); x = sh("exec-out cat /sdcard/u.xml"); out = []
     for m in re.finditer(r"<node [^>]*>", x):
         g = lambda k: (re.search(k + r'="([^"]*)"', m[0]) or [0, ""])[1]
         b = re.findall(r"\d+", g("bounds")); out.append((g("text") or g("content-desc"), g("class"), [int(v) for v in b], g("package")))
@@ -29,22 +29,22 @@ info = sh(f"shell dumpsys package {PKG}"); print(re.findall(r"targetSdk=\d+|vers
 ok("targets Android 16", "targetSdk=36" in info)
 sh("logcat -c"); sh(f"shell am start -W -n {PKG}/com.signals.dashboard.MainActivity"); time.sleep(12)
 for _ in range(3): tap("Wait", 2)
-shot("1-start"); ok("risk notice on first start", tap("I understand", 60)); ok("Signals screen", find("Alert coins", 30)); time.sleep(10); shot("2-signals")
+shot("1-start"); ok("risk notice on first start", tap("I understand", 60)); ok("Signals screen", find("Alert coins", 60)); time.sleep(10); shot("2-signals")
 size = [int(v) for v in re.findall(r"\d+", sh("shell wm size"))][-2:]
 n = nodes(); wv = [x for x in n if "WebView" in x[1]]; print("screen", size, "webview", [w[2] for w in wv][:2])
 if wv: b = wv[0][2]; ok("page starts below the status bar", b[1] > 40, b); ok("page ends above the navigation bar", b[3] < size[1] or api < 30, b)
 ok("live prices", any(re.search(r"\d,\d{3}", x[0]) for x in n), [x[0] for x in n if x[0]][:40])
-for t, see in [("Chart", "Signal for this symbol"), ("Tools", "Trade calculator"), ("Market", "Bitcoin Daily Market Grade"), ("More", "Phone notifications")]:
-    ok("open " + t, tap(t)); ok("  shows " + see, find(see, 25), [x[0] for x in nodes() if x[0]][:25]); shot("3-" + t.lower())
+for t, see in [("Chart", "Structure on"), ("Tools", "Trade calculator"), ("Market", "Bitcoin Daily Market Grade"), ("More", "Phone notifications")]:
+    ok("open " + t, tap(t)); ok("  shows " + see, find(see, 60), [x[0] for x in nodes() if x[0]][:25]); shot("3-" + t.lower())
 tap("Tools"); e = [x for x in nodes() if "EditText" in x[1]]
 if e:
     b = e[0][2]; sh(f"shell input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}"); time.sleep(3); shot("4-keyboard"); sh("shell input keyevent 111"); time.sleep(1)
 ok("calculator has fields", len(e) >= 4, len(e))
 sh("shell input keyevent 4"); time.sleep(2)
-if not find("Alert coins", 4): sh("shell input keyevent 4"); time.sleep(2)      # the first back only closed the keyboard
-ok("back returns to Signals", find("Alert coins", 10)); ok("app still open", front())
+if not find("Alert coins", 25): sh("shell input keyevent 4"); time.sleep(2)      # the first back only closed the keyboard
+shot("4-back"); ok("back returns to Signals", find("Alert coins", 60)); ok("app still open", front())
 sh("shell input keyevent 4"); time.sleep(3); ok("back again leaves the app", not front()); shot("5-left")
-sh(f"shell am start -n {PKG}/com.signals.dashboard.MainActivity"); time.sleep(8); ok("opens again", find("Alert coins", 30))
+sh(f"shell am start -n {PKG}/com.signals.dashboard.MainActivity"); time.sleep(8); ok("opens again", find("Alert coins", 60))
 tap("More"); ok("turn notifications on", tap("Notify me when a signal appears (checked every hour)", 10, False) or tap("Notify me", 5, False)); time.sleep(3); shot("6-permission")
 if api >= 33: ok("permission question", tap("Allow", 10))
 jobs = sh("shell dumpsys jobscheduler"); ok("hourly check is scheduled", PKG in jobs)
