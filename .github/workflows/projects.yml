@@ -4,9 +4,6 @@ name: Crypto project research
 on:
   schedule:
     - cron: "40 1 * * *"
-  push:
-    branches: [ research58 ]
-    paths: [ "projects/collect.mjs" ]
   workflow_dispatch:
 
 permissions:
