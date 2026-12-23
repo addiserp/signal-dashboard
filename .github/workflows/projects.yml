@@ -1,0 +1,36 @@
+name: Crypto project research
+
+# Once a day: new and existing AI / quantum projects, safety checks, trusted news, and the weekly five (recorded on the first run of a week).
+on:
+  schedule:
+    - cron: "40 1 * * *"
+  push:
+    branches: [ research58 ]
+    paths: [ "projects/**" ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: project-research
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - run: node projects/collect.mjs
+      - name: Save
+        run: |
+          git config user.name "research-bot" && git config user.email "research-bot@users.noreply.github.com"
+          git add docs/research.json
+          git diff --cached --quiet && exit 0
+          git commit -qm "research: AI and quantum projects $(date -u +%F)"
+          for i in 1 2 3; do git pull -q --rebase origin ${{ github.ref_name }} && git push -q origin HEAD:${{ github.ref_name }} && exit 0; sleep 5; done
+          exit 1

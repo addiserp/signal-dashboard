@@ -1,0 +1,18 @@
+{
+  "asOf": "2026-12-21",
+  "source": "https://en.bitcoinsistemi.com/which-altcoins-are-preparing-against-the-quantum-threat-here-s-the-latest-status-on-the-projects/",
+  "sourceName": "Bitcoin Sistemi",
+  "quantum": {
+    "quantum-resistant-ledger": "Quantum-safe signatures since 2018. Version 2.0 is being tested on a private network.",
+    "near": "Quantum-safe signatures live since July 2026. Consensus upgrade planned for early 2027.",
+    "algorand": "Falcon signature support live since August 2026.",
+    "sui": "Quantum-safe account signatures live since 9 December 2026.",
+    "zcash": "New transparent addresses are quantum-safe since 17 December 2026. Private payments planned for January 2027.",
+    "bittensor": "Block signatures are quantum-safe since 17 December 2026. Optional for users.",
+    "nervos-network": "SPHINCS+ signatures are live. No date for further work.",
+    "abelian": "Quantum-safe features live on its main network.",
+    "cellframe": "Quantum-safe features live on its main network.",
+    "starknet": "Experimental transfer done in July 2026. Full protection is a 2027 goal.",
+    "pearl": "One quantum-safe transaction made. Normal wallets don't support it yet."
+  }
+}
