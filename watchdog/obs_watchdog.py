@@ -12,6 +12,9 @@ A problem must be seen several checks in a row before it acts (default 3 = about
   3. wait for the internet, if it is down
   4. REFRESH the browser sources in OBS
   5. START the stream
+If the live keeps dropping (2 drops in 3 hours), it stops trying: every new broadcast sends your followers another
+notification. It tests the upload speed, keeps the stream off for 2.5 hours, tests again, and only starts when the
+internet is good enough. Pressing Start Streaming in OBS yourself ends the hold at once.
 If the live isn't back: the 2nd try waits 10 minutes, and from the 3rd try on OBS itself is closed and opened again too.
 Each action can send you a Telegram message. Everything is written to watchdog.log.
 
@@ -46,7 +49,9 @@ DEFAULTS = {
     "youtube": {"channel": "https://www.youtube.com/@addis-chart-signals", "check": "yes"},
     "check": {"interval_sec": "60", "confirm": "3", "grace_sec": "180", "stream_restarts_before_obs_restart": "2",
               "max_obs_restarts_per_hour": "4", "youtube_reset_sec": "0",
-              "offline_wait_sec": "300", "offline_wait_max_sec": "600"},
+              "offline_wait_sec": "300", "offline_wait_max_sec": "600",
+              "frequent_drops": "2", "frequent_window_hours": "3", "hold_hours": "2.5", "hold_retest_min": "30",
+              "min_upload_mbps": "0"},
     "telegram": {"bot_token": "", "chat_id": ""},
     "log": {"file": "watchdog.log"},
 }
@@ -132,6 +137,27 @@ def internet_ok(timeout=8):
         except requests.RequestException:
             pass
     return False
+
+
+def upload_test(samples=5, size=1_000_000, pause=4):
+    """Upload speed in Mbit/s, as (typical, slowest, failed uploads). None when the test server can't be used."""
+    speeds, failed, data = [], 0, os.urandom(size)
+    for i in range(samples):
+        t = time.time()
+        try:
+            r = requests.post("https://speed.cloudflare.com/__up", data=data, headers={"User-Agent": UA}, timeout=(10, 45))
+            if r.status_code < 400:
+                speeds.append(size * 8 / 1e6 / max(0.01, time.time() - t))
+            else:
+                log.info("Speed test answered %s", r.status_code)
+        except requests.RequestException:
+            failed += 1
+        if i < samples - 1:
+            time.sleep(pause)
+    if not speeds:
+        return (0.0, 0.0, failed) if failed and not internet_ok() else None
+    speeds.sort()
+    return speeds[len(speeds) // 2], speeds[0], failed
 
 
 # ------------------------------------------------------------------ OBS
@@ -242,6 +268,14 @@ class Obs:
         except Exception as e:
             log.info("Refreshing the browser sources: %s", e)      # not a reason to stay offline
 
+    def go_off(self):
+        """Stop the stream and leave it off (for a hold)."""
+        if self.dry_run:
+            log.info("[dry-run] would stop the stream and keep it off"); return
+        st = self.status()
+        if st.reachable and st.streaming and not self.stop_stream():
+            log.info("OBS can't stop the stream — closing OBS"); self.close_obs()
+
     def recover(self, wait, restart_obs=False, net=None, off_for=0):
         """Stop -> wait -> internet -> refresh (or restart OBS) -> start. off_for: seconds the stream has already been off."""
         if self.dry_run:
@@ -341,7 +375,7 @@ class Counters:
 
 class Watchdog:
     def __init__(self, cfg, obs, notifier, yt=youtube_state, net=internet_ok, clock=time.time, sleep=time.sleep,
-                 yt_video=None):
+                 yt_video=None, speed=upload_test, state_file=None):
         self.cfg = cfg
         self.obs, self.n = obs, notifier
         self.yt, self.net, self.clock, self.sleep = yt, net, clock, sleep
@@ -354,9 +388,20 @@ class Watchdog:
         # an old, too short youtube_reset_sec in watchdog.ini doesn't shorten the wait
         self.wait = max(cfg.getint("check", "offline_wait_sec"), cfg.getint("check", "youtube_reset_sec"))
         self.wait_max = max(self.wait, cfg.getint("check", "offline_wait_max_sec"))
+        # too many drops -> hold
+        self.speed, self.state_file = speed, state_file
+        self.drops, self.hold_until, self.bitrate = [], 0.0, 0.0      # times the live was lost; end of the hold; Mbit/s OBS sends
+        self.last_time = None
+        self.max_drops = cfg.getint("check", "frequent_drops")        # 0 = never hold
+        self.window = cfg.getfloat("check", "frequent_window_hours") * 3600
+        self.hold = cfg.getfloat("check", "hold_hours") * 3600
+        self.retest = cfg.getfloat("check", "hold_retest_min") * 60
+        self.min_upload = cfg.getfloat("check", "min_upload_mbps")    # 0 = 1.5 x what OBS sends
+        self._load()
         self.off_since = None        # when the stream was first seen off
         self.c = Counters()
         self.quiet_until = 0.0
+        self.told_weak = False
         self.last_bytes = None
         self.was_live = None
         self.yt_video = yt_video      # checks the last live video directly (main() passes youtube_video_state)
@@ -366,8 +411,77 @@ class Watchdog:
         self.quiet_until = self.clock() + self.grace
         log.info("Waiting %s s for %s", self.grace, why)
 
+    # the drops and the hold survive a restart of the watchdog
+    def _load(self):
+        try:
+            with open(self.state_file, encoding="utf-8") as f:
+                d = json.load(f)
+            self.drops, self.hold_until, self.bitrate = [float(x) for x in d["drops"]], float(d["hold_until"]), float(d["bitrate"])
+        except (OSError, TypeError, ValueError, KeyError):
+            pass
+
+    def _save(self):
+        if self.state_file:
+            try:
+                with open(self.state_file, "w", encoding="utf-8") as f:
+                    json.dump({"drops": self.drops, "hold_until": self.hold_until, "bitrate": self.bitrate}, f)
+            except OSError as e:
+                log.info("Can't save the state: %s", e)
+
+    def _internet(self):
+        """Test the upload. Returns (good enough?, text). An impossible test counts as good: the hold itself already helped."""
+        need = self.min_upload or (max(1.0, self.bitrate * 1.5) if self.bitrate else 4.0)
+        r = self.speed()
+        if r is None:
+            return True, "the speed test server didn't answer"
+        mid, low, failed = r
+        good = mid >= need and low >= need / 1.5 and failed == 0
+        return good, (f"upload {mid:.1f} Mbit/s, slowest {low:.1f}{f', {failed} of 5 uploads failed' if failed else ''} "
+                      f"(needs {need:.1f})")
+
+    def _start_hold(self, why):
+        self.obs.go_off()
+        good, text = self._internet()
+        self.hold_until = self.clock() + self.hold
+        self.c = Counters(obs_restarts=self.c.obs_restarts)
+        self.last_bytes, self.quiet_until = None, 0.0
+        self._save()
+        self.n.send(f"{why}. The live dropped {len(self.drops)} times in {self.window / 3600:g} hours, so I keep it off until "
+                    f"{time.strftime('%H:%M', time.localtime(self.hold_until))} to spare your followers more notifications. "
+                    f"Internet: {text}{'' if good else ' — too weak'}. To go live sooner, press Start Streaming in OBS.")
+
+    def _hold_step(self, st, now):
+        """One check during a hold."""
+        if st.reachable and st.streaming:
+            self.hold_until = 0.0; self.drops = []; self._save()
+            self.n.send("The stream was started by hand → the hold is over, watching again.")
+            self._grace("YouTube to show the live"); return "hold ended by hand"
+        if now < self.hold_until:
+            return f"on hold, {(self.hold_until - now) / 60:.0f} min left"
+        good, text = self._internet()
+        if not good:
+            self.hold_until = self.clock() + self.retest; self._save()
+            log.info("Hold: %s — too weak, testing again in %.0f min", text, self.retest / 60)
+            if not self.told_weak:
+                self.told_weak = True
+                self.n.send(f"The hold is over but the internet is still too weak: {text}. Testing again every {self.retest / 60:.0f} min; "
+                            "the live starts when it is good.")
+            return "hold extended"
+        self.hold_until, self.told_weak = 0.0, False; self._save()
+        self.n.send(f"The hold is over. Internet: {text} → going live again.")
+        ok = self.obs.recover(0, not st.reachable, self.net, 0)
+        self.last_bytes = self.off_since = None
+        if not ok:
+            self.n.send("The stream did not start again. Please check the computer.")
+        self._grace("YouTube to show the live again"); return "hold over"
+
     def _recover(self, why, restart_obs=False):
         now = self.clock()
+        if self.was_live:                                             # a live was lost (a failed try is not a new drop)
+            self.was_live = False
+            self.drops = [t for t in self.drops if now - t < self.window] + [now]; self._save()
+            if self.max_drops and len(self.drops) >= self.max_drops:
+                self._start_hold(why); return
         self.c.obs_restarts = [t for t in self.c.obs_restarts if now - t < 3600]
         restart_obs = restart_obs or self.c.tries >= self.max_stream_restarts
         if restart_obs and len(self.c.obs_restarts) >= self.max_obs_per_hour:
@@ -389,7 +503,8 @@ class Watchdog:
         self.last_bytes = self.off_since = None
         if not ok:
             self.n.send("The stream did not start again. Please check the computer.")
-        elif self.c.tries == 3:
+        self.was_live = False
+        if ok and self.c.tries == 3:
             self.n.send("Still not live after 3 tries. Please open YouTube Studio → Go live and check that Auto-start is on "
                         "and that no old broadcast is still open.")
         self._grace("YouTube to show the live again")
@@ -398,12 +513,18 @@ class Watchdog:
         """One check. Returns a short text of what it saw (also logged)."""
         now = self.clock()
         st = self.obs.status()
+        if self.hold_until:
+            text = self._hold_step(st, now); log.info("OBS: %s · %s", "streaming" if st.streaming else "off", text)
+            return text
         # data must keep flowing while streaming
         stalled = False
         if st.reachable and st.streaming:
             if self.last_bytes is not None and st.bytes == self.last_bytes and not st.reconnecting:
                 stalled = True
-            self.last_bytes = st.bytes
+            if self.last_bytes is not None and st.bytes > self.last_bytes and self.last_time and now > self.last_time and not st.reconnecting:
+                rate = (st.bytes - self.last_bytes) * 8 / 1e6 / (now - self.last_time)
+                self.bitrate = rate if not self.bitrate else max(rate, self.bitrate * 0.98)      # what a healthy stream needs
+            self.last_bytes, self.last_time = st.bytes, now
             self.off_since = None
         else:
             self.last_bytes = None
@@ -449,9 +570,9 @@ class Watchdog:
         if not self.check_yt:
             return seen
         if yt_state is None:
-            # can't tell. While the channel was live before, leave it alone; after a failed recovery, try again after 10 checks
+            # can't tell. While the channel was live before, leave it alone; after a failed recovery, try again after 30 checks
             self.c.yt_unknown += 1
-            if self.was_live is False and self.c.yt_unknown >= 10 and self.net():
+            if self.was_live is False and self.c.yt_unknown >= 30 and self.net():
                 self._recover("The live was offline and YouTube still can't be checked")
             return seen + " · YouTube not reachable, not counting"
         self.c.yt_unknown = 0
@@ -473,7 +594,6 @@ class Watchdog:
         if self.c.yt_offline >= self.confirm:
             if not self.net():
                 log.info("No internet — waiting"); return seen + " · no internet"
-            self.was_live = False
             self._recover(f"YouTube shows the channel as {yt_state}")
         return seen
 
@@ -487,7 +607,7 @@ class Watchdog:
                 log.exception("check failed: %s", e)
             # a problem was seen, or we wait for the live to come back: look every minute, whatever interval_sec says
             busy = (self.c.obs_down or self.c.not_streaming or self.c.stalled or self.c.yt_offline or self.c.yt_unknown
-                    or self.clock() < self.quiet_until or self.was_live is False)
+                    or self.clock() < self.quiet_until or (self.was_live is False and not self.hold_until))
             self.sleep(min(interval, 60) if busy else interval)
 
 
@@ -556,6 +676,8 @@ def main():
                 pass
         print(f"YouTube  : {state or 'could not reach YouTube'}{' — https://youtu.be/' + vid if vid else ''}")
         print(f"Internet : {'ok' if internet_ok() else 'NOT reachable'}")
+        up = upload_test(samples=3, pause=1)
+        print("Upload   : " + (f"{up[0]:.1f} Mbit/s (slowest {up[1]:.1f}, failed {up[2]})" if up else "could not be tested"))
         return 0
 
     if a.recover_now:
@@ -564,7 +686,7 @@ def main():
         return 0 if ok else 1
 
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
-    Watchdog(cfg, obs, n, yt_video=youtube_video_state).run(cfg.getint("check", "interval_sec"))
+    Watchdog(cfg, obs, n, yt_video=youtube_video_state, state_file=os.path.splitext(a.config)[0] + ".state.json").run(cfg.getint("check", "interval_sec"))
 
 
 if __name__ == "__main__":

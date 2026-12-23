@@ -11,6 +11,7 @@ class FakeObs:
     def recover(self, wait, restart_obs=False, net=None, off_for=0):
         self.actions.append(("obs" if restart_obs else "stream", wait)); self.offs.append(off_for); self.reach = self.stream = self.proc = True; return True
     def running(self): return self.proc
+    def go_off(self): self.actions.append("off"); self.stream = False
 
 class Clock:
     def __init__(self): self.t = 0
@@ -24,7 +25,7 @@ def make(yt_states):
     cfg = W.load_config(None); obs, n, clock = FakeObs(), Notes(), Clock()
     it = iter(yt_states)
     def yt(_): s = next(it, "live"); return (s, "abcdefghijk" if s == "live" else None)
-    w = W.Watchdog(cfg, obs, n, yt=yt, net=lambda: True, clock=clock, sleep=lambda s: None)
+    w = W.Watchdog(cfg, obs, n, yt=yt, net=lambda: True, clock=clock, sleep=lambda s: None, speed=lambda: (20.0, 18.0, 0))
     def tick(k=1):
         for _ in range(k): w.step(); clock.t += 60
     return w, obs, n, tick
@@ -55,7 +56,7 @@ class T(unittest.TestCase):
         tick(1); obs.status = lambda: W.ObsStatus(True, True, False, 5000)   # bytes stop growing
         tick(4); self.assertIn(("stream", 300), obs.actions)
     def test_obs_restart_limit(self):
-        w, obs, n, tick = make(["live"] * 50)
+        w, obs, n, tick = make(["live"] * 50); w.max_drops = 0
         def down(): obs.reach = obs.proc = False
         for _ in range(6): down(); tick(7)
         self.assertEqual(len([a for a in obs.actions if a[0] == "obs"]), 4)               # max 4 per hour
@@ -76,9 +77,9 @@ class T(unittest.TestCase):
         cfg = W.load_config(None); cfg.set("check", "youtube_reset_sec", "120")
         self.assertEqual(W.Watchdog(cfg, FakeObs(), Notes()).wait, 300)
     def test_unknown_after_outage_tries_again(self):
-        w, obs, n, tick = make(["offline"] * 3 + [None] * 30); tick(3); self.assertEqual(len(obs.actions), 1)
-        tick(18); self.assertEqual(len(obs.actions), 2)
-        w, obs, n, tick = make(["live"] + [None] * 30); tick(30); self.assertEqual(obs.actions, [])      # was live: leave it alone
+        w, obs, n, tick = make(["offline"] * 3 + [None] * 60); tick(3); self.assertEqual(len(obs.actions), 1)
+        tick(25); self.assertEqual(len(obs.actions), 1); tick(12); self.assertEqual(len(obs.actions), 2)
+        w, obs, n, tick = make(["live"] + [None] * 60); tick(60); self.assertEqual(obs.actions, [])      # was live: leave it alone
     def test_long_interval_still_confirms_fast(self):
         w, obs, n, tick = make(["live", "offline", "offline", "offline", "live"]); naps = []
         def nap(s):
@@ -96,6 +97,35 @@ class T(unittest.TestCase):
             with self.assertLogs("watchdog", "INFO") as c: n.send("hi")
         finally: W.requests.post = real
         self.assertNotIn("SECRET", "\n".join(c.output))
+    def lose(self, w, tick, times=2):       # the live comes and goes
+        for _ in range(times): tick(1); w.yt = lambda _: ("offline", None); tick(3); w.yt = lambda _: ("live", "vid%08d" % len(w.drops)) if w.obs.stream else ("offline", None)
+    def test_second_drop_starts_a_hold(self):
+        w, obs, n, tick = make(["live"] * 99); self.lose(w, tick)
+        self.assertEqual(obs.actions, [("stream", 300), "off"]); self.assertIn("20.0 Mbit/s", n.msgs[-1])
+        tick(140); self.assertEqual(len(obs.actions), 2)                        # 2 h 20 min: still quiet, no notification for followers
+        tick(15); self.assertEqual(obs.actions[2:], [("stream", 0)]); self.assertIn("going live", " ".join(n.msgs))
+        w.yt = lambda _: ("live", "new00000000"); tick(3); w.yt = lambda _: ("offline", None); tick(3)
+        self.assertEqual(obs.actions[3:], ["off"])                              # drops again right away: straight back to the hold
+    def test_weak_internet_extends_the_hold(self):
+        w, obs, n, tick = make(["live"] * 99); w.speed = lambda: (1.0, 0.2, 2); self.lose(w, tick); self.assertIn("too weak", n.msgs[-1])
+        tick(150 + 70); self.assertEqual(obs.actions[-1], "off"); self.assertEqual(sum("still too weak" in m for m in n.msgs), 1)     # one message, not one every 30 min
+        w.speed = lambda: (12.0, 10.0, 0); tick(31); self.assertEqual(obs.actions[-1], ("stream", 0))
+    def test_speed_test_impossible_still_goes_live(self):
+        w, obs, n, tick = make(["live"] * 99); w.speed = lambda: None; self.lose(w, tick); tick(152); self.assertEqual(obs.actions[-1], ("stream", 0))
+    def test_start_by_hand_ends_the_hold(self):
+        w, obs, n, tick = make(["live"] * 99); self.lose(w, tick); tick(10); obs.stream = True; tick(2)
+        self.assertEqual(w.hold_until, 0); self.assertTrue(any("by hand" in m for m in n.msgs)); self.assertEqual(obs.actions[-1], "off")
+    def test_two_drops_far_apart_no_hold(self):
+        w, obs, n, tick = make([]); self.lose(w, tick, 1); tick(200); self.lose(w, tick, 1); self.assertEqual(obs.actions, [("stream", 300)] * 2)
+    def test_failed_tries_are_not_drops(self):
+        w, obs, n, tick = make(["live"] + ["offline"] * 60); tick(40); self.assertEqual(len(w.drops), 1); self.assertNotIn("off", obs.actions)
+    def test_hold_survives_a_restart(self):
+        import tempfile, os
+        f = os.path.join(tempfile.mkdtemp(), "s.json"); w, obs, n, tick = make(["live"] * 99); w.state_file = f; self.lose(w, tick)
+        w2 = W.Watchdog(W.load_config(None), obs, n, clock=w.clock, state_file=f); self.assertEqual((w2.hold_until, w2.drops), (w.hold_until, w.drops)); self.assertGreater(w2.hold_until, 0)
+    def test_needed_speed_follows_obs(self):
+        w, obs, n, tick = make(["live"] * 99); obs.status = lambda: W.ObsStatus(True, True, False, int(w.clock() * 4e6 / 8)); tick(4)
+        self.assertAlmostEqual(w.bitrate, 4.0, 1); self.assertTrue(w._internet()[0]); w.speed = lambda: (5.0, 4.5, 0); self.assertFalse(w._internet()[0])
     def test_parse_pages(self):
         live = '<link rel="canonical" href="https://www.youtube.com/watch?v=JtWHMOn-n-c">..."isLiveNow":true...'
         up = '<link rel="canonical" href="https://www.youtube.com/watch?v=AAAAAAAAAAA">"isUpcoming":true'

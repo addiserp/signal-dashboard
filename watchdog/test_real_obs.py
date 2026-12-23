@@ -17,13 +17,14 @@ cfg = W.load_config(None); cfg.set("obs", "password", "test1234"); cfg.set("obs"
 o = W.Obs(cfg); bad = 0
 def ok(n, c, x=""):
     global bad; print(("ok   " if c else "FAIL ") + n, x, flush=True); bad += not c
+up = W.upload_test(samples=3, pause=1); ok("upload speed test works", bool(up) and up[0] > 1, str(up))
 def events(): return [(m[1], m[2]) for m in re.finditer(r"\d{4}/\d\d/\d\d (\d\d:\d\d:\d\d) INF \[RTMP\].*?(is publishing|closed)", open("media.log").read())]
 sec = lambda t: sum(int(a) * b for a, b in zip(t.split(":"), (3600, 60, 1)))
 ok("OBS opens and streams", o.open_obs(), str(o.status())); time.sleep(8)
 cl = o._client(); scene = cl.get_scene_list().current_program_scene_name
 try: cl.create_input(scene, "Live screen", "browser_source", {"url": "about:blank", "width": 320, "height": 180}, True); has = True
 except Exception as e: has = False; print("browser source:", e)
-cl.disconnect(); ok("browser source added", has); time.sleep(3); s1 = o.status(); time.sleep(3); s2 = o.status(); ok("data is flowing", s2.bytes > s1.bytes, f"{s1.bytes} -> {s2.bytes}")
+print("input kinds:", [k for k in cl.get_input_kind_list(True).input_kinds if "browser" in k]); cl.disconnect(); ok("browser source added", has); time.sleep(3); s1 = o.status(); time.sleep(3); s2 = o.status(); ok("data is flowing", s2.bytes > s1.bytes, f"{s1.bytes} -> {s2.bytes}")
 class H(logging.Handler):
     def __init__(self): super().__init__(); self.t = []
     def emit(self, r): self.t.append(r.getMessage())
