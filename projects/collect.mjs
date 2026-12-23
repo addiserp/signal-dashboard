@@ -1,9 +1,9 @@
 // Research deck: new and existing AI / quantum crypto projects, rated by safety checks. Runs daily on GitHub, writes docs/research.json.
 // Sources: Binance Alpha token list, CoinGecko (categories, project pages), news feeds of trusted publishers. No predictions: a check is passed, failed or unknown.
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
-const OUT = "docs/research.json", DAY = 864e5, NEW_DAYS = 180, now = Date.now(), t0 = Date.now(), LIMIT = 17 * 60e3;
+const OUT = "docs/research.json", DAY = 864e5, NEW_DAYS = 180, now = Date.now(), t0 = Date.now(), LIMIT = 28 * 60e3, CACHE = "projects/cache.json";
 const wait = (ms) => new Promise((r) => setTimeout(r, ms)), late = () => Date.now() - t0 > LIMIT;
-const prev = existsSync(OUT) ? JSON.parse(readFileSync(OUT, "utf8")) : {}, notes = JSON.parse(readFileSync("projects/notes.json", "utf8")), seen = prev.seen || {}, warn = [];
+const prev = existsSync(OUT) ? JSON.parse(readFileSync(OUT, "utf8")) : {}, notes = JSON.parse(readFileSync("projects/notes.json", "utf8")), cache = existsSync(CACHE) ? JSON.parse(readFileSync(CACHE, "utf8")) : { seen: prev.seen || {}, pages: {} }, seen = cache.seen, pages = cache.pages, warn = [];
 async function get(u, { json = true, tries = 5, gap = 2000 } = {}) {
   for (let a = 1; ; a++) {
     let st = 0;
@@ -12,7 +12,7 @@ async function get(u, { json = true, tries = 5, gap = 2000 } = {}) {
     await wait(st === 429 ? 25000 : gap * a);
   }
 }
-let last = 0; const cg = async (p, o) => { await wait(Math.max(0, last + 6500 - Date.now())); try { return await get("https://api.coingecko.com/api/v3/" + p, o); } finally { last = Date.now(); } };
+let last = 0; const cg = async (p, o) => { await wait(Math.max(0, last + 7500 - Date.now())); try { return await get("https://api.coingecko.com/api/v3/" + p, o); } finally { last = Date.now(); } };
 const N = (x) => { const v = parseFloat(x); return isFinite(v) ? v : null; }, sig = (x) => x == null ? null : +Number(x).toPrecision(5);
 const url = (u) => /^https:\/\/[^\s"'<>]+$/.test(u || "") ? u : null;
 
@@ -35,9 +35,10 @@ for (const c of Object.values(coins)) if (!P[c.id] && !MEME.test(c.name) && !/br
 for (const o of Object.values(P)) { const c = coins[o.id]; Object.assign(o, { sym: c.symbol.toUpperCase(), name: c.name, themes: c.themes, price: c.current_price, ch7: c.price_change_percentage_7d_in_currency, ch30: c.price_change_percentage_30d_in_currency, mc: c.market_cap || null, fdv: c.fully_diluted_valuation || null, vol: c.total_volume, high: c.ath, rank: c.market_cap_rank }); }
 
 // ---------- 2. how old is each project? (first price CoinGecko has; asked once, then remembered) ----------
-const needAge = Object.values(P).filter((o) => !seen[o.id] && o.vol >= 100e3 && o.mc >= 1e6 && !(o.rank && o.rank <= 150)).sort((a, b) => b.themes.includes("Quantum") - a.themes.includes("Quantum") || b.vol - a.vol);
+const fresh = (o) => o.listed && now - o.listed <= NEW_DAYS * DAY ? 1 : 0;      // new on Binance Alpha: ask these first
+const needAge = Object.values(P).filter((o) => !seen[o.id] && o.vol >= 100e3 && o.mc >= 1e6 && !(o.rank && o.rank <= 150)).sort((a, b) => fresh(b) - fresh(a) || b.themes.includes("Quantum") - a.themes.includes("Quantum") || b.vol - a.vol);
 let asked = 0;
-for (const o of needAge.slice(0, +(process.env.AGES || 45))) { if (Date.now() - t0 > LIMIT * 0.5) break; try { const x = await cg(`coins/${o.id}/market_chart?vs_currency=usd&days=365&interval=daily`, { tries: 2 }); if (x && x.prices && x.prices.length) { const f = x.prices[0][0]; seen[o.id] = now - f > 360 * DAY ? 1 : f; asked++; } } catch (e) { warn.push("age " + o.id); } }
+for (const o of needAge.slice(0, +(process.env.AGES || 90))) { if (Date.now() - t0 > LIMIT * 0.5) break; try { const x = await cg(`coins/${o.id}/market_chart?vs_currency=usd&days=365&interval=daily`, { tries: 2 }); if (x && x.prices && x.prices.length) { const f = x.prices[0][0]; seen[o.id] = now - f > 360 * DAY ? 1 : f; asked++; } } catch (e) { warn.push("age " + o.id); } }
 for (const o of Object.values(P)) { const s = seen[o.id]; o.first = s ? (s === 1 ? 1 : s) : o.rank && o.rank <= 150 && !o.listed ? 1 : null; if (o.first && o.listed) o.first = Math.min(o.first, o.listed); else if (!o.first && o.listed && now - o.listed > NEW_DAYS * DAY) o.first = 1; }
 const all = Object.values(P).filter((o) => o.price > 0 && o.first), isNew = (o) => now - o.first <= NEW_DAYS * DAY;
 
@@ -58,7 +59,7 @@ news = uniq(news.filter((n) => AIQ.test(n.title) && CR.test(n.title)).sort((a, b
 // ---------- 4. the checks ----------
 function rate(o) {
   const k = o.d || {}, C = [
-    ["sell", "Easy to sell", o.alpha && o.liq != null && o.vol < 5e6 ? o.liq >= 5e5 : o.vol >= 5e5, o.alpha && o.liq != null ? `$${(o.liq / 1e6).toFixed(2)}M in the trading pool` : `$${(o.vol / 1e6).toFixed(2)}M traded a day`],
+    ["sell", "Easy to sell", o.alpha && o.liq != null && o.vol < 5e6 ? o.liq >= 5e5 : o.vol >= 5e5, o.alpha && o.liq != null && o.vol < 5e6 ? `$${(o.liq / 1e6).toFixed(2)}M in the trading pool` : `$${(o.vol / 1e6).toFixed(2)}M traded a day`],
     ["volume", "Normal trading", o.mc && o.vol ? o.vol >= 25e4 && o.vol <= o.mc : null, o.mc ? `daily volume is ${(o.vol / o.mc * 100).toFixed(0)}% of its value` : ""],
     ["unlocked", "Few locked coins", o.mc && o.fdv ? o.mc / o.fdv >= 0.3 : null, o.mc && o.fdv ? `${Math.min(100, o.mc / o.fdv * 100).toFixed(0)}% of all coins are on the market` : ""],
     ["holders", "Many holders", o.holders != null ? o.holders >= 5000 : null, o.holders != null ? `${o.holders.toLocaleString("en-US")} wallets` : ""],
@@ -74,8 +75,9 @@ const pre = (a, n) => a.filter((o) => !o.removed && liquid(o)).sort((x, y) => y.
 const deckNew = quota(all.filter((o) => isNew(o) && o.mc >= 1e6), 24), deckOld = quota(all.filter((o) => !isNew(o) && o.mc >= 20e6), 24);
 for (const o of [...deckNew, ...deckOld]) {
   if (late()) { warn.push("ran out of time for project pages"); break; }
-  try { const x = await cg(`coins/${o.id}?localization=false&tickers=false&market_data=false&community_data=false&developer_data=true`, { tries: 3 }); if (x) { const L = x.links || {}, gh = url(((L.repos_url || {}).github || []).find(Boolean)); o.d = { ok: true, site: url((L.homepage || []).find(Boolean)), x: /^\w{1,20}$/.test(L.twitter_screen_name || "") ? L.twitter_screen_name : null, github: gh, commits: x.developer_data ? x.developer_data.commit_count_4_weeks : null, tags: (x.categories || []).filter((c) => /AI|Agent|DePIN|Quantum|Privacy|Layer|Data|Infrastructure|Robot|Compute|Zero Knowledge/i.test(c) && !/Ecosystem|Portfolio|Index|Coinbase|Binance|Launchpad|GMCI/i.test(c)).slice(0, 4) }; } } catch (e) { warn.push("page " + o.id); }
-  try { const words = o.name.replace(/\(.*?\)/g, "").trim(), esc = words.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); o.press = uniq((await gn(`"${words}" crypto`, 30)).filter((n) => TRUST.test(n.src) && new RegExp(`\\b${esc}\\b|\\$${o.sym}\\b|\\(${o.sym}\\)`, "i").test(n.title)).sort((a, b) => b.at - a.at)).slice(0, 3); } catch (e) { /* unknown */ }
+  const old = pages[o.id]; if (old && now - old.at < 4 * DAY) o.d = old.d;
+  else try { const x = await cg(`coins/${o.id}?localization=false&tickers=false&market_data=false&community_data=false&developer_data=true`, { tries: 3 }); if (x) { const L = x.links || {}, gh = url(((L.repos_url || {}).github || []).find(Boolean)); o.d = { ok: true, site: url((L.homepage || []).find(Boolean)), x: /^\w{1,20}$/.test(L.twitter_screen_name || "") ? L.twitter_screen_name : null, github: gh, commits: x.developer_data ? x.developer_data.commit_count_4_weeks : null, tags: (x.categories || []).filter((c) => /AI|Agent|DePIN|Quantum|Privacy|Layer|Data|Infrastructure|Robot|Compute|Zero Knowledge/i.test(c) && !/Ecosystem|Portfolio|Index|Coinbase|Binance|Launchpad|GMCI/i.test(c)).slice(0, 4) }; if (x) pages[o.id] = { at: now, d: o.d }; } } catch (e) { if (old) o.d = old.d; warn.push("page " + o.id); }
+  try { const words = o.name.replace(/\(.*?\)/g, "").trim(), esc = words.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); o.press = uniq((await gn(`"${words}" crypto`, 30)).filter((n) => TRUST.test(n.src) && new RegExp(`\\b${esc}\\b|\\$${o.sym}\\b|\\(${o.sym}\\)`, "i").test(n.title) && (CR.test(n.title.replace(new RegExp(esc, "i"), "")) || n.title.includes("$" + o.sym) || n.title.includes(`(${o.sym})`))).sort((a, b) => b.at - a.at)).slice(0, 3); } catch (e) { /* unknown */ }
   rate(o);
 }
 const order = (a) => a.sort((x, y) => y.score - x.score || y.vol - x.vol);
@@ -92,6 +94,7 @@ for (const id of held) if (!px[id]) { px[id] = (prev.px || {})[id] || 0; warn.pu
 
 const out = (o) => ({ id: o.id, key: o.key, sym: o.sym, name: o.name, themes: o.themes, tags: (o.d && o.d.tags) || [], chain: o.chain || null, since: o.first === 1 ? null : new Date(o.first).toISOString().slice(0, 10), alpha: o.alpha && !o.removed, price: sig(o.price), ch7: o.ch7 == null ? null : +o.ch7.toFixed(1), ch30: o.ch30 == null ? null : +o.ch30.toFixed(1), mc: Math.round(o.mc || 0), fdv: Math.round(o.fdv || 0), score: o.score, checks: o.checks, links: { site: o.d && o.d.site, x: o.d && o.d.x, github: o.d && o.d.github }, press: (o.press || []).map((n) => ({ title: n.title, link: n.link, src: n.src, at: n.at })), quantum: notes.quantum[o.id] || null });
 if (deckNew.length + deckOld.length < 8) throw new Error("too few projects: keeping the old file");
-writeFileSync(OUT, JSON.stringify({ updated: now, new: deckNew.map(out), old: deckOld.map(out), weeks, px, btc: +btc, news: news.map((n) => ({ title: n.title, link: n.link, src: n.src, at: n.at })), notes: { asOf: notes.asOf, source: notes.source, name: notes.sourceName }, seen, warn }));
+writeFileSync(OUT, JSON.stringify({ updated: now, new: deckNew.map(out), old: deckOld.map(out), weeks, px, btc: +btc, news: news.map((n) => ({ title: n.title, link: n.link, src: n.src, at: n.at })), notes: { asOf: notes.asOf, source: notes.source, name: notes.sourceName }, warn }));
+writeFileSync(CACHE, JSON.stringify(cache));
 const show = (o) => `${o.score}/8 ${o.sym.padEnd(9)} ${o.name.slice(0, 26).padEnd(26)} ${o.themes.join("+").padEnd(10)} since ${o.first === 1 ? "old" : new Date(o.first).toISOString().slice(0, 10)} mc ${(o.mc / 1e6).toFixed(1)}M vol ${(o.vol / 1e6).toFixed(2)}M liq ${o.liq ? (o.liq / 1e6).toFixed(2) : "-"} ${o.checks.map((c) => c.ok == null ? "?" : c.ok ? "+" : "-").join("")} ${(o.d && o.d.tags || []).join("/")}`;
 console.log("ages asked", asked, "of", needAge.length, "| known", Object.keys(seen).length, "| seconds", Math.round((Date.now() - t0) / 1000)); console.log("NEW"); deckNew.forEach((o) => console.log(show(o))); console.log("EXISTING"); deckOld.forEach((o) => console.log(show(o))); console.log("WEEK", JSON.stringify(weeks.at(-1))); console.log("NEWS"); news.forEach((n) => console.log(n.src, "|", new Date(n.at).toISOString().slice(0, 10), "|", n.title)); console.log("WARN", warn.join(", ") || "none", "| bytes", readFileSync(OUT).length);

@@ -6,7 +6,7 @@ on:
     - cron: "40 1 * * *"
   push:
     branches: [ research58 ]
-    paths: [ "projects/**" ]
+    paths: [ "projects/collect.mjs" ]
   workflow_dispatch:
 
 permissions:
@@ -19,7 +19,7 @@ concurrency:
 jobs:
   collect:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -29,7 +29,7 @@ jobs:
       - name: Save
         run: |
           git config user.name "research-bot" && git config user.email "research-bot@users.noreply.github.com"
-          git add docs/research.json
+          git add docs/research.json projects/cache.json
           git diff --cached --quiet && exit 0
           git commit -qm "research: AI and quantum projects $(date -u +%F)"
           for i in 1 2 3; do git pull -q --rebase origin ${{ github.ref_name }} && git push -q origin HEAD:${{ github.ref_name }} && exit 0; sleep 5; done
