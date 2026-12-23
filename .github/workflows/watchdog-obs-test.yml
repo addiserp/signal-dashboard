@@ -1,0 +1,21 @@
+name: Watchdog with a real OBS
+
+on:
+  push:
+    branches: [ watchdog2 ]
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install OBS, a virtual screen and a small RTMP server
+        run: |
+          sudo add-apt-repository -y ppa:obsproject/obs-studio > /dev/null && sudo apt-get update -q > /dev/null
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -yq obs-studio xvfb openbox dbus-x11 > /dev/null
+          pip install -q requests obsws-python
+          curl -sL https://github.com/bluenviron/mediamtx/releases/download/v1.9.3/mediamtx_v1.9.3_linux_amd64.tar.gz | tar xz mediamtx mediamtx.yml
+          obs --version
+      - run: python3 watchdog/test_real_obs.py

@@ -6,16 +6,19 @@ Every minute it checks two things:
   1. OBS: is OBS running, is it streaming, and is data still flowing? (through OBS's built-in WebSocket server)
   2. YouTube: does the channel's /live page show a live broadcast right now?
 
-A problem must be seen several checks in a row before it acts (default 3 = about 3 minutes), then it:
-  - OBS not responding / crashed        -> restarts OBS (with --startstreaming, so it goes live again)
-  - OBS running but not streaming        -> presses Start Streaming
-  - OBS streaming but YouTube not live   -> stops and restarts the stream; after 2 tries that don't help -> restarts OBS
-  - no internet                          -> waits (restarting would not help)
+A problem must be seen several checks in a row before it acts (default 3 = about 3 minutes). Then it recovers like you would by hand:
+  1. STOP the stream (and make sure it stays stopped)
+  2. WAIT 5 minutes, so YouTube really closes the old broadcast (2 minutes was too short: 8 of 762 tries worked)
+  3. wait for the internet, if it is down
+  4. REFRESH the browser sources in OBS
+  5. START the stream
+If the live isn't back: the 2nd try waits 10 minutes, and from the 3rd try on OBS itself is closed and opened again too.
 Each action can send you a Telegram message. Everything is written to watchdog.log.
 
 Run:   python3 obs_watchdog.py                 (uses watchdog.ini next to this file)
 Test:  python3 obs_watchdog.py --check-once    (one check, prints what it sees, changes nothing)
 Safe:  python3 obs_watchdog.py --dry-run       (full loop, but only logs what it WOULD do)
+Now:   python3 obs_watchdog.py --recover-now   (do the 5 steps once, right now: this interrupts the live)
 """
 import argparse
 import configparser
@@ -42,7 +45,8 @@ DEFAULTS = {
             "process_name": "obs", "start_wait_sec": "40"},
     "youtube": {"channel": "https://www.youtube.com/@addis-chart-signals", "check": "yes"},
     "check": {"interval_sec": "60", "confirm": "3", "grace_sec": "180", "stream_restarts_before_obs_restart": "2",
-              "max_obs_restarts_per_hour": "4", "youtube_reset_sec": "60"},
+              "max_obs_restarts_per_hour": "4", "youtube_reset_sec": "0",
+              "offline_wait_sec": "300", "offline_wait_max_sec": "600"},
     "telegram": {"bot_token": "", "chat_id": ""},
     "log": {"file": "watchdog.log"},
 }
@@ -150,8 +154,6 @@ class Obs:
         self.launch_cmd = cfg.get("obs", "launch_cmd")
         self.process_name = cfg.get("obs", "process_name")
         self.start_wait = cfg.getint("obs", "start_wait_sec")
-        # pause between stopping and starting, so YouTube ends the old broadcast (Auto-stop) and waits for a new one
-        self.reset = cfg.getint("check", "youtube_reset_sec")
         self.dry_run = dry_run
 
     def _client(self):
@@ -174,36 +176,105 @@ class Obs:
             return ObsStatus(False, error=f"{type(e).__name__}: {e}")
 
     def start_stream(self):
+        """Press Start Streaming and check that OBS really streams."""
         if self.dry_run:
             log.info("[dry-run] would press Start Streaming"); return True
         try:
-            cl = self._client(); cl.start_stream(); cl.disconnect(); return True
+            cl = self._client()
+            try:
+                cl.start_stream()
+            finally:
+                cl.disconnect()
         except Exception as e:
-            log.warning("Start Streaming failed: %s", e); return False
+            log.info("Start Streaming: %s", e)      # code 500 = it is already starting; the check below decides
+        for _ in range(15):
+            st = self.status()
+            if st.reachable and st.streaming:
+                log.info("OBS is streaming again"); return True
+            time.sleep(2)
+        log.warning("OBS did not start streaming"); return False
 
-    def restart_stream(self):
-        if self.dry_run:
-            log.info("[dry-run] would stop and restart the stream"); return True
+    def stop_stream(self):
+        """Press Stop Streaming and wait until OBS really stopped. False = it is stuck."""
+        for attempt in range(2):
+            try:
+                cl = self._client()
+                try:
+                    cl.stop_stream()
+                finally:
+                    cl.disconnect()
+            except Exception as e:
+                log.info("Stop Streaming: %s", e)
+            for _ in range(15):
+                time.sleep(2)
+                st = self.status()
+                if not st.reachable:
+                    return False
+                if not st.streaming:
+                    return True
+        return False
+
+    def hold_stopped(self, seconds):
+        """Keep the stream off for this long without a break. If OBS starts by itself, stop it and count again."""
+        until, again = time.time() + seconds, 0
+        while time.time() < until:
+            time.sleep(min(10, max(0.5, until - time.time())))
+            st = self.status()
+            if st.reachable and st.streaming and again < 3:
+                again += 1
+                log.info("The stream started too early — stopping it and waiting again")
+                if self.stop_stream():
+                    until = time.time() + seconds
+
+    def refresh_browsers(self):
+        """The Refresh button of every browser source (the live screen page is loaded again)."""
         try:
             cl = self._client()
             try:
-                cl.stop_stream()
-            except Exception as e:
-                log.info("Stop Streaming: %s", e)
-            for _ in range(20):                    # wait until OBS says it stopped
-                time.sleep(1)
-                try:
-                    if not cl.get_stream_status().output_active:
-                        break
-                except Exception:
-                    break
-            log.info("Stream stopped — waiting %s s so YouTube can close the old broadcast", self.reset)
-            cl.disconnect()
-            time.sleep(self.reset)
-            cl = self._client()
-            cl.start_stream(); cl.disconnect(); return True
+                names = [x["inputName"] for x in cl.get_input_list("browser_source").inputs]
+                for n in names:
+                    cl.press_input_properties_button(n, "refreshnocache")
+            finally:
+                cl.disconnect()
+            log.info("Refreshed browser sources: %s", ", ".join(names) or "none found")
+            if names:
+                time.sleep(20)          # let the page load its charts
         except Exception as e:
-            log.warning("Restarting the stream failed: %s", e); return False
+            log.info("Refreshing the browser sources: %s", e)      # not a reason to stay offline
+
+    def recover(self, wait, restart_obs=False, net=None, off_for=0):
+        """Stop -> wait -> internet -> refresh (or restart OBS) -> start. off_for: seconds the stream has already been off."""
+        if self.dry_run:
+            log.info("[dry-run] would stop the stream, wait %s s, %s and start streaming", wait, "restart OBS" if restart_obs else "refresh OBS"); return True
+        st = self.status()
+        if st.reachable and st.streaming:
+            off_for = 0
+            if self.stop_stream():
+                log.info("Step 1: stream stopped")
+            else:
+                log.info("Step 1: OBS can't stop the stream — closing OBS"); restart_obs = True
+        elif not st.reachable:
+            restart_obs = True
+        if restart_obs:
+            self.close_obs()
+        left = max(0, wait - off_for)
+        log.info("Step 2: keeping the stream off for %d s so YouTube closes the old broadcast", left)
+        if restart_obs:
+            time.sleep(left)
+        else:
+            self.hold_stopped(left)
+        waited = 0
+        while net and not net():
+            if waited % 600 == 0:
+                log.info("Step 3: no internet — waiting for it before starting")
+            time.sleep(30); waited += 30
+        if restart_obs:
+            log.info("Step 4: opening OBS again")
+            return self.open_obs()
+        log.info("Step 4: refreshing OBS")
+        self.refresh_browsers()
+        log.info("Step 5: starting the stream")
+        return self.start_stream()
 
     def running(self):
         try:
@@ -211,21 +282,19 @@ class Obs:
         except FileNotFoundError:
             return True  # no pgrep (Windows): assume yes
 
-    def restart_obs(self):
-        if self.dry_run:
-            log.info("[dry-run] would close OBS and start it again with: %s", self.launch_cmd); return True
-        if self.running():
-            log.info("Closing OBS…")
-            subprocess.run(["pkill", "-TERM", "-x", self.process_name])
-            for _ in range(15):
-                time.sleep(1)
-                if not self.running():
-                    break
-            if self.running():
-                log.info("OBS did not close — forcing it")
-                subprocess.run(["pkill", "-KILL", "-x", self.process_name]); time.sleep(2)
-            log.info("OBS closed — waiting %s s so YouTube can close the old broadcast", self.reset)
-            time.sleep(self.reset)
+    def close_obs(self):
+        if not self.running():
+            return
+        log.info("Closing OBS…")
+        subprocess.run(["pkill", "-TERM", "-x", self.process_name])
+        for _ in range(15):
+            time.sleep(1)
+            if not self.running():
+                return
+        log.info("OBS did not close — forcing it")
+        subprocess.run(["pkill", "-KILL", "-x", self.process_name]); time.sleep(2)
+
+    def open_obs(self):
         log.info("Starting OBS: %s", self.launch_cmd)
         subprocess.Popen(shlex.split(self.launch_cmd), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                          start_new_session=True, cwd=os.path.expanduser("~"))
@@ -233,11 +302,9 @@ class Obs:
         deadline = time.time() + self.start_wait + 60
         while time.time() < deadline:
             time.sleep(3)
-            st = self.status()
-            if st.reachable:
-                if not st.streaming:
-                    time.sleep(5); self.start_stream()
-                return True
+            if self.status().reachable:
+                time.sleep(8)                      # --startstreaming needs a moment
+                return self.status().streaming or self.start_stream()
         log.warning("OBS did not come back within %s s", self.start_wait + 60)
         return False
 
@@ -257,7 +324,7 @@ class Notifier:
             requests.post(f"https://api.telegram.org/bot{self.token}/sendMessage",
                           data={"chat_id": self.chat, "text": "🛠 Stream watchdog: " + text}, timeout=10)
         except requests.RequestException as e:
-            log.warning("Telegram message failed: %s", e)
+            log.warning("Telegram message failed: %s", type(e).__name__)      # the full text would put the bot token in the log
 
 
 # ------------------------------------------------------------------ the watchdog
@@ -267,7 +334,8 @@ class Counters:
     not_streaming: int = 0
     stalled: int = 0
     yt_offline: int = 0
-    stream_restarts: int = 0            # stream restarts since YouTube was last seen live
+    yt_unknown: int = 0
+    tries: int = 0                      # recoveries since YouTube was last seen live
     obs_restarts: list = field(default_factory=list)
 
 
@@ -283,6 +351,10 @@ class Watchdog:
         self.grace = cfg.getint("check", "grace_sec")
         self.max_stream_restarts = cfg.getint("check", "stream_restarts_before_obs_restart")
         self.max_obs_per_hour = cfg.getint("check", "max_obs_restarts_per_hour")
+        # an old, too short youtube_reset_sec in watchdog.ini doesn't shorten the wait
+        self.wait = max(cfg.getint("check", "offline_wait_sec"), cfg.getint("check", "youtube_reset_sec"))
+        self.wait_max = max(self.wait, cfg.getint("check", "offline_wait_max_sec"))
+        self.off_since = None        # when the stream was first seen off
         self.c = Counters()
         self.quiet_until = 0.0
         self.last_bytes = None
@@ -294,21 +366,33 @@ class Watchdog:
         self.quiet_until = self.clock() + self.grace
         log.info("Waiting %s s for %s", self.grace, why)
 
-    def _restart_obs(self, why):
+    def _recover(self, why, restart_obs=False):
         now = self.clock()
         self.c.obs_restarts = [t for t in self.c.obs_restarts if now - t < 3600]
-        if len(self.c.obs_restarts) >= self.max_obs_per_hour:
-            self.n.send(f"{why} — but OBS was already restarted {len(self.c.obs_restarts)} times in the last hour. "
-                        "Not restarting again; please check the computer.")
-            self._grace("the next try"); return
-        self.n.send(f"{why} → restarting OBS.")
-        self.c.obs_restarts.append(now)
-        ok = self.obs.restart_obs()
-        self.c = Counters(obs_restarts=self.c.obs_restarts)
-        self.last_bytes = None
+        restart_obs = restart_obs or self.c.tries >= self.max_stream_restarts
+        if restart_obs and len(self.c.obs_restarts) >= self.max_obs_per_hour:
+            if not self.obs.running():
+                self.n.send(f"{why} — but OBS was already restarted {len(self.c.obs_restarts)} times in the last hour. "
+                            "Not restarting again; please check the computer.")
+                self._grace("the next try"); return
+            restart_obs = False      # OBS is open: only stop and start the stream
+        wait = self.wait if self.c.tries == 0 else self.wait_max
+        off_for = now - self.off_since if self.off_since is not None else 0
+        what = "restart OBS" if restart_obs else "refresh OBS and start"
+        left = max(0, wait - off_for)
+        self.n.send(f"{why} → stream off for {left / 60:.0f} min, then {what} (try {self.c.tries + 1})."
+                    if left >= 30 else f"{why} → {what} (try {self.c.tries + 1}).")
+        if restart_obs:
+            self.c.obs_restarts.append(now)
+        ok = self.obs.recover(wait, restart_obs, self.net, off_for)
+        self.c = Counters(obs_restarts=self.c.obs_restarts, tries=self.c.tries + 1)
+        self.last_bytes = self.off_since = None
         if not ok:
-            self.n.send("OBS did not start again. Please check the computer.")
-        self._grace("OBS and YouTube to come back")
+            self.n.send("The stream did not start again. Please check the computer.")
+        elif self.c.tries == 3:
+            self.n.send("Still not live after 3 tries. Please open YouTube Studio → Go live and check that Auto-start is on "
+                        "and that no old broadcast is still open.")
+        self._grace("YouTube to show the live again")
 
     def step(self):
         """One check. Returns a short text of what it saw (also logged)."""
@@ -317,11 +401,14 @@ class Watchdog:
         # data must keep flowing while streaming
         stalled = False
         if st.reachable and st.streaming:
-            if self.last_bytes is not None and st.bytes <= self.last_bytes and not st.reconnecting:
+            if self.last_bytes is not None and st.bytes == self.last_bytes and not st.reconnecting:
                 stalled = True
             self.last_bytes = st.bytes
+            self.off_since = None
         else:
             self.last_bytes = None
+            if self.off_since is None:
+                self.off_since = now
 
         yt_state, vid = (None, None)
         if self.check_yt and st.reachable and st.streaming and not stalled:
@@ -343,7 +430,7 @@ class Watchdog:
         if not st.reachable:
             self.c.obs_down += 1
             if self.c.obs_down >= self.confirm:
-                self._restart_obs("OBS is not responding" if self.obs.running() else "OBS is not running")
+                self._recover("OBS is not responding" if self.obs.running() else "OBS is not running", restart_obs=True)
             return seen
         self.c.obs_down = 0
 
@@ -354,16 +441,7 @@ class Watchdog:
             if getattr(self.c, key) >= self.confirm:
                 if not self.net():
                     log.info("No internet — waiting instead of restarting"); return seen + " · no internet"
-                setattr(self.c, key, 0)
-                if stalled:
-                    self.n.send("OBS says it is streaming but no data is going out → restarting the stream.")
-                    self.obs.restart_stream()
-                else:
-                    self.n.send("OBS stopped streaming → pressing Start Streaming.")
-                    if not self.obs.start_stream():
-                        self._restart_obs("Start Streaming did not work"); return seen
-                self.c.stream_restarts += 1
-                self._grace("the stream to start")
+                self._recover("OBS says it is streaming but no data is going out" if stalled else "OBS stopped streaming")
             return seen
         self.c.not_streaming = self.c.stalled = 0
 
@@ -371,7 +449,12 @@ class Watchdog:
         if not self.check_yt:
             return seen
         if yt_state is None:
+            # can't tell. While the channel was live before, leave it alone; after a failed recovery, try again after 10 checks
+            self.c.yt_unknown += 1
+            if self.was_live is False and self.c.yt_unknown >= 10 and self.net():
+                self._recover("The live was offline and YouTube still can't be checked")
             return seen + " · YouTube not reachable, not counting"
+        self.c.yt_unknown = 0
         if yt_state == "live" and vid:
             self.last_vid = vid
         if yt_state in ("offline", "upcoming") and self.last_vid and self.yt_video:
@@ -384,31 +467,28 @@ class Watchdog:
                 self.n.send(f"YouTube is live again ✅ ({vid or 'channel live'}).")
             self.was_live = True
             self.c.yt_offline = 0
-            self.c.stream_restarts = 0
+            self.c.tries = 0
             return seen
         self.c.yt_offline += 1
         if self.c.yt_offline >= self.confirm:
             if not self.net():
                 log.info("No internet — waiting"); return seen + " · no internet"
             self.was_live = False
-            self.c.yt_offline = 0
-            if self.c.stream_restarts >= self.max_stream_restarts:
-                self._restart_obs(f"YouTube is still not live after {self.c.stream_restarts} stream restarts")
-            else:
-                self.n.send(f"OBS is streaming but YouTube shows the channel as {yt_state} → restarting the stream.")
-                self.obs.restart_stream()
-                self.c.stream_restarts += 1
-                self._grace("YouTube to show the live again")
+            self._recover(f"YouTube shows the channel as {yt_state}")
         return seen
 
     def run(self, interval):
+        log.info("Version 2: stop, wait %s s, refresh, start", self.wait)
         self.n.send(f"started — watching OBS and {self.channel}/live every {interval} s.")
         while True:
             try:
                 self.step()
             except Exception as e:  # never die
                 log.exception("check failed: %s", e)
-            self.sleep(interval)
+            # a problem was seen, or we wait for the live to come back: look every minute, whatever interval_sec says
+            busy = (self.c.obs_down or self.c.not_streaming or self.c.stalled or self.c.yt_offline or self.c.yt_unknown
+                    or self.clock() < self.quiet_until or self.was_live is False)
+            self.sleep(min(interval, 60) if busy else interval)
 
 
 def main():
@@ -416,6 +496,7 @@ def main():
     ap.add_argument("--config", default=os.path.join(HERE, "watchdog.ini"))
     ap.add_argument("--check-once", action="store_true", help="check once, print, change nothing")
     ap.add_argument("--dry-run", action="store_true", help="run the loop but only log what it would do")
+    ap.add_argument("--recover-now", action="store_true", help="stop, wait, refresh and start once, now (interrupts the live)")
     ap.add_argument("--test-telegram", action="store_true", help="send a test Telegram message and exit")
     ap.add_argument("--channel", help="override [youtube] channel, e.g. https://www.youtube.com/@addis4h")
     a = ap.parse_args()
@@ -445,7 +526,7 @@ def main():
         log.warning(log_problem)
     # obsws-python logs every connection with the password in plain text: keep it out of the screen and the log
     for name in ("obsws_python", "obsws_python.baseclient", "websocket"):
-        logging.getLogger(name).setLevel(logging.WARNING)
+        logging.getLogger(name).setLevel(logging.CRITICAL)      # errors are reported by this program in one line
 
     if not os.path.exists(a.config):
         log.warning("No config file at %s — using the defaults (copy watchdog.example.ini to watchdog.ini).", a.config)
@@ -476,6 +557,11 @@ def main():
         print(f"YouTube  : {state or 'could not reach YouTube'}{' — https://youtu.be/' + vid if vid else ''}")
         print(f"Internet : {'ok' if internet_ok() else 'NOT reachable'}")
         return 0
+
+    if a.recover_now:
+        ok = obs.recover(max(cfg.getint("check", "offline_wait_sec"), cfg.getint("check", "youtube_reset_sec")), net=internet_ok)
+        print("Done: OBS is streaming. YouTube needs 1-3 minutes to show the live." if ok else "The stream did not start; see the lines above.")
+        return 0 if ok else 1
 
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
     Watchdog(cfg, obs, n, yt_video=youtube_video_state).run(cfg.getint("check", "interval_sec"))
