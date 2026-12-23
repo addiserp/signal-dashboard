@@ -289,8 +289,8 @@
   .subnav{display:flex;gap:4px;margin:12px var(--gutter) 0;padding:3px;background:var(--panel);border:1px solid var(--line);border-radius:12px;max-width:620px}
   .subnav button{flex:1 1 0;border:0;background:transparent;color:var(--muted);font-weight:600;min-height:40px;padding:4px 8px;border-radius:9px}
   .subnav button.on{background:var(--panel2);color:var(--text);box-shadow:inset 0 0 0 1px var(--line)}
-  #homeView,#calcView,#moreView{padding:12px var(--gutter);display:grid;gap:12px;max-width:900px;margin:0 auto}
-  #homeView>*,#calcView>*,#moreView>*{min-width:0}
+  #homeView,#calcView,#moreView,#researchView{padding:12px var(--gutter);display:grid;gap:12px;max-width:900px;margin:0 auto}
+  #homeView>*,#calcView>*,#moreView>*,#researchView>*{min-width:0}
   #moversView{padding-top:12px} #moversView .mover{height:calc(100vh - 250px);min-height:460px}
   .rt-bar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:12px var(--gutter) 0}
   .symtabs{border-top:0}
@@ -357,8 +357,16 @@
   .wz-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:16px} .wz-fields label{display:flex;flex-direction:column;gap:5px;color:var(--muted);font-size:13px} .wz-fields input{width:100%;min-height:48px;font-size:17px;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:8px 12px;color-scheme:dark}
   .wz-note{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-size:14px;line-height:1.5} .wz-err{color:#f87171;font-weight:600;min-height:20px}
   body.wz-open{overflow:hidden}
+  .rs-p{border:1px solid var(--line);border-radius:12px;background:var(--panel)} .rs-p>summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 12px;padding:12px 14px} .rs-p>summary::-webkit-details-marker{display:none}
+  .rs-p .n{font-weight:700;font-size:16px;overflow-wrap:anywhere} .rs-p .n small{color:var(--muted);font-weight:400;font-size:13px;margin-left:5px} .rs-p .sc{font-weight:700;text-align:right;white-space:nowrap} .rs-p .d{color:var(--muted);font-size:13px;line-height:1.45} .rs-p .r{text-align:right;font-size:13px;white-space:nowrap}
+  .rs-dots{grid-column:1/-1;display:flex;gap:4px;margin-top:5px} .rs-dots i{height:5px;flex:1;border-radius:3px;background:var(--line)} .rs-dots i.y{background:#22c55e} .rs-dots i.n0{background:#7f1d1d}
+  .rs-b{border-top:1px solid var(--line);padding:10px 14px 14px;display:grid;gap:10px} .rs-b ul{list-style:none;margin:0;padding:0;display:grid;gap:7px;font-size:14px} .rs-b li{display:grid;grid-template-columns:20px minmax(0,1fr);line-height:1.4} .rs-b li small{color:var(--muted);display:block;font-size:12.5px}
+  .rs-l{display:flex;flex-wrap:wrap;gap:8px} .rs-l a{display:inline-flex;align-items:center;min-height:42px;padding:4px 13px;border:1px solid var(--line);border-radius:9px;color:var(--text);text-decoration:none;font-weight:600;font-size:14px}
+  .rs-w{padding:12px 14px;display:grid;gap:12px} .rs-w h3{margin:0;font-size:17px} .rs-w .five{display:grid;gap:0} .rs-w .five div{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)} .rs-w .five div:last-child{border:0} .rs-w .five small{color:var(--muted)}
+  .rs-warn{border-left:3px solid #f59e0b;padding:2px 0 2px 12px;font-size:14px;line-height:1.5} .rs-buy{display:flex;flex-wrap:wrap;gap:8px;align-items:end} .rs-buy label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)} .rs-buy input{width:110px;min-height:44px;font-size:16px;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px 10px} .rs-buy button{min-height:44px;font-weight:600}
+  .rs-n{display:block;padding:11px 14px;border-top:1px solid var(--line);color:var(--text);text-decoration:none;line-height:1.4} .rs-n small{display:block;color:var(--muted);margin-top:2px}
   .views svg,.tabbar svg{fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
-  body.live>.tape,body.live>.subnav,body.live>.tabbar,body.live #homeView,body.live #calcView,body.live #moversView,body.live #moreView,body.live #gradeView,body.live #wiz{display:none!important}
+  body.live>.tape,body.live>.subnav,body.live>.tabbar,body.live #homeView,body.live #calcView,body.live #moversView,body.live #moreView,body.live #gradeView,body.live #researchView,body.live #wiz{display:none!important}
   /* ---------- LIVE MODE (?live=1) ---------- */
   #liveRoot{display:none}
   body.live{overflow:hidden;background:#0b0f16}
@@ -885,6 +893,24 @@
   </section>
 </div>
 
+<div id="researchView" hidden>
+  <section class="tv-card">
+    <div class="card-title">AI and quantum projects <small id="rsWhen"></small></div>
+    <div id="rsPlan"><div class="msg">Loading the research…</div></div>
+  </section>
+  <div class="chips" id="rsTheme"><button type="button" data-t="" class="on">All</button><button type="button" data-t="AI">AI</button><button type="button" data-t="Quantum">Quantum</button></div>
+  <div class="hm-h">New projects <small>trading for less than 6 months</small></div>
+  <div class="hm-list" id="rsNew"></div>
+  <div class="hm-h">Existing projects <small>older than 6 months, worth over $20M</small></div>
+  <div class="hm-list" id="rsOld"></div>
+  <section class="tv-card"><div class="card-title">News and reports <small>trusted publishers only</small></div><div id="rsNews"></div></section>
+  <section class="tv-card">
+    <div class="card-title">How projects are checked</div>
+    <div class="msg">Each project gets 8 simple checks: easy to sell, normal trading, few locked coins, many holders, active public code, official website and X, price has held up, and trusted news in the last 30 days. "Unknown" doesn't count as passed.<br><br><b>The checks help you avoid the weakest projects. They don't tell you which price will rise.</b><br><br><b>Sources:</b> Binance Alpha (list, pools, holders), CoinGecko (themes, value, code), Binance Research, Bloomberg headlines, Reuters, CoinDesk, The Block, Decrypt, Cointelegraph and other known publishers. X doesn't let apps read posts for free, so each project links to its official account instead. Anyone can post anything there, so check it against the project's website.</div>
+  </section>
+  <div class="msg">For information only, not financial advice. New tokens can lose all their value, and some become impossible to sell.</div>
+</div>
+
 <div id="moversView" hidden>
 <section class="movers">
   <div class="tabs" id="moverTabs">
@@ -944,7 +970,7 @@
     <div class="card-title">Risk notice and privacy</div>
     <div class="msg"><b>Risk.</b> Addis 4H is an information and education tool. It is not financial advice and it does not place trades. Trading with leverage can lose all your money. Check that trading is allowed where you live.<br><br><b>Privacy.</b> There is no account. Your symbols, account size and settings stay on this device. Prices, charts and market data load from other services (Binance, TradingView, Alternative.me, DefiLlama and GitHub), which can see your internet address like any website does.</div>
   </section>
-  <div class="msg">Addis 4H · version 58 · Charts never lie</div>
+  <div class="msg">Addis 4H · version 59 · Charts never lie</div>
 </div>
 
 <nav class="tabbar" id="tabbar" aria-label="Main menu"></nav>
@@ -1198,6 +1224,7 @@ function stamp(){
 let left = REFRESH_SEC;
 function refresh(){
   if (view === "home") { a4BookLoad(50e3); stamp(); left = REFRESH_SEC; return; }
+  if (view === "research") { rsLoad(); stamp(); left = REFRESH_SEC; return; }
   if (view === "bt" || view === "more" || view === "movers") { stamp(); left = REFRESH_SEC; return; }   // backtests only run when you tap Run
   if (view === "grade") { grLoad(); stamp(); left = REFRESH_SEC; return; }
   if (view !== "signals") { tlLoad(); stamp(); left = REFRESH_SEC; return; }
@@ -1896,9 +1923,9 @@ const NAV = [
   { id: "signals", label: "Signals", views: [["home", "Signals"]], icon: '<path d="M12 20v-7M7.5 16.5a6.5 6.5 0 1 1 9 0M4.5 19.5a10.5 10.5 0 1 1 15 0"/><circle cx="12" cy="11.5" r="1.4"/>' },
   { id: "chart", label: "Chart", views: [["bos", "Chart"]], icon: '<path d="M7 4v3m0 8v4M17 5v2m0 7v5"/><rect x="4.8" y="7" width="4.4" height="8" rx="1"/><rect x="14.8" y="7" width="4.4" height="7" rx="1"/>' },
   { id: "tools", label: "Tools", views: [["calc", "Calculator"], ["bt", "Backtest"]], icon: '<rect x="5" y="3" width="14" height="18" rx="2.5"/><path d="M8.5 7.5h7M8.5 12h.01M12 12h.01M15.5 12h.01M8.5 16.5h.01M12 16.5h.01M15.5 16.5h.01"/>' },
-  { id: "market", label: "Market", views: [["grade", "Grade"], ["movers", "Movers & news"], ["signals", "Ratings"]], icon: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.6 6 3.6 9s-.6 6-3.6 9c-3-3-3.6-6-3.6-9S9 6 12 3z"/>' },
+  { id: "market", label: "Market", views: [["grade", "Grade"], ["research", "Research"], ["movers", "Movers"], ["signals", "Ratings"]], icon: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.6 6 3.6 9s-.6 6-3.6 9c-3-3-3.6-6-3.6-9S9 6 12 3z"/>' },
   { id: "more", label: "More", views: [["more", "More"]], icon: '<path d="M4 7h16M4 12h16M4 17h16"/>' }];
-const VIEW_EL = { home: "homeView", bos: "bosView", calc: "calcView", bt: "btView", grade: "gradeView", movers: "moversView", signals: "signalsView", more: "moreView" };
+const VIEW_EL = { home: "homeView", bos: "bosView", calc: "calcView", bt: "btView", grade: "gradeView", research: "researchView", movers: "moversView", signals: "signalsView", more: "moreView" };
 const navOf = (v) => NAV.find((g) => g.views.some((x) => x[0] === v));
 const navLast = {};       // the section you used last in Tools and Market
 for (const id of ["views", "tabbar"]) {
@@ -1934,6 +1961,7 @@ function setView(v, fromBack) {
   if (v === "home") { homeRender(); a4BookLoad(50e3); }
   else if (v === "bt") { btBuildChips(); btShowSaved(); }
   else if (v === "grade") grLoad();
+  else if (v === "research") rsLoad();
   else if (v === "bos" || v === "calc") { tlBuildChips(); if (!tlData) tlLoad(); else renderActive(); }
   else if (v === "movers") lazyMover();
   else if (v === "more") ntRender();
@@ -5254,6 +5282,63 @@ function grChart() {
 setTimeout(renderTape, 2500);   // macro ticker after the main widgets
 setView(view);
 window.appStarted = true;
+
+// ================= Research: AI and quantum projects (docs/research.json, made once a day by projects/collect.mjs) =================
+const rs = { data: null, at: 0, busy: false, theme: load("tvdash.rsTheme", "") };
+const hx = (x) => String(x == null ? "" : x).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));      // names and headlines come from outside
+const safeUrl = (u) => /^https:\/\/[^\s"'<>]+$/.test(u || "") ? u : "";
+const usdShort = (x) => !x ? "unknown" : x >= 1e9 ? `$${(x / 1e9).toFixed(1)}B` : x >= 1e6 ? `$${(x / 1e6).toFixed(x < 1e7 ? 1 : 0)}M` : `$${Math.round(x / 1e3)}K`;
+const usdPrice = (x) => x == null ? "–" : "$" + (x >= 1 ? x.toLocaleString("en-US", { maximumFractionDigits: 2 }) : x >= 1e-6 ? (+Number(x).toPrecision(3)).toFixed(12).replace(/0+$/, "") : Number(x).toExponential(2));
+const rsPct = (x, d = 0) => x == null ? "–" : `<b class="${x >= 0 ? "up" : "dn"}">${x >= 0 ? "+" : ""}${x.toFixed(d)}%</b>`;
+const rsLink = (u, t) => safeUrl(u) ? `<a href="${hx(u)}" target="_blank" rel="noopener noreferrer">${t}</a>` : "";
+async function rsLoad() {
+  if (rs.data) rsRender();
+  if (rs.busy || Date.now() - rs.at < 600e3) return;
+  rs.busy = true;
+  const d = await grServerFile("research.json"); rs.busy = false;
+  if (d && d.new && d.old) { rs.data = d; rs.at = Date.now(); rsRender(); }
+  else if (!rs.data) document.getElementById("rsPlan").innerHTML = `<div class="msg err">Couldn't load the research. Check your connection and tap refresh.</div>`;
+}
+function rsCard(o) {
+  const L = o.links || {}, open = rs.open === o.id;
+  return `<details class="rs-p" data-id="${hx(o.id)}" ${open ? "open" : ""}><summary><span class="n">${hx(o.name)}<small>${hx(o.sym)}</small></span><span class="sc">${o.score} of 8</span>
+    <span class="d">${o.themes.map(hx).join(" + ")}${o.since ? ` · since ${new Date(o.since).toLocaleDateString([], { day: "numeric", month: "short", year: "numeric" })}` : ""} · worth ${usdShort(o.mc)}</span><span class="r">${usdPrice(o.price)} ${rsPct(o.ch7)} <span class="neutral">7d</span></span>
+    <span class="rs-dots">${o.checks.map((c) => `<i class="${c.ok ? "y" : c.ok === false ? "n0" : ""}"></i>`).join("")}</span></summary>
+    <div class="rs-b">${o.quantum ? `<div class="msg" style="margin:0;padding:0"><b>Quantum:</b> ${hx(o.quantum)} <span class="neutral">(${rsLink(rs.data.notes.source, hx(rs.data.notes.name)).replace("<a ", '<a style="color:inherit" ')}, ${hx(rs.data.notes.asOf)})</span></div>` : ""}
+    <ul>${o.checks.map((c) => `<li><span class="${c.ok ? "up" : c.ok === false ? "dn" : "neutral"}">${c.ok ? "✓" : c.ok === false ? "✗" : "?"}</span><span>${hx(c.t)}<small>${c.ok == null ? "unknown" : hx(c.why)}</small></span></li>`).join("")}</ul>
+    ${o.press && o.press.length ? `<div>${o.press.map((n) => `<a class="rs-n" style="padding:8px 0" href="${hx(safeUrl(n.link))}" target="_blank" rel="noopener noreferrer">${hx(n.title)}<small>${hx(n.src)}</small></a>`).join("")}</div>` : ""}
+    <div class="rs-l">${rsLink(L.site, "Website")}${L.x ? rsLink("https://x.com/" + L.x, "X @" + hx(L.x)) : ""}${rsLink(L.github, "Code")}${rsLink("https://www.coingecko.com/en/coins/" + o.id, "CoinGecko")}</div></div></details>`;
+}
+const rsWorth = (w, amount, px) => w.picks.reduce((a, p) => a + (px[p.id] != null && p.price ? amount / w.picks.length * px[p.id] / p.price : 0), 0);
+function rsRender() {
+  if (view !== "research") return;
+  const d = rs.data, $ = (id) => document.getElementById(id), f = (o) => !rs.theme || o.themes.includes(rs.theme);
+  $("rsWhen").textContent = `updated ${hmAgo(d.updated / 1000)}${Date.now() - d.updated > 2.5 * 864e5 ? ", older than usual" : ""}`;
+  document.querySelectorAll("#rsTheme button").forEach((b) => { b.classList.toggle("on", b.dataset.t === rs.theme); b.onclick = () => { rs.theme = b.dataset.t; save("tvdash.rsTheme", rs.theme); rsRender(); }; });
+  const none = '<div class="msg">No project here passes the minimum size and trading today.</div>';
+  $("rsNew").innerHTML = d.new.filter(f).map(rsCard).join("") || none; $("rsOld").innerHTML = d.old.filter(f).map(rsCard).join("") || none;
+  document.querySelectorAll("#researchView .rs-p").forEach((e) => e.ontoggle = () => { if (e.open) rs.open = e.dataset.id; else if (rs.open === e.dataset.id) rs.open = null; });
+  $("rsNews").innerHTML = d.news.map((n) => `<a class="rs-n" href="${hx(safeUrl(n.link))}" target="_blank" rel="noopener noreferrer">${hx(n.title)}<small>${hx(n.src)} · ${new Date(n.at).toLocaleDateString([], { day: "numeric", month: "short" })}</small></a>`).join("");
+  // the weekly five, the public record, and your own log
+  const W = d.weeks || [], w = W[W.length - 1], mine = load("tvdash.rsBuys", []), day = (t) => new Date(t).toLocaleDateString([], { day: "numeric", month: "short" });
+  const paid = W.length * 5, worth = W.reduce((a, x) => a + rsWorth(x, 5, d.px), 0), btc = W.reduce((a, x) => a + 5 * d.btc / x.btc, 0);
+  const myPaid = mine.reduce((a, x) => a + x.amount, 0), myWorth = mine.reduce((a, x) => a + rsWorth(x, x.amount, d.px), 0);
+  const row = (n, p, v) => `<tr><td>${n}</td><td>$${p.toFixed(2)}</td><td>$${v.toFixed(2)}</td><td>${rsPct((v / p - 1) * 100, 1)}</td></tr>`;
+  const amt = $("rsAmt") ? $("rsAmt").value : load("tvdash.rsAmount", 5);
+  $("rsPlan").innerHTML = `<div class="rs-w">
+    <div class="rs-warn"><b>Know this first.</b> We tested buying 5 new AI and quantum tokens every week on Binance Alpha since June 2025. $265 became $181. Six months after buying, the middle token had lost 60%, and only about 1 in 6 was up. Use only money you can lose completely.</div>
+    ${w ? `<div><h3>This week's ${w.picks.length}</h3><span class="neutral">New projects with the most checks passed, chosen ${day(w.at)}. Not a prediction.</span></div>
+    <div class="five">${w.picks.map((p) => `<div><span><b>${hx(p.name)}</b> <small>${hx(p.sym)} · ${p.score} of 8</small></span><span>${usdPrice(d.px[p.id])} ${rsPct(p.price && d.px[p.id] != null ? (d.px[p.id] / p.price - 1) * 100 : null, 1)}</span></div>`).join("")}</div>
+    ${w.picks.length < 5 ? `<div class="msg" style="margin:0;padding:0">Only ${w.picks.length} new project${w.picks.length === 1 ? "" : "s"} passed the minimum this week. We don't fill the list with weaker ones.</div>` : ""}
+    <div class="rs-buy"><label>Total this week ($)<input type="number" inputmode="decimal" min="0.5" step="0.5" id="rsAmt" value="${+amt || 5}"></label><button type="button" id="rsBuy">Save as bought</button>${mine.length ? '<button type="button" id="rsUndo">Remove last</button>' : ""}</div>
+    <small class="neutral">This only records a purchase you made yourself, split equally. The app never buys anything. Exchanges may have a higher minimum order.</small>` : `<div class="msg" style="margin:0;padding:0">The first weekly list isn't ready yet.</div>`}
+    ${W.length || mine.length ? `<table class="tt"><thead><tr><th></th><th>Paid</th><th>Worth</th><th>Result</th></tr></thead><tbody>${W.length ? row(`Public test, ${W.length} week${W.length === 1 ? "" : "s"} × $5`, paid, worth) + row("Same money in BTC", paid, btc) : ""}${mine.length ? row(`My purchases (${mine.length})`, myPaid, myWorth) : ""}</tbody></table><small class="neutral">Before fees. Prices from ${hmAgo(d.updated / 1000)}.</small>` : ""}</div>`;
+  if ($("rsBuy")) $("rsBuy").onclick = () => {
+    const a = parseFloat($("rsAmt").value); if (!(a > 0)) { $("rsAmt").focus(); return; }
+    save("tvdash.rsAmount", a); mine.push({ week: w.week, at: Date.now(), amount: a, picks: w.picks.filter((p) => d.px[p.id] > 0).map((p) => ({ id: p.id, sym: p.sym, price: d.px[p.id] })) }); save("tvdash.rsBuys", mine); rsRender();
+  };
+  if ($("rsUndo")) $("rsUndo").onclick = () => { mine.pop(); save("tvdash.rsBuys", mine); rsRender(); };
+}
 
 // ================= Setup: risk notice + preferences (first start, and More -> My preferences) =================
 // every symbol below has Binance candles (checked 22 Dec 2026); tv = the same market for the TradingView ratings
