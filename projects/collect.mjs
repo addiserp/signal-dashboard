@@ -47,7 +47,7 @@ for (const o of Object.values(P)) {
 const all = Object.values(P).filter((o) => o.price > 0 && o.first), isNew = (o) => now - o.first <= NEW_DAYS * DAY;
 
 // ---------- 3. trusted news ----------
-const TRUST = /^(Bloomberg|Bloomberg\.com|Reuters|CNBC|Financial Times|The Wall Street Journal|WSJ|Forbes|Fortune|CoinDesk|The Block|Decrypt|Cointelegraph|Blockworks|DL News|The Defiant|Bitcoin Magazine|Binance|Coinbase|MIT Technology Review|Ars Technica|The Verge|TechCrunch|WIRED|Wired)$/i;
+const TRUST = /^(Bloomberg|Bloomberg\.com|Reuters|CNBC|Financial Times|The Wall Street Journal|WSJ|Forbes|Fortune|CoinDesk|The Block|Decrypt|Cointelegraph|Blockworks|DL News|The Defiant|Bitcoin Magazine|MIT Technology Review|Ars Technica|The Verge|TechCrunch|WIRED|Wired)$/i;
 const un = (s) => (s || "").replace(/<!\[CDATA\[|\]\]>/g, "").replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").replace(/&#0?39;|&apos;|&#8217;|&rsquo;/g, "'").replace(/&quot;|&#822[01];/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/\s+/g, " ").trim();
 const rss = (t, src) => (t.match(/<item[\s>][\s\S]*?<\/item>/g) || []).map((x) => { const g = (k) => un((x.match(new RegExp(`<${k}[^>]*>([\\s\\S]*?)</${k}>`)) || [])[1]); let title = g("title"); const from = src || g("source"); if (!src && from) title = title.replace(new RegExp(`\\s+-\\s+${from.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`), ""); return { title: title.slice(0, 180), link: url(g("link")), at: Date.parse(g("pubDate")) || 0, src: from }; }).filter((n) => n.link && n.title && n.at > now - 45 * DAY && n.at < now + DAY);
 const feed = async (u, src) => { try { return rss(await get(u, { json: false, tries: 3 }), src); } catch (e) { warn.push("feed " + (src || "news search")); return []; } };
