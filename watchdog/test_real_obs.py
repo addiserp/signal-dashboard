@@ -6,7 +6,7 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s  %(message)s", datef
 for n in ("obsws_python", "websocket"): logging.getLogger(n).setLevel(logging.CRITICAL)
 C = os.path.expanduser("~/.config/obs-studio"); P = C + "/basic/profiles/Test"; os.makedirs(P, exist_ok=True); os.makedirs(C + "/basic/scenes", exist_ok=True); os.makedirs(C + "/plugin_config/obs-websocket", exist_ok=True)
 w = lambda f, t: open(f, "w").write(t)
-ini = "[General]\nFirstRun=true\nLastVersion=520093697\nInfoIncrement=99\nEnableAutoUpdates=false\n[Basic]\nProfile=Test\nProfileDir=Test\nSceneCollection=Test\nSceneCollectionFile=Test\n[BasicWindow]\nWarnBeforeStoppingStream=false\n"
+ini = "[General]\nFirstRun=true\nLastVersion=520093697\nInfoIncrement=99\nEnableAutoUpdates=false\nBrowserHWAccel=false\n[Basic]\nProfile=Test\nProfileDir=Test\nSceneCollection=Test\nSceneCollectionFile=Test\n[BasicWindow]\nWarnBeforeStoppingStream=false\n"
 w(C + "/global.ini", ini); w(C + "/user.ini", ini)
 w(P + "/basic.ini", "[General]\nName=Test\n[Output]\nMode=Simple\nReconnect=true\n[SimpleOutput]\nVBitrate=800\nStreamEncoder=x264\n[Video]\nBaseCX=640\nBaseCY=360\nOutputCX=640\nOutputCY=360\nFPSCommon=10\n")
 w(P + "/service.json", json.dumps({"type": "rtmp_custom", "settings": {"server": "rtmp://127.0.0.1/live", "key": "test"}}))

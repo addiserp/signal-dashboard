@@ -8,7 +8,7 @@ on:
 jobs:
   test:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
       - name: Install OBS, a virtual screen and a small RTMP server
@@ -17,5 +17,9 @@ jobs:
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -yq obs-studio xvfb openbox dbus-x11 > /dev/null
           pip install -q requests obsws-python
           curl -sL https://github.com/bluenviron/mediamtx/releases/download/v1.9.3/mediamtx_v1.9.3_linux_amd64.tar.gz | tar xz mediamtx mediamtx.yml
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+          sudo mkdir -p /run/dbus && sudo dbus-daemon --system --fork || true
           obs --version
-      - run: python3 watchdog/test_real_obs.py
+      - run: dbus-run-session -- python3 watchdog/test_real_obs.py
+      - if: always()
+        run: tail -25 "$(ls -t ~/.config/obs-studio/logs/* | head -1)"
