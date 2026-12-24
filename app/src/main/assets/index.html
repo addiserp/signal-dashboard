@@ -120,6 +120,7 @@
   .card-sub{padding:10px 14px 0;font-weight:600;display:flex;flex-wrap:wrap;align-items:center;gap:6px}
   .card-sub input[type=date]{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:3px 6px;font:inherit;color-scheme:dark}
   .calc{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 10px;padding:10px 14px}
+  .calc label[hidden]{display:none!important}
   .calc label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted)}
   .calc input{background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:7px 8px;font:inherit;font-size:15px;min-width:0}
   .calc button{grid-column:1 / -1}
@@ -316,6 +317,7 @@
   .hm-row.sig{border-color:#4c8dff;background:rgba(76,141,255,.09)}
   .hm-row .n{font-weight:700;font-size:16px} .hm-row .n small{color:var(--muted);font-weight:400;font-size:12px;margin-left:4px} .hm-row .p{text-align:right;font-variant-numeric:tabular-nums;font-weight:600} .hm-row .p small{display:inline-block;margin-left:6px;font-weight:600}
   .hm-row .d{color:var(--muted);font-size:13px;grid-column:1/-1;line-height:1.45} .hm-row .s{grid-column:1/-1}
+  .subnav.sw{margin:12px 14px 0;max-width:none}.subnav.sw button.on{background:#2563eb;color:#fff}.sw-d{display:inline-block;width:20px;height:20px;line-height:20px;border-radius:5px;text-align:center;font-size:11px;font-weight:700;margin-right:3px}#swTab td{white-space:nowrap}.sw-d.w{background:rgba(34,197,94,.2);color:#86efac}.sw-d.l{background:rgba(239,68,68,.2);color:#fca5a5}#swWho button{margin-left:6px}
   .hm-lv{grid-column:1/-1;display:flex;gap:18px;flex-wrap:wrap;margin-top:6px}.hm-lv>span{display:flex;flex-direction:column;gap:2px}.hm-lv small{color:var(--muted);font-size:12px}.hm-lv b{font-size:15px;font-variant-numeric:tabular-nums}
   .up{color:#22c55e} .dn{color:#f87171}
   @media (max-width:760px){
@@ -579,7 +581,7 @@
   <div class="lv-side">
     <div class="lv-box lv-dxy"><h3>DXY · U.S. Dollar Index · reference</h3><div id="lvDxy"></div></div>
     <div class="lv-box lv-vix"><h3>VIX · Fear index · reference</h3><div id="lvVix"></div></div>
-    <div class="lv-box lv-sysbox"><h3>addis-4H Reverse</h3><div id="lvSys"></div></div>
+    <div class="lv-box lv-sysbox"><h3 id="lvSysH">addis-4H signal</h3><div id="lvSys"></div></div>
     <div class="lv-box lv-phase"><h3>Market phase · funding · open interest</h3><div id="lvPhase"><span class="neutral">Loading…</span></div></div>
     <div class="lv-box lv-score"><h3 id="lvScoreH">📒 addis-4H Reverse · live paper results</h3><div id="lvScore"><span class="neutral">Loading…</span></div></div>
     <div class="lv-box lv-ana"><h3>Chart analysis</h3><div id="lvAna"></div></div>
@@ -635,15 +637,15 @@
     </div>
   </details>
   <section class="tv-card" id="dcCard">
-    <div class="card-title">Signal for this symbol <small>addis-4H Reverse · 4H candles, same as the Telegram alerts</small></div>
+    <div class="card-title">Signal for this symbol <small>from the signal that is switched on</small></div>
     <div class="tv-top" id="dcTop"></div>
     <div class="act-row"><button type="button" class="primary" data-go="calc">Size this trade</button><button type="button" data-go="bt">Backtest it</button></div>
     <details class="in"><summary>Paper trades of this symbol</summary>
-      <div class="card-sub">📒 Paper trading since <input type="date" id="dcSince" value="2026-12-25"> <small class="neutral">(after fees + funding)</small></div>
+      <div class="card-sub">📒 Paper trading since <input type="date" id="dcSince" value="2026-11-28"> <small class="neutral">(after fees + funding)</small></div>
         <div class="tv-top" id="dcPaper"></div>
         <div style="overflow-x:auto"><table class="tt"><thead><tr><th>Entry</th><th>Setup</th><th>Entry price</th><th>Exit price</th><th>Result</th></tr></thead><tbody id="dcTrades"></tbody></table></div>
     </details>
-    <details class="in"><summary>The exact rules</summary><div class="msg">We take the <b>other side of a breakout</b>. When a 4H candle <b>closes above the highest price of the last 20 candles</b>, the signal is <b>SELL</b>. When it <b>closes below the lowest price of the last 20 candles</b>, the signal is <b>BUY</b>. Enter at the next candle's open.<br><br><b>Stop loss:</b> 3% from the entry. It never moves, and 1R is that 3%.<br><b>Closing price:</b> the stop of the normal breakout trade. It starts 2×ATR away from the signal, then follows the lowest low (for a sell) or the highest high (for a buy) of the last 10 candles. If it moves past your entry, the trade closes with a loss smaller than the stop loss.<br>One trade per symbol. After a stop loss, the next signal comes only when that breakout has ended. If one candle touches both prices, the test counts the loss.<br><br><b>2-year test after fees, 1% risk per trade:</b> BTC +5%, ETH +5%, ZEC −1%, the three together +9% with a worst drop of 31%. SOL, BNB, XRP, LINK, NEAR, DOGE, ADA and gold lost money. Stocks aren't tested. Paper results replay the same rules since the date above. Not financial advice.</div></details>
+    <details class="in"><summary>The exact rules</summary><div class="msg"><b>Both signals start from the same event:</b> a 4H candle closes outside the highest or lowest price of the last 20 candles. The master switch on the Signals screen says which one is on.<br><br><b>Normal</b> goes with the break. It buys a close above the high and sells a close below the low, but only when Trend lines, Volume and Oscillators agree and the last daily close is on the right side of its 50-day average. The first stop is 2×ATR away, then it follows the 10-candle low (for a buy) or high (for a sell). The trade ends at the stop. Sells are half size. ZEC, stocks and commodities: buys only. Gold: buys only above its 200-day average.<br><br><b>Reverse</b> takes the other side of every break, without the checks. It sells a close above the high and buys a close below the low. The stop loss is 3% from the entry and never moves. The trade closes at the stop price of the breakout trade, so that price moves after each 4H candle. After a stop loss, the next signal comes only when that breakout has ended.<br><br><b>2-year test after fees, 1% risk per trade, BTC, ETH and ZEC together:</b> Normal +142%, worst drop 8%. Reverse +9%, worst drop 31%. Reverse lost money on gold and seven other coins. Stocks aren't tested.<br><br>A trade belongs to the signal that was on when it started, and it is followed to its end after a switch. Not financial advice.</div></details>
   </section>
   <details class="grp" id="grStruct">
     <summary><b>Trend and break levels</b><small>which way each timeframe points</small></summary>
@@ -686,6 +688,15 @@
 
 <div id="homeView" hidden>
   <section class="tv-card hm-top" id="hmTop"><div class="msg">Checking the 4H candles…</div></section>
+  <section class="tv-card" id="swCard">
+    <div class="card-title">Master switch <small id="swWhat"></small></div>
+    <div class="subnav sw"><button type="button" data-sw="normal">Normal</button><button type="button" data-sw="reverse">Reverse</button></div>
+    <div class="msg" id="swWho"></div>
+    <details class="in"><summary>Which signal is doing better?</summary>
+      <div style="overflow-x:auto"><table class="tt"><thead><tr><th>Coin</th><th>Normal, last 5</th><th>Reverse, last 5</th><th>RSI 4H</th></tr></thead><tbody id="swTab"></tbody></table></div>
+      <div class="msg">W = won, L = lost, newest on the right, whether the signal was on or not. RSI above 60 or below 40 often means a strong trend. Both signals can lose at the same time: in the 2-year test, 98 of 234 losing Reverse trades were losers on the breakout side too.</div>
+    </details>
+  </section>
   <div class="hm-h">My symbols <small id="hmNext"></small></div>
   <div class="hm-list" id="hmList"></div>
   <section class="tv-card">
@@ -704,9 +715,10 @@
           <label>Risk per trade (%)<input type="number" id="ccRisk" min="0.1" max="10" step="0.1" value="1"></label>
           <label>Leverage (×)<input type="number" id="ccLev" min="1" max="125" step="1" value="5"></label>
           <label>Total risk limit (%)<input type="number" id="ccMax" min="0.5" max="20" step="0.5" value="2"></label>
+          <label class="chk" style="flex-direction:row;align-items:center;gap:8px" hidden><input type="checkbox" id="ccHalf" checked style="width:auto"> Half size for sells</label>
           <label>Entry<input type="number" id="ccEntry" step="any"></label>
           <label>Stop<input type="number" id="ccStop" step="any"></label>
-          <button type="button" id="ccFill">Use the signal's entry and 3% stop loss</button>
+          <button type="button" id="ccFill">Use the signal's entry and stop loss</button>
         </div>
         <table class="tt"><tbody id="ccOut"></tbody></table>
         <div class="msg" id="ccBook"></div>
@@ -719,8 +731,8 @@
     <div class="card-title">Backtest settings <small>replays history candle by candle, using only what was known at the time</small></div>
     <div class="bt-controls">
       <div class="bt-modes" id="btModes" role="tablist" aria-label="Strategy">
-        <button type="button" data-mode="reverse">Our strategy: Reverse<small>Other side of the breakout, 3% stop loss · 4H</small></button>
-        <button type="button" data-mode="trend">Old rule and trend systems<small>Donchian breakout, filters, EMA, structure · 4H / 1D</small></button>
+        <button type="button" data-mode="reverse">Reverse signal<small>Other side of the breakout, 3% stop loss · 4H</small></button>
+        <button type="button" data-mode="trend">Normal signal and trend systems<small>Donchian breakout, filters, EMA, structure · 4H / 1D</small></button>
         <button type="button" data-mode="intraday">Intraday setups<small>Ray, BOS+OTE, sweep, precision · 15m / 1h / 4h · lost money in tests</small></button>
       </div>
       <select id="btMode" hidden><option value="reverse" selected>Reverse signal</option><option value="trend">Trend following</option><option value="intraday">Intraday playbooks</option></select>
@@ -732,7 +744,7 @@
       <label class="tf-lbl bt-intra">Entry timeframe <select id="btTf"><option value="15m" selected>15m</option><option value="1h">1h</option><option value="4h">4h</option></select></label>
       <label class="tf-lbl bt-intra">Target <select id="btR"><option value="1.5">1.5R</option><option value="2" selected>2R</option><option value="3">3R</option></select></label>
       <label class="chk bt-intra"><input type="checkbox" id="btCost" checked> Include fees (0.05% per side)</label>
-      <label class="tf-lbl bt-rev" hidden>Signals to reverse <select id="btRevSrc"><option value="plain" selected>Plain 20-candle breakout (our strategy)</option><option value="live">Old rule with four checks</option><option value="mine">Donchian + my filter switches</option></select></label>
+      <label class="tf-lbl bt-rev" hidden>Signals to reverse <select id="btRevSrc"><option value="plain" selected>Plain 20-candle breakout (our Reverse)</option><option value="live">Normal signal with four checks</option><option value="mine">Donchian + my filter switches</option></select></label>
       <label class="tf-lbl bt-trend" hidden>Candles <select id="btTTf"><option value="4h" selected>4H</option><option value="1d">1D</option></select></label>
       <label class="tf-lbl bt-trend" hidden>Direction <select id="btSide"><option value="long">Long only</option><option value="both" selected>Long + short</option></select></label>
       <label class="tf-lbl bt-trend" hidden>Fees <select id="btFee"><option value="0.05" selected>Taker 0.05%</option><option value="0.02">Maker 0.02%</option><option value="0">None</option></select></label>
@@ -861,7 +873,7 @@
       <tbody id="btAll"></tbody>
     </table></div>
   </section>
-  <div class="msg bt-rev" hidden><b>Our strategy is the 3% version that closes at the trailing stop.</b> When the breakout says BUY, this test <b>sells</b> at the same price; when it says SELL, it <b>buys</b>. The reverse trade <b>closes in profit at the price where the normal trade's stop loss is hit</b>: either the stop as it trails (the moment the normal trade ends) or its first stop, 2×ATR away. Without a stop of its own, a reverse trade loses for as long as the trend runs, so the table also tests a <b>4%, 3% and 2% stop loss</b> (measured from the entry price) and an own stop at 1×, 2× and 3× the normal risk. 1R = what is lost at the reverse trade's own stop (without one: the normal trade's risk). If a candle touches both prices, the loss counts first. Fees and funding are paid by both sides, so the reverse of a losing system is not automatically a winner.</div>
+  <div class="msg bt-rev" hidden><b>Our Reverse signal is the 3% version that closes at the trailing stop.</b> When the breakout says BUY, this test <b>sells</b> at the same price; when it says SELL, it <b>buys</b>. The reverse trade <b>closes in profit at the price where the normal trade's stop loss is hit</b>: either the stop as it trails (the moment the normal trade ends) or its first stop, 2×ATR away. Without a stop of its own, a reverse trade loses for as long as the trend runs, so the table also tests a <b>4%, 3% and 2% stop loss</b> (measured from the entry price) and an own stop at 1×, 2× and 3× the normal risk. 1R = what is lost at the reverse trade's own stop (without one: the normal trade's risk). If a candle touches both prices, the loss counts first. Fees and funding are paid by both sides, so the reverse of a losing system is not automatically a winner.</div>
   <div class="msg bt-only-trend" hidden><b>Trend following systems.</b> They trade 4H or daily candles, hold for days to weeks and use wide stops that follow price, so fees are small compared with the risk. <b>Donchian breakout</b>: buy when a candle closes above the highest high of the last 20 candles; first stop 2×ATR below; exit when price breaks the lowest low of the last 10 candles. <b>EMA trend</b>: buy when price closes above the 50 EMA while the 50 EMA is above the 200 EMA; the stop trails 3×ATR below the highest high since entry. <b>Structure trend</b>: buy on a BOS/CHoCH up while the daily structure is bullish; stop under the last swing low, raised to each new higher low; exit after a bearish CHoCH/BOS. Short trades are the mirror image (choose "Long + short"). Entries fill at the next candle's open, stops at the stop price (or the open if price gaps through it). Funding is charged on every open position as a cost, which is conservative. Trend systems usually win only 30–45% of trades and earn their money from a few big winners — expect long losing streaks.</div>
   <div class="msg bt-intra"><b>How the test works.</b> Candles are replayed one by one and each decision only uses what was known at that moment. A trade is entered on the next candle after its signal (BOS + OTE uses a limit order at 70.5% of the BOS leg). The stop and a fixed target (1.5R, 2R or 3R) are set at entry; if one candle touches both, the stop counts first. Trades still open after 24 hours (15m), 2 days (1h) or 5 days (4h) are closed at market. Fees of 0.05% per side are taken off every trade. <b>Ray bounce</b> needs 4H structure in the same direction and a candle that touches the ray and closes back on the right side. <b>BOS + OTE</b> needs a BOS that agrees with 4H structure. <b>Sweep reversal</b> needs a wick through the previous day's high or low that closes back inside, then a CHoCH/BOS the other way within 12 candles. <b>Precision Entry</b> is the "Precision Entry Signal" TradingView indicator: EMA 21 crosses EMA 55, price on the right side of EMA 200, RSI ≥ 55 (≤ 45 for shorts), volume above its 20-candle average and a close beyond the last 5/5 pivot from the past 50 candles; stop 1.5×ATR, target as chosen (the indicator's default is 2R). "Keep" = at least 30 trades, more than +0.1R per trade and profit factor above 1.2. Gold before December 2025 is tested on PAXG, a Binance token backed by physical gold that follows the gold price closely. "Avg daily range" shows how volatile the tested period was, so you can compare calm and wild markets. Past results don't guarantee future results; the trend rays here are drawn on the entry timeframe only, so they differ a little from the top-down rays on the Analysis tab. Not financial advice.</div>
 </div>
@@ -956,22 +968,23 @@
   <section class="tv-card">
     <div class="card-title">How to use a signal</div>
     <ol class="how">
-      <li><b>Wait for the alert.</b> A signal appears only when a 4-hour candle has closed outside the last 20 candles. We take the other side: a break up is a sell, a break down is a buy.</li>
+      <li><b>Check the master switch.</b> The Signals screen shows which signal is on: Normal goes with a breakout, Reverse takes the other side.</li>
+      <li><b>Wait for the alert.</b> A signal appears only when a 4-hour candle has closed outside the last 20 candles.</li>
       <li><b>Size it first.</b> Open Tools, then Calculator. Enter your account and the % you can lose on one trade.</li>
-      <li><b>Place both orders with the trade.</b> A stop loss 3% from your entry, and a closing order at the price in the alert. If price is already far from the entry, skip it.</li>
-      <li><b>Move only the closing price.</b> It can change after each 4H candle and the app tells you. Never move the stop loss.</li>
+      <li><b>Place the stop loss with the trade.</b> With Reverse, also place the closing order. If price is already far from the entry, skip it.</li>
+      <li><b>Move only what the app tells you.</b> With Normal, the stop follows price. With Reverse, the stop never moves, but the closing price does.</li>
     </ol>
     <div class="msg"><b>What is R?</b> 1R is the amount you risk on one trade. If you risk $10 and make $25, that trade is +2.5R.</div>
   </section>
   <section class="tv-card">
     <div class="card-title">What to expect</div>
-    <div class="msg">In the 2-year test on BTC, ETH and ZEC, <b>half of the trades won</b>, and an average win was about the size of an average loss (1R). Risking 1% per trade, the account gained 9% in two years, fell 31% at its worst point, and had <b>9 losses in a row</b>. That is a small edge: fees or late entries can remove it. For comparison, the old rule (four checks, used until 24 Dec 2026) made +161% with a worst drop of 9% in the same test. You can compare both in Tools, Backtest. Live results are usually weaker than a backtest.</div>
+    <div class="msg">In the 2-year test on BTC, ETH and ZEC with 1% risk per trade, <b>Normal</b> made +142% with a worst drop of 8%. It won only 32% of its trades, with up to 11 losses in a row, and a few big winners paid for the rest. <b>Reverse</b> made +9% with a worst drop of 31%. It won half of its trades, with up to 9 losses in a row, and wins were about as big as losses. Switching between them by hand isn't tested. Live results are usually weaker than a backtest.</div>
   </section>
   <section class="tv-card">
     <div class="card-title">Risk notice and privacy</div>
     <div class="msg"><b>Risk.</b> Addis 4H is an information and education tool. It is not financial advice and it does not place trades. Trading with leverage can lose all your money. Check that trading is allowed where you live.<br><br><b>Privacy.</b> There is no account. Your symbols, account size and settings stay on this device. Prices, charts and market data load from other services (Binance, TradingView, Alternative.me, DefiLlama and GitHub), which can see your internet address like any website does.</div>
   </section>
-  <div class="msg">Addis 4H · version 61 · Charts never lie</div>
+  <div class="msg">Addis 4H · version 62 · Charts never lie</div>
 </div>
 
 <nav class="tabbar" id="tabbar" aria-label="Main menu"></nav>
@@ -2417,25 +2430,67 @@ function a4InHours(h, ms) {
   return a === b || (a < b ? m >= a && m < b : m >= a || m < b);
 }
 // Total open risk = what every open trade would still lose at its stop, in % of the account. Buys and sells have the same size.
-function a4OpenRisk(r, riskPct) {
-  const p = r.position;
-  if (p) return p.entryT >= A4_START ? { dir: p.dir, pct: riskPct } : null;      // the stop loss doesn't move; trades from before the switch aren't followed
-  return r.pending ? { dir: r.pending.dir, pct: riskPct } : null;
+function a4OpenRisk(r, riskPct) {      // sells of the Normal signal run at half size; its stop follows price, so a trade can be free of risk
+  const p = r.position, k = (d) => r.rule === "normal" && d < 0 ? riskPct * A4_SELL_SIZE : riskPct;
+  if (p) return r.early ? null : { dir: p.dir, pct: Math.max(0, p.dir * (p.entry - p.stop) / Math.abs(p.entry - p.stop0)) * k(p.dir) };
+  return r.pending && !r.latePend ? { dir: r.pending.dir, pct: k(r.pending.dir) } : null;
 }
-// addis-4H Reverse, the main strategy since 25 Dec 2026: take the opposite side of every 20-candle breakout on closed 4H candles.
-// SELL after a close above the 20-candle high, BUY after a close below the 20-candle low. Stop loss 3% from the entry, never moved.
-// The trade closes at the breakout trade's trailing stop (first 2×ATR away, then the 10-candle low / high), so that price moves.
-const A4_DAY = "2026-12-25", A4_START = Date.UTC(2026, 11, 25) / 1000, A4_STOP = 3;
+// ---------- the two signals and the master switch ----------
+// docs/strategy.json on GitHub says which signal is on (Telegram, live screen, and the app unless this phone has its own choice).
+// Each period: which signal, from when. A trade belongs to the signal that was on when it was entered, and is followed to its end after a switch.
+const A4_SELL_SIZE = 0.5, A4_DAY = "2026-11-28", A4_STOP = 3, A4_NAME = { normal: "Normal", reverse: "Reverse" };
+const A4_SW_URL = "https://raw.githubusercontent.com/addiserp/signal-dashboard/main/docs/strategy.json", A4_SW0 = [{ rule: "normal", since: "2026-11-28T00:00:00Z" }, { rule: "reverse", since: "2026-12-25T00:00:00Z" }];
+const a4SwOk = (a) => Array.isArray(a) && a.length > 0 && a.every((p) => (p.rule === "normal" || p.rule === "reverse") && Date.parse(p.since) > 0);
+const a4Master = () => { const a = load("tvdash.a4Master", null); return a4SwOk(a) ? a : A4_SW0; };
+const a4IsLive = () => typeof LIVE_MODE !== "undefined" && LIVE_MODE;      // the live screen always follows the master switch
+const a4Own = () => { const a = a4IsLive() ? null : load("tvdash.a4Own", null); return a4SwOk(a) ? a : null; };
+const a4Periods = () => a4Own() || a4Master();
+const a4Rule = () => a4Periods()[a4Periods().length - 1].rule;
+const a4Mine = (rule, t) => { let on = null; for (const p of a4Periods()) if (Date.parse(p.since) / 1000 <= t) on = p.rule; return on === rule; };
+async function a4SwLoad() {      // true when the signal in use changed
+  const was = JSON.stringify(a4Periods());
+  try { const j = await (await fetch(A4_SW_URL + "?m=" + Math.floor(Date.now() / 300e3), { signal: AbortSignal.timeout(10000) })).json(); if (a4SwOk(j.periods)) save("tvdash.a4Master", j.periods); } catch (e) { /* keep the last known one */ }
+  return JSON.stringify(a4Periods()) !== was;
+}
+// Normal, symbols that never sell: gold, silver, oil, stocks and ZEC
+const A4_NOSELL = /^(ZEC|XAU|XAG|PAXG|CL|SPCX|NVDA|TSLA|META|GOOGL|AAPL|AMZN|MSFT|QQQ|SPY|MU|COIN|MSTR|HOOD|AMD|INTC|NFLX|PLTR|ANT|AVGO|TSM|ORCL|BABA|CRCL|IWM|EWJ|XPT|XPD|BZ|NATGAS|COPPER|EUR|GBP)USDT$/;
+function a4TrendN(daily, n) {
+  const d = daily || []; const sma = []; let sum = 0;
+  d.forEach((x, i) => { sum += x.c; if (i >= n) sum -= d[i - n].c; sma.push(i >= n - 1 ? sum / n : null); });
+  return (t) => { let lo = 0, hi = d.length - 1, a = -1; while (lo <= hi) { const m = (lo + hi) >> 1; if (d[m].t + 86400 <= t) { a = m; lo = m + 1; } else hi = m - 1; } return a >= 0 && sma[a] != null ? { above: d[a].c > sma[a], sma: sma[a], close: d[a].c, len: n } : null; };
+}
+// Normal: BUY = a closed 4H candle above the 20-candle high while Trend lines + Volume + Oscillators agree and the daily close is above its
+// 50-day average; SELL = the mirror (crypto only). Gold: buys only, above its 200-day average. Stop 2×ATR, trailed to the 10-candle low / high.
+function a4Normal(X, c, d, sym) {
+  const F = DonchianFilters, gold = A4_TREND200.has(sym), sells = !gold && !A4_NOSELL.test(sym || ""), tAt = a4TrendN(d, gold ? 200 : 50);
+  const r = F.replayDonchian(X, { need: 2 | 8 | 32, plus: 1, sides: sells ? "both" : "long", allow: (k, dir) => { const st = tAt(c[k].t + 14400); return !!st && (dir > 0 ? st.above : !gold && !st.above); } });
+  r.len = gold ? 200 : 50; r.trend = tAt(Date.now() / 1000); r.side = r.trend && !r.trend.above && sells ? -1 : 1;
+  r.ck = r.side > 0 ? r.now : F.checks(X, c.length - 1, -1); r.n = [r.ck.breakout, r.ck.rays, r.ck.volume, r.ck.osc].filter(Boolean).length;
+  r.blocked = !r.trend || (r.side > 0 && !r.trend.above);
+  return r;
+}
+// Reverse: the opposite side of every 20-candle breakout. SELL after a close above the 20-candle high, BUY after a close below the low.
+// Stop loss 3% from the entry, never moved. The trade closes at the breakout trade's trailing stop, so that closing price moves.
+// a4Run: the signal that is on; .other = the other one (its open trades are still followed, and it feeds "Which signal is doing better?").
 function a4Run(c, d, sym) {
-  const X = DonchianFilters.context({ "4h": c, "1d": d }, "4h"), r = DonchianFilters.replayReverse(X, { stopPct: A4_STOP, sides: "both" });
-  r.gold = A4_TREND200.has(sym);                                        // gold lost money with this strategy: watch only
-  r.early = !!r.position && r.position.entryT < A4_START;               // entered before the strategy went live
+  const X = DonchianFilters.context({ "4h": c, "1d": d }, "4h"), all = { normal: a4Normal(X, c, d, sym), reverse: DonchianFilters.replayReverse(X, { stopPct: A4_STOP, sides: "both" }) };
+  for (const rule of ["normal", "reverse"]) {
+    const q = all[rule]; q.rule = rule; q.gold = A4_TREND200.has(sym); q.X = X;
+    q.early = !!q.position && !a4Mine(rule, q.position.entryT);                                  // entered while this signal was off
+    q.latePend = !!q.pending && !a4Mine(rule, q.last.t + 14400);
+    if (q.latePend) q.pending = null;
+  }
+  const r = all[a4Rule()]; r.other = all[a4Rule() === "normal" ? "reverse" : "normal"];
   r.X = X;
   return r;
 }
-// last 2 years to 24 Dec 2026, 4H, buy + sell, after fees, 1% risk per trade: [trades, win %, account %, worst drop %] (research/rev61.mjs)
-const A4_2Y = { ALL: [467, 50, 9, 31], BTCUSDT: [155, 62, 5, 15], ETHUSDT: [150, 55, 5, 16], ZECUSDT: [162, 34, -1, 19], XAUUSDT: [157, 55, -19, 23], SOLUSDT: [162, 47, -1, 18], BNBUSDT: [148, 59, -6, 14], XRPUSDT: [163, 49, -5, 21], LINKUSDT: [161, 45, -9, 25], NEARUSDT: [161, 37, -8, 19], DOGEUSDT: [152, 45, -7, 18], ADAUSDT: [157, 41, -19, 26] };
-const a4Test = (k) => { const z = A4_2Y[k]; return z ? `${z[2] >= 0 ? "+" : "−"}${Math.abs(z[2])}% account, ${z[1]}% wins, worst drop ${z[3]}%` : ""; };
+// last 2 years to 24 Dec 2026, 4H, buy + sell, after fees, 1% risk per trade: [trades, win %, account %, worst drop %] (research/rev61.mjs, rev62.mjs; Normal with half-size sells)
+const A4_2Y = { reverse: { ALL: [467, 50, 9, 31], BTCUSDT: [155, 62, 5, 15], ETHUSDT: [150, 55, 5, 16], ZECUSDT: [162, 34, -1, 19], XAUUSDT: [157, 55, -19, 23], SOLUSDT: [162, 47, -1, 18], BNBUSDT: [148, 59, -6, 14], XRPUSDT: [163, 49, -5, 21], LINKUSDT: [161, 45, -9, 25], NEARUSDT: [161, 37, -8, 19], DOGEUSDT: [152, 45, -7, 18], ADAUSDT: [157, 41, -19, 26] },
+  normal: { ALL: [167, 32, 142, 8], BTCUSDT: [65, 31, 25, 6], ETHUSDT: [70, 30, 16, 10], ZECUSDT: [32, 41, 66, 4], XAUUSDT: [44, 52, 29, 4], SOLUSDT: [69, 28, 7, 6], BNBUSDT: [73, 29, 0, 13], XRPUSDT: [69, 28, 9, 8], LINKUSDT: [70, 29, 3, 12], NEARUSDT: [67, 34, 5, 11], DOGEUSDT: [67, 36, 16, 7], ADAUSDT: [70, 33, 5, 5] } };
+const a4Test = (k, rule) => { const z = A4_2Y[rule || a4Rule()][k]; return z ? `${z[2] >= 0 ? "+" : "−"}${Math.abs(z[2])}% account, ${z[1]}% wins, worst drop ${z[3]}%` : ""; };
+// paper record: only trades entered while that signal was on
+const a4Paper = (r, last, since) => DonchianCore.paper(r.trades.filter((t) => a4Mine(r.rule, t.t)), r.early ? null : r.position, last, since);
+const a4Checks = (r) => [["breakout", "Breakout"], ["rays", "Trend lines"], ["volume", "Volume"], ["osc", "Oscillators"]].map(([k, t]) => `<span class="${r.ck[k] ? "up" : "neutral"}">${r.ck[k] ? "✓" : "–"} ${t}</span>`).join(" · ");
 let dcLevels = null;   // entry/stop suggested by the system for the calculator
 // ---- 🔔 phone notifications (Android app): pick symbols, switch on, test ----
 function ntRender() {
@@ -2449,7 +2504,7 @@ function ntRender() {
   box.innerHTML = `<label class="chk" style="font-size:15px"><input type="checkbox" id="ntOn" ${on ? "checked" : ""}> <span><b>Notify me</b> when a signal appears</span></label>
     <div class="df-sw" id="ntSyms" style="margin-top:8px">${tlSyms.map((x) => `<label class="${chosen.has(x.sym) ? "on" : ""}" style="flex:0 1 150px"><input type="checkbox" data-sym="${x.sym}" ${chosen.has(x.sym) ? "checked" : ""}><span><b>${x.name}</b></span></label>`).join("")}</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button type="button" id="ntTest">Check now</button><span class="neutral" style="font-size:12px">${last ? `Last check ${new Date(last.at * 1000).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}: ${(last.log || []).join(" · ")}` : "No check yet."}</span></div>
-    <div class="msg">Only new signals are notified (once each). Every signal has a 3% stop loss and a closing price; you also get a message when the closing price moves or the trade ends. Android may delay background checks a little to save battery. Not financial advice.</div>`;
+    <div class="msg">Only new signals are notified (once each). You also get a message when the stop or closing price moves and when the trade ends. Android may delay background checks a little to save battery. Not financial advice.</div>`;
   const syms = () => tlSyms.filter((x) => box.querySelector(`input[data-sym="${x.sym}"]`).checked).map((x) => ({ name: x.name, market: x.market, sym: x.sym }));
   box.querySelectorAll("#ntSyms input").forEach((el) => el.onchange = () => { save("tvdash.notifySyms", syms()); el.parentElement.classList.toggle("on", el.checked); });
   document.getElementById("ntOn").onchange = (e) => {
@@ -2488,23 +2543,26 @@ function dcRender() {
   const c = all.filter((x) => x.t + 14400 <= nowS);            // closed candles only
   const d = ((src && src["1d"]) || []).filter((x) => x.t + 86400 <= nowS);
   const r = a4Run(c, d, s.sym), gold = r.gold, p = r.position, live = all[all.length - 1].c;
-  const z2 = A4_2Y[s.sym], tested = `<span class="badge ${!z2 ? "neutral" : z2[2] > 0 ? "bull" : "bear"}">${z2 ? `${gold ? "watch only · " : ""}2-year test: ${a4Test(s.sym)}` : "not tested on this symbol"}</span>`;
+  const N = r.rule === "normal", stopL = N ? "Stop now (follows price)" : "Stop loss (3%)", z2 = A4_2Y[r.rule][s.sym], tested = `<span class="badge ${!z2 ? "neutral" : z2[2] > 0 ? "bull" : "bear"}">${z2 ? `${gold ? "watch only · " : ""}${A4_NAME[r.rule]}, 2-year test: ${a4Test(s.sym)}` : "not tested on this symbol"}</span>`;
   const away = (x) => `<span class="neutral" style="font-size:11px">${(x >= live ? "+" : "−") + Math.abs((x - live) / live * 100).toFixed(2)}%</span>`;
   const cell = (a, b) => `<div><div class="muted">${a}</div><div>${b}</div></div>`;
   let state;
   if (p) {
     const openR = p.dir * (live - p.entry) / p.risk;
-    dcLevels = { entry: p.entry, stop: p.stop, label: "the open trade's entry and stop loss" };
+    dcLevels = { entry: p.entry, stop: p.stop0, label: "the open trade's entry and first stop loss" };
     state = cell("Status", `<span class="badge ${p.dir > 0 ? "bull" : "bear"}">IN A ${p.dir > 0 ? "BUY" : "SELL"}</span>`)
       + cell("Entry", `<b>${tlFmt(p.entry)}</b> <span class="neutral" style="font-size:11px">${new Date(p.entryT * 1000).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}</span>`)
-      + cell("Stop loss (3%)", `<b>${tlFmt(p.stop)}</b> ${away(p.stop)}`) + cell("Close at (moves)", `<b>${tlFmt(p.target)}</b> ${away(p.target)}`)
+      + cell(stopL, `<b>${tlFmt(p.stop)}</b> ${away(p.stop)}`) + (N ? "" : cell("Close at (moves)", `<b>${tlFmt(p.target)}</b> ${away(p.target)}`))
       + cell("Open result", `<b class="${openR >= 0 ? "bull" : "bear"}" style="background:none;border:0">${(openR >= 0 ? "+" : "") + openR.toFixed(2)}R</b>`)
-      + (r.early ? `<div class="neutral" style="flex-basis:100%;font-size:12px">This trade started before the strategy went live. It isn't counted; wait for the next signal.</div>` : "");
+      + (r.early ? `<div class="neutral" style="flex-basis:100%;font-size:12px">This trade started before you switched to this signal. It isn't counted; wait for the next one.</div>` : "");
   } else if (r.pending) {
-    const stop = live * (1 - r.pending.dir * A4_STOP / 100);
-    dcLevels = { entry: live, stop, label: "the current price and a 3% stop loss" };
+    const stop = N ? r.pending.stop : live * (1 - r.pending.dir * A4_STOP / 100);
+    dcLevels = { entry: live, stop, label: N ? "the current price and the signal's stop" : "the current price and a 3% stop loss" };
     state = cell("Status", `<span class="badge ${r.pending.dir > 0 ? "bull" : "bear"}">${r.pending.dir > 0 ? "BUY" : "SELL"} SIGNAL on the last 4H close</span>`)
-      + cell("Stop loss (3%)", `<b>${tlFmt(stop)}</b> <span class="neutral" style="font-size:11px">3% ${r.pending.dir > 0 ? "below" : "above"} your entry</span>`) + cell("Close at (moves)", `<b>${tlFmt(r.pending.target)}</b> ${away(r.pending.target)}`);
+      + cell(N ? "Stop loss" : "Stop loss (3%)", `<b>${tlFmt(stop)}</b> <span class="neutral" style="font-size:11px">${N ? "2×ATR, then it follows price" : `3% ${r.pending.dir > 0 ? "below" : "above"} your entry`}</span>`) + (N ? "" : cell("Close at (moves)", `<b>${tlFmt(r.pending.target)}</b> ${away(r.pending.target)}`));
+  } else if (N) {
+    dcLevels = { entry: live, stop: live - r.side * 2 * r.atr, label: "the current price and a 2×ATR stop" };
+    state = cell("Status", `<span class="badge neutral">${r.blocked ? `no trade: below the ${r.len}-day average, buys only` : `waiting for a ${r.side > 0 ? "buy" : "sell"}, ${r.n} of 4 checks`}</span>`) + (r.blocked ? "" : cell(r.side > 0 ? "Buy needs a 4H close above" : "Sell needs a 4H close below", `<b>${tlFmt(r.ck.brkLevel)}</b> ${away(r.ck.brkLevel)}`)) + `<div style="flex-basis:100%"><div class="muted">Checks</div><div>${a4Checks(r)}</div></div>`;
   } else {
     const dir = r.hi20 - live < live - r.lo20 ? -1 : 1;      // the nearer level: a break of the high gives a sell
     dcLevels = { entry: live, stop: live * (1 - dir * A4_STOP / 100), label: "the current price and a 3% stop loss" };
@@ -2513,12 +2571,13 @@ function dcRender() {
       : cell("Sell if a 4H candle closes above", `<b>${tlFmt(r.hi20)}</b> ${away(r.hi20)}`) + cell("Buy if a 4H candle closes below", `<b>${tlFmt(r.lo20)}</b> ${away(r.lo20)}`));
   }
   box.innerHTML = `<div><div class="muted">Symbol</div><div class="big">${s.name}</div><div style="margin-top:4px">${tested}</div>${isGold ? `<div class="neutral" style="font-size:11px;margin-top:4px">prices here: PAXG, the same data as the Telegram alerts (a little different from the XAUUSDT chart)</div>` : ""}</div>` + state;
+  { const o = r.other, q = o.position; if (q && !o.early) box.innerHTML += `<div style="flex-basis:100%"><div class="muted">Still open from the ${A4_NAME[o.rule]} signal</div><div>${q.dir > 0 ? "Buy" : "Sell"} from <b>${tlFmt(q.entry)}</b>, stop <b>${tlFmt(q.stop)}</b>${q.target ? `, close at <b>${tlFmt(q.target)}</b>` : ""}</div></div>`; }
   if (!document.getElementById("ntOn")) try { ntRender(); } catch (e) { /* not ready */ }
 
   // paper trading since the chosen date
   const sinceStr = document.getElementById("dcSince").value || A4_DAY;
   const since = Date.parse(sinceStr + "T00:00:00Z") / 1000;
-  const pp = DonchianCore.paper(r.trades, p, c[c.length - 1], since);
+  const pp = a4Paper(r, c[c.length - 1], since);
   const firstT = c[0].t;
   const cover = since < firstT ? `<div class="neutral" style="font-size:11px;flex-basis:100%">Only candles from ${new Date(firstT * 1000).toLocaleDateString()} are loaded, so older trades aren't counted.</div>` : "";
   document.getElementById("dcPaper").innerHTML = `
@@ -2528,7 +2587,7 @@ function dcRender() {
     <div><div class="muted">Open trade</div><div class="big">${pp.open ? `<span class="${pp.open.r >= 0 ? "bull" : "bear"}" style="background:none;border:0">${(pp.open.r >= 0 ? "+" : "") + pp.open.r.toFixed(2)}R</span>` : "—"}</div></div>${cover}`;
   const tr = pp.closed.slice(-8).reverse();
   document.getElementById("dcTrades").innerHTML = tr.length ? tr.map((t) => `<tr><td>${new Date(t.t * 1000).toLocaleDateString()}</td><td>${t.dir > 0 ? "BUY" : "SELL"}${t.aplus ? " ⭐ A+" : ""}</td><td>${tlFmt(t.entry)}</td><td>${tlFmt(t.exit)}</td><td><b class="${t.net > 0 ? "bull" : "bear"}" style="background:none;border:0">${(t.net >= 0 ? "+" : "") + t.net.toFixed(2)}R</b></td></tr>`).join("") : `<tr><td colspan="5" class="neutral">No closed trades since ${new Date(since * 1000).toLocaleDateString()} yet — that's normal: this system trades a few times a month.</td></tr>`;
-  document.getElementById("dcTrades").dataset.sys = "addis-4H reverse";
+  document.getElementById("dcTrades").dataset.sys = r.rule;
   if (!ccTouched) ccFill(); else ccRender();
 }
 
@@ -2554,6 +2613,7 @@ async function a4RunSym(s) {
   const live = a[a.length - 1].c;
   return a4Runs[s.sym] = { r: a4Run(c, d, s.sym), live, chg: live / d[d.length - 1].c - 1, last: c[c.length - 1], at: Date.now() };
 }
+if (typeof LIVE_MODE === "undefined" || !LIVE_MODE) { const f = () => a4SwLoad().then((ch) => { if (ch) swApply(); else if (view === "home") swRender(); }).catch(() => {}); setTimeout(f, 500); setInterval(f, 300e3); }
 const A4_PAPER = ["BTCUSDT", "ETHUSDT", "ZECUSDT"];      // the coins with Telegram alerts and a public paper record
 const a4RunErr = {}; let a4BookDirty = false;      // the symbol list changed while loading
 async function a4BookLoad(maxAge) {
@@ -2567,7 +2627,7 @@ async function a4BookLoad(maxAge) {
     homeRender(); await btSleep(0);
   }
   const have = tlSyms.filter((x) => a4Runs[x.sym] && !A4_TREND200.has(x.sym));
-  a4BookData = have.length ? Object.fromEntries(have.map((x) => [x.sym, a4OpenRisk(a4Runs[x.sym].r, 1)])) : null;      // per 1% risk
+  a4BookData = have.length ? Object.fromEntries(have.flatMap((x) => { const q = a4Runs[x.sym].r; return [[x.sym, a4OpenRisk(q, 1)], [`${x.sym} (${A4_NAME[q.other.rule]})`, a4OpenRisk(q.other, 1)]]; })) : null;      // per 1% risk
   a4BookAt = have.length ? Date.now() : Date.now() - (maxAge ? 30e3 : 240e3); a4BookBusy = false;
   ccBookRender(); homeRender();
   if (a4BookDirty) { a4BookDirty = false; a4BookAt = 0; a4BookLoad(1); }
@@ -2577,6 +2637,11 @@ const hmR = (x) => `<b class="${x >= 0 ? "up" : "dn"}">${(x >= 0 ? "+" : "") + x
 const hmAgo = (t) => { const m = Math.max(0, Math.round((Date.now() / 1000 - t) / 60)); return m < 60 ? `${m} min ago` : m < 2880 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} days ago`; };
 function hmState(x) {      // what matters for one symbol: 0 = new signal, 1 = open trade, 2 = waiting, 3 = the last breakout still runs
   const { r, live } = x, p = r.position;
+  if (r.rule === "normal") {
+    if (r.pending) return { k: 0, dir: r.pending.dir, stop: r.pending.stop };
+    if (p) return { k: 1, dir: p.dir, stop: p.stop, entry: p.entry, t: p.entryT, open: p.dir * (live - p.entry) / p.risk, early: r.early, hit: (p.dir > 0 ? live <= p.stop : live >= p.stop) ? "Stop" : "" };
+    return r.blocked ? { k: 3 } : { k: 2, near: (4 - r.n) / 100 };
+  }
   if (r.pending) return { k: 0, dir: r.pending.dir, stop: live * (1 - r.pending.dir * A4_STOP / 100), target: r.pending.target };
   if (p) return { k: 1, dir: p.dir, stop: p.stop, target: p.target, entry: p.entry, t: p.entryT, open: p.dir * (live - p.entry) / p.risk, early: r.early, hit: (p.dir > 0 ? live <= p.stop : live >= p.stop) ? "Stop loss" : (p.dir > 0 ? live >= p.target : live <= p.target) ? "Closing price" : "" };
   return r.waits ? { k: 3 } : { k: 2, near: Math.min(Math.abs(r.hi20 / live - 1), Math.abs(r.lo20 / live - 1)) };
@@ -2584,16 +2649,42 @@ function hmState(x) {      // what matters for one symbol: 0 = new signal, 1 = o
 function hmRow(s, x) {
   if (!x) return `<button type="button" class="hm-row" data-sym="${s.sym}"><span class="n">${s.name}</span><span class="p neutral">${s.err ? "no data" : "loading…"}</span>${s.err ? `<span class="d">Couldn't load prices. This symbol may be blocked on your network.</span>` : ""}</button>`;
   const z = hmState(x), r = x.r, side = (d) => d > 0 ? "BUY" : "SELL", lv = (a) => `<span class="hm-lv">${a.map(([n, v, c]) => `<span><small>${n}</small><b class="${c || ""}">${v}</b></span>`).join("")}</span>`;
-  let badge, text = "", lvls = "";
-  if (z.k === 0) { badge = `<span class="badge ${z.dir > 0 ? "bull" : "bear"}">${side(z.dir)} SIGNAL</span>`; text = "New on the last 4H close."; lvls = lv([["Stop loss 3%", tlFmt(z.stop), "dn"], ["Close at", tlFmt(z.target), "up"]]); }
+  let badge, text = "", lvls = ""; const N = r.rule === "normal", o = r.other, q = o && o.position;
+  if (z.k === 0) { badge = `<span class="badge ${z.dir > 0 ? "bull" : "bear"}">${side(z.dir)} SIGNAL</span>`; text = "New on the last 4H close."; lvls = lv(N ? [["Stop loss", tlFmt(z.stop), "dn"], ...(z.dir < 0 ? [["Size", "half"]] : [])] : [["Stop loss 3%", tlFmt(z.stop), "dn"], ["Close at", tlFmt(z.target), "up"]]); }
   else if (z.k === 1) {
     badge = `<span class="badge ${z.dir > 0 ? "bull" : "bear"}">In a ${z.dir > 0 ? "buy" : "sell"}</span> ${hmR(z.open)}`;
     text = z.hit ? `${z.hit} reached: this trade is over.` : z.early ? "Started before the switch: not counted, wait for the next signal." : `Entered ${hmAgo(z.t)}.`;
-    lvls = lv([["Entry", tlFmt(z.entry)], ["Stop loss 3%", tlFmt(z.stop), "dn"], ["Close at", tlFmt(z.target), "up"]]);
+    lvls = lv(N ? [["Entry", tlFmt(z.entry)], ["Stop now", tlFmt(z.stop), "dn"]] : [["Entry", tlFmt(z.entry)], ["Stop loss 3%", tlFmt(z.stop), "dn"], ["Close at", tlFmt(z.target), "up"]]);
+  } else if (N) {
+    badge = `<span class="badge neutral">${z.k === 3 ? "No trade" : `Waiting for a ${r.side > 0 ? "buy" : "sell"}`}</span>`;
+    text = z.k === 3 ? `Below its ${r.len}-day average, and Normal only takes buys here.` : `${r.n} of 4 checks agree. Needs a 4H close ${r.side > 0 ? "above" : "below"} ${tlFmt(r.ck.brkLevel)}.<br>${a4Checks(r)}`;
   } else if (z.k === 3) { badge = `<span class="badge neutral">No trade</span>`; text = `The last breakout still runs. New signals start after price reaches ${tlFmt(r.waits.level)}.`; }
   else { badge = `<span class="badge neutral">Waiting</span>`; text = "Next signal when a 4H candle closes:"; lvls = lv([["above: sell", tlFmt(r.hi20)], ["below: buy", tlFmt(r.lo20)]]); }
-  return `<button type="button" class="hm-row${z.k === 0 ? " sig" : ""}" data-sym="${s.sym}"><span class="n">${s.name}${s.watch ? "<small>watch only</small>" : ""}</span><span class="p">${tlFmt(x.live)}<small class="${x.chg >= 0 ? "up" : "dn"}">${(x.chg >= 0 ? "+" : "") + (x.chg * 100).toFixed(1)}%</small></span><span class="s">${badge}</span><span class="d">${text}</span>${lvls}</button>`;
+  return `<button type="button" class="hm-row${z.k === 0 ? " sig" : ""}" data-sym="${s.sym}"><span class="n">${s.name}${s.watch ? "<small>watch only</small>" : ""}</span><span class="p">${tlFmt(x.live)}<small class="${x.chg >= 0 ? "up" : "dn"}">${(x.chg >= 0 ? "+" : "") + (x.chg * 100).toFixed(1)}%</small></span><span class="s">${badge}</span><span class="d">${text}</span>${lvls}${q && !o.early ? `<span class="d">Still open from ${A4_NAME[o.rule]}: ${q.dir > 0 ? "buy" : "sell"} from ${tlFmt(q.entry)}, stop ${tlFmt(q.stop)}${q.target ? `, close at ${tlFmt(q.target)}` : ""}.</span>` : ""}</button>`;
 }
+// ---------- master switch on the Signals screen ----------
+function swSet(rule) {      // null = follow the master switch again
+  if (rule && rule === a4Rule()) return;
+  if (!rule) localStorage.removeItem("tvdash.a4Own");
+  else { const now = Date.now(), a = a4Periods().filter((p) => Date.parse(p.since) <= now); if (a[a.length - 1].rule !== rule) a.push({ rule, since: new Date(now).toISOString() }); save("tvdash.a4Own", a); if (JSON.stringify(a) === JSON.stringify(a4Master())) localStorage.removeItem("tvdash.a4Own"); }
+  swApply();
+}
+function swApply() {
+  for (const k in a4Runs) delete a4Runs[k];
+  a4BookData = null; homeRender(); if (a4BookBusy) a4BookDirty = true; else { a4BookAt = 0; a4BookLoad(1); }
+  try { dcRender(); } catch (e) { /* chart not loaded yet */ }
+}
+function rsi14(c) { let g = 0, l = 0; for (let i = 1; i < c.length; i++) { const x = c[i].c - c[i - 1].c, u = Math.max(0, x), d = Math.max(0, -x); if (i <= 14) { g += u / 14; l += d / 14; } else { g = (g * 13 + u) / 14; l = (l * 13 + d) / 14; } } return l ? 100 - 100 / (1 + g / l) : 100; }
+function swRender() {
+  const on = a4Rule(), own = !!a4Own(), M = a4Master(), tg = M[M.length - 1], el = document.getElementById("swCard"), $ = (id) => document.getElementById(id);
+  el.querySelectorAll("[data-sw]").forEach((b) => { b.classList.toggle("on", b.dataset.sw === on); b.setAttribute("aria-pressed", b.dataset.sw === on); });
+  $("swWhat").textContent = on === "normal" ? "Buys a break up, sells a break down, when four checks agree. The stop follows price." : "Takes the other side of a breakout. Stop loss 3%, closes at a price that moves.";
+  $("swWho").innerHTML = own ? `Your own choice on this phone. Telegram and the live screen use <b>${A4_NAME[tg.rule]}</b>. <button type="button" id="swFollow">Use the same as Telegram</button>` : "The same signal as Telegram and the live screen.";
+  const f = $("swFollow"); if (f) f.onclick = () => swSet(null);
+  const dots = (r) => { const t = r.trades.slice(-5); return t.length ? t.map((x) => { const n = DonchianCore.netR(x); return `<span class="sw-d ${n > 0 ? "w" : "l"}" title="${n.toFixed(2)}R">${n > 0 ? "W" : "L"}</span>`; }).join("") : "–"; };
+  $("swTab").innerHTML = A4_ALERT.filter((x) => !x.watch && a4Runs[x.sym]).map((x) => { const r = a4Runs[x.sym].r, by = { [r.rule]: r, [r.other.rule]: r.other }, v = rsi14(r.X.c); return `<tr><td><b>${x.name}</b></td><td>${dots(by.normal)}</td><td>${dots(by.reverse)}</td><td>${v.toFixed(0)}</td></tr>`; }).join("") || `<tr><td colspan="4" class="neutral">Loading…</td></tr>`;
+}
+document.querySelectorAll("#swCard [data-sw]").forEach((b) => b.onclick = () => swSet(b.dataset.sw));
 function hmOpen(sym) {
   let i = tlSyms.findIndex((s) => s.sym === sym);
   if (i < 0) { tlSyms.push({ name: sym, market: sym === "XAUUSDT" ? "futures" : "spot", sym }); save("tvdash.tlSyms", tlSyms); i = tlSyms.length - 1; }
@@ -2602,6 +2693,7 @@ function hmOpen(sym) {
 }
 function homeRender() {
   if (LIVE_MODE || view !== "home") return;
+  swRender();
   const $ = (id) => document.getElementById(id), mine = tlSyms.map((x) => ({ ...x, watch: A4_TREND200.has(x.sym) })), have = mine.filter((x) => a4Runs[x.sym]);
   const rank = (q) => { const x = a4Runs[q.sym]; if (!x) return 90; const z = hmState(x); return (q.watch ? 15 : 0) + z.k * 10 + Math.min(9, (z.near || 0) * 100); };
   $("hmList").innerHTML = mine.sort((a, b) => rank(a) - rank(b)).map((x) => hmRow({ ...x, err: a4RunErr[x.sym] }, a4Runs[x.sym])).join("");
@@ -2613,7 +2705,7 @@ function homeRender() {
   const hrs = load("tvdash.hours", null), hoursLine = hrs ? `<div class="hm-nudge"><span>${a4InHours(hrs) ? "Your trading hours are open now" : "Outside your trading hours"}<br><small class="neutral">${hoursText(hrs)}</small></span></div>` : "";
   const st = have.filter((x) => !x.watch).map((x) => ({ ...x, z: hmState(a4Runs[x.sym]) })), sig = st.filter((x) => x.z.k === 0), open = st.filter((x) => x.z.k === 1 && !x.z.hit && !x.z.early);
   const head = sig.length ? sig.map((x) => `${x.name}: ${x.z.dir > 0 ? "buy" : "sell"} signal`).join(", ") : open.length ? `No new signal. ${open.length} open trade${open.length > 1 ? "s" : ""}.` : "No signal right now";
-  const subt = sig.length ? "Check the size in the calculator before you enter." : open.length ? "Set your stop loss and closing price as the list shows." : "Waiting is part of the plan. You'll see a signal here after a 4H candle closes.";
+  const subt = sig.length ? "Check the size in the calculator before you enter." : open.length ? a4Rule() === "normal" ? "Keep the stops where the list shows them." : "Set your stop loss and closing price as the list shows." : "Waiting is part of the plan. You'll see a signal here after a 4H candle closes.";
   // risk
   const risk = +load("tvdash.ccRisk", 1) || 1, max = +load("tvdash.ccMax", 2) || 2;
   const list = Object.values(a4BookData || {}).filter(Boolean), tot = list.reduce((a, b) => a + b.pct * risk, 0), over = tot > max + 1e-9;
@@ -2623,10 +2715,10 @@ function homeRender() {
   const nb = $("hmNote"); if (nb) nb.onclick = () => setView("more");
   // paper results since the start date
   const day = document.getElementById("dcSince").value || A4_DAY, since = Date.parse(day + "T00:00:00Z") / 1000;
-  $("hmSince").textContent = `BTC, ETH and ZEC, the same as on Telegram, since ${new Date(since * 1000).toLocaleDateString([], { day: "numeric", month: "short", year: "numeric" })}`;
-  let n = 0, w = 0, t = 0;
-  const rows = A4_ALERT.filter((x) => !x.watch && a4Runs[x.sym]).map((x) => { const q = a4Runs[x.sym], P = DonchianCore.paper(q.r.trades, q.r.position, q.last, since); n += P.n; w += P.wins; t += P.total; return `<tr><td><b>${x.name}</b></td><td>${P.n}</td><td>${P.wins}</td><td>${P.n ? hmR(P.total) : "–"}</td><td>${P.open ? hmR(P.open.r) : "–"}</td></tr>`; }).join("");
-  $("hmPaper").innerHTML = `<table class="tt"><thead><tr><th>Coin</th><th>Closed</th><th>Wins</th><th>Result</th><th>Open now</th></tr></thead><tbody>${rows}<tr><td><b>Total</b></td><td>${n}</td><td>${w}</td><td>${n ? hmR(t) : "–"}</td><td></td></tr></tbody></table>${n < 30 ? `<div class="msg">${n} closed trade${n === 1 ? " is" : "s are"} too few to judge the system.</div>` : ""}<div class="msg"><b>2-year test</b> (BTC, ETH and ZEC together, 1% risk per trade): ${a4Test("ALL")}. The old rule's record from 28 Nov to 24 Dec 2026 stays public: 6 closed trades, −0.47R.</div>`;
+  $("hmSince").textContent = `${A4_NAME[a4Rule()]} signal on BTC, ETH and ZEC, only trades entered while it was on`;
+  let n = 0, w = 0, t = 0, on = 0, ot = 0; const R = a4Rule(), R2 = R === "normal" ? "reverse" : "normal";
+  const rows = A4_ALERT.filter((x) => !x.watch && a4Runs[x.sym]).map((x) => { const q = a4Runs[x.sym], P = a4Paper(q.r, q.last, since), O = a4Paper(q.r.other, q.last, since); on += O.n; ot += O.total; n += P.n; w += P.wins; t += P.total; return `<tr><td><b>${x.name}</b></td><td>${P.n}</td><td>${P.wins}</td><td>${P.n ? hmR(P.total) : "–"}</td><td>${P.open ? hmR(P.open.r) : "–"}</td></tr>`; }).join("");
+  $("hmPaper").innerHTML = `<table class="tt"><thead><tr><th>Coin</th><th>Closed</th><th>Wins</th><th>Result</th><th>Open now</th></tr></thead><tbody>${rows}<tr><td><b>Total</b></td><td>${n}</td><td>${w}</td><td>${n ? hmR(t) : "–"}</td><td></td></tr></tbody></table>${n < 30 ? `<div class="msg">${n} closed trade${n === 1 ? " is" : "s are"} too few to judge the system.</div>` : ""}<div class="msg">${on ? `${A4_NAME[R2]} while it was on: ${on} closed, ${(ot >= 0 ? "+" : "") + ot.toFixed(2)}R.<br>` : ""}<b>2-year test of ${A4_NAME[R]}</b> (BTC, ETH and ZEC together, 1% risk per trade): ${a4Test("ALL")}.</div>`;
 }
 function ccBookRender(dir, useRisk) {
   const el = document.getElementById("ccBook"); if (!el) return;
@@ -2648,7 +2740,8 @@ function ccRender() {
   const out = document.getElementById("ccOut");
   if (!(entry > 0 && stop > 0) || entry === stop) { out.innerHTML = `<tr><td class="neutral">Enter an entry and a stop.</td></tr>`; return; }
   const dir = stop < entry ? 1 : -1;
-  const useRisk = risk;
+  const half = dir < 0 && a4Rule() === "normal" && document.getElementById("ccHalf").checked, useRisk = half ? risk * A4_SELL_SIZE : risk;
+  document.getElementById("ccHalf").parentElement.hidden = a4Rule() !== "normal";
   ccBookRender(dir, useRisk || 0);
   const z = DonchianCore.size({ account: acct, riskPct: useRisk, entry, stop, leverage: lev, dir });
   if (!z) { out.innerHTML = `<tr><td class="neutral">Enter your account size and risk %.</td></tr>`; return; }
@@ -2658,7 +2751,7 @@ function ccRender() {
     : z.tooBig ? `<tr><td colspan="2"><b class="bear" style="background:none;border:0">⚠️ Margin is larger than your account — raise leverage a little or lower the risk %.</b></td></tr>` : "";
   out.innerHTML = `
     <tr><td>Direction</td><td><b class="${dir > 0 ? "bull" : "bear"}" style="background:none;border:0">${dir > 0 ? "long" : "short"}</b> · stop ${z.stopPct.toFixed(2)}% away</td></tr>
-    <tr><td>Money at risk</td><td><b>${z.riskUSDT.toFixed(2)} USDT</b> (${+useRisk.toFixed(2)}% of ${acct.toLocaleString()})</td></tr>
+    <tr><td>Money at risk</td><td><b>${z.riskUSDT.toFixed(2)} USDT</b> (${+useRisk.toFixed(2)}% of ${acct.toLocaleString()}${half ? ", <b>half size</b> because it's a sell" : ""})</td></tr>
     <tr><td>Position size</td><td><b>${+z.qty.toPrecision(4)} ${unit}</b> = ${z.notional.toLocaleString(undefined, { maximumFractionDigits: 2 })} USDT</td></tr>
     <tr><td>Margin at ${lev}×</td><td><b>${z.margin.toLocaleString(undefined, { maximumFractionDigits: 2 })} USDT</b></td></tr>
     <tr><td>Liquidation ≈</td><td>${lev > 1 ? tlFmt(z.liq) : "none (no leverage)"}</td></tr>
@@ -2672,11 +2765,12 @@ function ccRender() {
     el.value = load("tvdash." + id, keep[id]);
     el.addEventListener("input", () => { save("tvdash." + id, el.value); ccRender(); });
   }
+  const hf = document.getElementById("ccHalf"); hf.checked = load("tvdash.ccHalf", true); hf.onchange = () => { save("tvdash.ccHalf", hf.checked); ccRender(); };
   for (const id of ["ccEntry", "ccStop"]) document.getElementById(id).addEventListener("input", () => { ccTouched = true; ccRender(); });
   document.getElementById("ccFill").onclick = ccFill;
   const since = document.getElementById("dcSince");
-  since.value = load("tvdash.a4Since4", A4_DAY);
-  since.addEventListener("change", () => { save("tvdash.a4Since4", since.value); dcRender(); });
+  since.value = load("tvdash.a4Since5", A4_DAY);
+  since.addEventListener("change", () => { save("tvdash.a4Since5", since.value); dcRender(); });
 })();
 
 function bsRender() {
@@ -4073,7 +4167,7 @@ function bsCards(ov, vol, price, tfLabel, R) {
     return out;
   }
 
-  // The main strategy since 25 Dec 2026, live: take the opposite side of every 20-candle breakout. Own stop loss: o.stopPct % from the
+  // The Reverse signal, live: take the opposite side of every 20-candle breakout. Own stop loss: o.stopPct % from the
   // entry (never moves). The trade closes in profit at the breakout trade's trailing stop, so that closing price moves with it.
   // Same trades as reverse({ close: "trail", stopPct }), with events for the alerts. 1R = stopPct % of the entry price.
   function replayReverse(X, opts = {}) {
@@ -4754,7 +4848,7 @@ const RV = ["trail", "first"].flatMap((close) => [
   ...[1, 2, 3].map((safety) => ({ id: close + safety, close, safety, pct: 0, limited: true })),
   { id: close + "0", close, safety: 0, pct: 0, limited: false }]);
 const rvStop = (v) => v.pct ? `${v.pct}% stop loss` : v.safety ? `own stop ${v.safety}×` : "no own stop";
-const RV_SRC = { live: "Old rule, four checks", plain: "Plain breakout", mine: "Donchian + my switches" };
+const RV_SRC = { live: "Normal signal, four checks", plain: "Plain breakout", mine: "Donchian + my switches" };
 const rvName = (v) => `closes at the ${v.close === "trail" ? "trailing" : "first"} stop · ${rvStop(v)}`;
 function rvOpts() {
   const o = tbtOpts(), src = document.getElementById("btRevSrc").value;
@@ -5501,8 +5595,9 @@ if (LIVE_MODE) (function liveMode() {
     en: {
       live: "● LIVE", nextLang: "🌐 {l} from {t} EAT", schedH: "🌐 Live language schedule (EAT): ", sell: "🔴 SELL SIGNAL", sellBanner: "🔔 SELL SIGNAL", sellPlain: "SELL SIGNAL", aplusSell: "⭐ A+ SELL SETUP", inShort: "IN A SHORT", mqInShort: "in a short, stop {p}", sellShort: "🔴 SELL", inShortShort: "in a short", above50: "▲ Daily close above its 50-day average · watching for BUYS", below50: "▼ Daily close below its 50-day average · watching for SELLS", below50No: "BELOW 50-DAY · buys only, no signals", tfRowH: "Every timeframe · checks agreeing on the last closed candle", tfRowN: "n/4 = checks agreeing on each timeframe's last closed candle · alerts use 4H only", pending: "⏳ {x}: breaking now · confirms at the {t} EAT close", nfa: "⚠ NOT FINANCIAL ADVICE", dxyH: "DXY · U.S. Dollar Index · reference", vixH: "VIX · Fear index · reference",
       brake: "CRASH BRAKE", mqBrake: "crash brake on: a fast drop caps the grade, no new longs", gradeShort: "BTC grade", gradeH: "Bitcoin market grade", g7: "7d", mqGrade: "Bitcoin market grade {s}/100 ({g} · {l}) — {u}", gA: "Strong bullish", gB: "Bullish", gC: "Neutral", gD: "Bearish", gF: "Strong bearish", uA: "Longs at full size", uB: "Longs favoured", uC: "Neutral · half size", uD: "Shorts favoured", uF: "Shorts only",
+      buyUp: "Buy if 4H closes above", sellDn: "Sell if 4H closes below", normRule: "Normal: we follow the breakout when 4 checks agree", earlyN: "Waiting for the next new signal",
       closeAt: "Close at", sl3: "Stop loss 3%", sellIf: "Sell if 4H closes above", buyIf: "Buy if 4H closes below", waitRev: "WAITING", runs: "Last breakout still runs · new signals after {p}", revRule: "Reverse: we take the other side of the breakout", bRev: "{s} · 4H · price {p} · stop loss {st} · close at {t}", goldWatchR: "Gold: watch only",
-      phaseH: "Market phase · funding · open interest", scoreH: "📒 addis-4H Reverse · paper results since {d}", anaH: "Chart analysis", tag: "ANALYSIS",
+      phaseH: "Market phase · funding · open interest", scoreH: "📒 addis-4H {r} · paper results since {d}", anaH: "Chart analysis", tag: "ANALYSIS",
       loading: "Loading…", loadingSym: "Loading {s}…", slogan: "Charts never lie", sub: "SUBSCRIBE", subbed: "SUBSCRIBED ✓", notif: "🔔 Notifications on · see every new live",
       noHist: "Not enough history for {s}.", aplus: "⭐ A+ BUY SETUP", buy: "🟢 BUY SIGNAL", buyBanner: "🔔 BUY SIGNAL", buyPlain: "BUY SIGNAL", inLong: "IN A LONG",
       below200: "BELOW 200-DAY · no gold signals", waiting: "WAITING · {n}/4 agree", entry: "Entry", stop: "Stop", open: "Open", stopPlace: "Stop to place",
@@ -5522,8 +5617,9 @@ if (LIVE_MODE) (function liveMode() {
     am: {
       live: "● ቀጥታ", nextLang: "🌐 {l} ከ{t} EAT ጀምሮ", schedH: "🌐 የቀጥታ ስርጭት የቋንቋ ፕሮግራም (EAT)፦ ", sell: "🔴 የሽያጭ ምልክት", sellBanner: "🔔 የሽያጭ ምልክት", sellPlain: "የሽያጭ ምልክት", aplusSell: "⭐ A+ የሽያጭ ዕድል", inShort: "በሽያጭ ንግድ ውስጥ", mqInShort: "በሽያጭ ንግድ ውስጥ፣ ማቆሚያ {p}", sellShort: "🔴 ሽያጭ", inShortShort: "በሽያጭ ውስጥ", above50: "▲ የቀን መዝጊያ ከ50-ቀን አማካይ በላይ · የግዢ ምልክት እንጠብቃለን", below50: "▼ የቀን መዝጊያ ከ50-ቀን አማካይ በታች · የሽያጭ ምልክት እንጠብቃለን", below50No: "ከ50-ቀን በታች · ግዢ ብቻ፣ ምልክት የለም", tfRowH: "በየጊዜ ክፈፉ · በመጨረሻው የተዘጋ ሻማ የሚስማሙ ፍተሻዎች", tfRowN: "n/4 = በየጊዜ ክፈፉ የመጨረሻ የተዘጋ ሻማ የሚስማሙ ፍተሻዎች · ማንቂያዎች 4H ብቻ", pending: "⏳ {x}፦ አሁን እየሰበረ ነው · በ{t} EAT መዝጊያ ይረጋገጣል", nfa: "⚠ የፋይናንስ ምክር አይደለም", dxyH: "DXY · የአሜሪካ ዶላር ኢንዴክስ · ለማጣቀሻ", vixH: "VIX · የገበያ ፍርሃት ኢንዴክስ · ለማጣቀሻ",
       brake: "የውድቀት ፍሬን", mqBrake: "የውድቀት ፍሬን በርቷል፦ ፈጣን ውድቀት ደረጃውን ገድቦታል፣ አዲስ ግዢ የለም", gradeShort: "የBTC ደረጃ", gradeH: "የቢትኮይን የገበያ ደረጃ", g7: "7 ቀን", mqGrade: "የቢትኮይን የገበያ ደረጃ {s}/100 ({g} · {l}) — {u}", gA: "በጣም ወደ ላይ", gB: "ወደ ላይ", gC: "ገለልተኛ", gD: "ወደ ታች", gF: "በጣም ወደ ታች", uA: "ግዢ በሙሉ መጠን", uB: "ግዢ ይመረጣል", uC: "ገለልተኛ · ግማሽ መጠን", uD: "ሽያጭ ይመረጣል", uF: "ሽያጭ ብቻ",
+      buyUp: "4H ከዚህ በላይ ከዘጋ ግዢ", sellDn: "4H ከዚህ በታች ከዘጋ ሽያጭ", normRule: "መደበኛ፦ 4 ፍተሻዎች ሲስማሙ ብሬክአውቱን እንከተላለን", earlyN: "ቀጣዩን አዲስ ምልክት በመጠበቅ ላይ",
       closeAt: "መዝጊያ", sl3: "ማቆሚያ 3%", sellIf: "4H ከዚህ በላይ ከዘጋ ሽያጭ", buyIf: "4H ከዚህ በታች ከዘጋ ግዢ", waitRev: "በመጠበቅ ላይ", runs: "ያለፈው ብሬክአውት ቀጥሏል · አዲስ ምልክት ከ{p} በኋላ", revRule: "ተገላቢጦሽ፦ የብሬክአውቱን ተቃራኒ እንይዛለን", bRev: "{s} · 4H · ዋጋ {p} · ማቆሚያ {st} · መዝጊያ {t}", goldWatchR: "ወርቅ፦ ለመከታተል ብቻ",
-      phaseH: "የገበያ ምዕራፍ · ፈንዲንግ · ክፍት ውሎች", scoreH: "📒 addis-4H Reverse · የሙከራ ውጤቶች ከ{d} ጀምሮ", anaH: "የቻርት ትንተና", tag: "ትንተና",
+      phaseH: "የገበያ ምዕራፍ · ፈንዲንግ · ክፍት ውሎች", scoreH: "📒 addis-4H {r} · የሙከራ ውጤቶች ከ{d} ጀምሮ", anaH: "የቻርት ትንተና", tag: "ትንተና",
       loading: "በመጫን ላይ…", loadingSym: "{s} በመጫን ላይ…", slogan: "ቻርቶች አይዋሹም", sub: "ሰብስክራይብ", subbed: "ተመዝግበዋል ✓", notif: "🔔 ማሳወቂያ በርቷል · ምንም ቀጥታ ስርጭት አያምልጥዎ",
       noHist: "ለ{s} በቂ ታሪካዊ መረጃ የለም።", aplus: "⭐ A+ የግዢ ዕድል", buy: "🟢 የግዢ ምልክት", buyBanner: "🔔 የግዢ ምልክት", buyPlain: "የግዢ ምልክት", inLong: "በግዢ ንግድ ውስጥ",
       below200: "ከ200-ቀን አማካይ በታች · የወርቅ ምልክት የለም", waiting: "በመጠበቅ ላይ · {n}/4 ይስማማሉ", entry: "መግቢያ", stop: "ማቆሚያ", open: "ክፍት", stopPlace: "የሚቀመጥ ማቆሚያ",
@@ -5543,8 +5639,9 @@ if (LIVE_MODE) (function liveMode() {
     ar: {
       live: "● مباشر", nextLang: "🌐 {l} من الساعة {t} EAT", schedH: "🌐 جدول لغات البث المباشر (بتوقيت EAT): ", sell: "🔴 إشارة بيع", sellBanner: "🔔 إشارة بيع", sellPlain: "إشارة بيع", aplusSell: "⭐ فرصة بيع A+", inShort: "في صفقة بيع", mqInShort: "في صفقة بيع، وقف الخسارة {p}", sellShort: "🔴 بيع", inShortShort: "في صفقة بيع", above50: "▲ الإغلاق اليومي فوق متوسط 50 يوماً · نترقب إشارات الشراء", below50: "▼ الإغلاق اليومي تحت متوسط 50 يوماً · نترقب إشارات البيع", below50No: "تحت متوسط 50 يوماً · شراء فقط، لا إشارات", tfRowH: "كل إطار زمني · الفحوص المتوافقة على آخر شمعة مغلقة", tfRowN: "n/4 = الفحوص المتوافقة على آخر شمعة مغلقة لكل إطار · التنبيهات على 4H فقط", pending: "⏳ {x}: يحدث الآن · يتأكد عند إغلاق الساعة {t} EAT", nfa: "⚠ ليست نصيحة مالية", dxyH: "DXY · مؤشر الدولار الأمريكي · للمرجعية", vixH: "VIX · مؤشر الخوف · للمرجعية",
       brake: "مكابح الانهيار", mqBrake: "مكابح الانهيار مفعّلة: هبوط سريع يحدّ التقييم، لا صفقات شراء جديدة", gradeShort: "تقييم BTC", gradeH: "تقييم سوق البيتكوين", g7: "7 أيام", mqGrade: "تقييم سوق البيتكوين {s}/100 ({g} · {l}) — {u}", gA: "صعودي قوي", gB: "صعودي", gC: "محايد", gD: "هبوطي", gF: "هبوطي قوي", uA: "شراء بالحجم الكامل", uB: "الشراء مفضّل", uC: "محايد · نصف الحجم", uD: "البيع مفضّل", uF: "بيع فقط",
+      buyUp: "شراء إذا أغلقت 4H فوق", sellDn: "بيع إذا أغلقت 4H تحت", normRule: "عادي: نتبع الاختراق عندما تتوافق 4 فحوص", earlyN: "بانتظار الإشارة الجديدة التالية",
       closeAt: "سعر الإغلاق", sl3: "وقف 3%", sellIf: "بيع إذا أغلقت 4H فوق", buyIf: "شراء إذا أغلقت 4H تحت", waitRev: "انتظار", runs: "الاختراق الأخير مستمر · إشارات جديدة بعد {p}", revRule: "عكسي: نأخذ الاتجاه المعاكس للاختراق", bRev: "{s} · 4H · السعر {p} · وقف {st} · إغلاق {t}", goldWatchR: "الذهب: للمتابعة فقط",
-      phaseH: "مرحلة السوق · التمويل · العقود المفتوحة", scoreH: "📒 addis-4H Reverse · نتائج تجريبية منذ {d}", anaH: "تحليل الرسم البياني", tag: "تحليل",
+      phaseH: "مرحلة السوق · التمويل · العقود المفتوحة", scoreH: "📒 addis-4H {r} · نتائج تجريبية منذ {d}", anaH: "تحليل الرسم البياني", tag: "تحليل",
       loading: "جارٍ التحميل…", loadingSym: "جارٍ تحميل {s}…", slogan: "الرسوم البيانية لا تكذب", sub: "اشترك", subbed: "مشترك ✓", notif: "🔔 الإشعارات مفعّلة · لا تفوّت أي بث مباشر",
       noHist: "لا توجد بيانات تاريخية كافية لـ {s}.", aplus: "⭐ فرصة شراء A+", buy: "🟢 إشارة شراء", buyBanner: "🔔 إشارة شراء", buyPlain: "إشارة شراء", inLong: "في صفقة شراء",
       below200: "تحت متوسط 200 يوم · لا إشارات للذهب", waiting: "انتظار · \u2066{n}/4\u2069 متوافقة", entry: "الدخول", stop: "وقف الخسارة", open: "مفتوح", stopPlace: "وقف الخسارة المقترح",
@@ -5564,8 +5661,9 @@ if (LIVE_MODE) (function liveMode() {
     om: {
       live: "● KALLATTII", nextLang: "🌐 {l} sa'aatii {t} EAT irraa", schedH: "🌐 Sagantaa afaanii kallattii (EAT): ", sell: "🔴 MALLATTOO GURGURTAA", sellBanner: "🔔 MALLATTOO GURGURTAA", sellPlain: "MALLATTOO GURGURTAA", aplusSell: "⭐ CARRAA GURGURTAA A+", inShort: "GURGURTAA KEESSA JIRA", mqInShort: "gurgurtaa keessa, dhaabbii {p}", sellShort: "🔴 GURGURTAA", inShortShort: "gurgurtaa keessa", above50: "▲ Cufaan guyyaa giddugala guyyaa-50 ol · mallattoo bittaa eegaa jirra", below50: "▼ Cufaan guyyaa giddugala guyyaa-50 gadi · mallattoo gurgurtaa eegaa jirra", below50No: "GUYYAA-50 GADI · bittaa qofa, mallattoon hin jiru", tfRowH: "Yeroo hunda · qorannoowwan shaamaa cufame dhumaa irratti walii galan", tfRowN: "n/4 = qorannoowwan shaamaa cufame dhumaa irratti walii galan · beeksisni 4H qofa", pending: "⏳ {x}: amma cabaa jira · cufamuu {t} EAT irratti mirkanaa'a", nfa: "⚠ GORSA FAAYINAANSII MITI", dxyH: "DXY · Indeeksii Doolaara Ameerikaa · wabii", vixH: "VIX · Indeeksii sodaa · wabii",
       brake: "DHAABBII KUFAATII", mqBrake: "dhaabbiin kufaatii hojii irra jira: kufaatiin saffisaa sadarkaa daangessa, bittaa haaraa hin jiru", gradeShort: "Sadarkaa BTC", gradeH: "Sadarkaa gabaa Bitcoin", g7: "Guyyaa 7", mqGrade: "Sadarkaa gabaa Bitcoin {s}/100 ({g} · {l}) — {u}", gA: "Ol ka'aa cimaa", gB: "Ol ka'aa", gC: "Giddugaleessa", gD: "Gad bu'aa", gF: "Gad bu'aa cimaa", uA: "Bittaa guutuudhaan", uB: "Bittaatu filatama", uC: "Giddugaleessa · walakkaa", uD: "Gurgurtaatu filatama", uF: "Gurgurtaa qofa",
+      buyUp: "Yoo 4H asii ol cufe biti", sellDn: "Yoo 4H asii gadi cufe gurguri", normRule: "Idilee: qorannoowwan 4 yoo walii galan cabsaa hordofna", earlyN: "Mallattoo haaraa itti aanu eegaa jira",
       closeAt: "Cufi", sl3: "Dhaabbii 3%", sellIf: "Yoo 4H asii ol cufe gurguri", buyIf: "Yoo 4H asii gadi cufe biti", waitRev: "EEGAA JIRA", runs: "Cabsaan dhumaa itti fufa · mallattoo haaraa {p} booda", revRule: "Faallaa: cabsaa faallaa isaa fudhanna", bRev: "{s} · 4H · gatii {p} · dhaabbii {st} · cufi {t}", goldWatchR: "Warqee: hordofuu qofa",
-      phaseH: "Sadarkaa gabaa · funding · open interest", scoreH: "📒 addis-4H Reverse · bu'aa yaalii erga {d} as", anaH: "Xiinxala chaartii", tag: "XIINXALA",
+      phaseH: "Sadarkaa gabaa · funding · open interest", scoreH: "📒 addis-4H {r} · bu'aa yaalii erga {d} as", anaH: "Xiinxala chaartii", tag: "XIINXALA",
       loading: "Fe'amaa jira…", loadingSym: "{s} fe'amaa jira…", slogan: "Chaartiin hin sobu", sub: "GALMAA'I", subbed: "GALMAA'AME ✓", notif: "🔔 Beeksisni banameera · kallattii haaraa hunda ilaali",
       noHist: "{s}f seenaan gahaan hin jiru.", aplus: "⭐ CARRAA BITTAA A+", buy: "🟢 MALLATTOO BITTAA", buyBanner: "🔔 MALLATTOO BITTAA", buyPlain: "MALLATTOO BITTAA", inLong: "BITTAA KEESSA JIRA",
       below200: "GIDDUGALA GUYYAA-200 GADI · mallattoo warqee hin jiru", waiting: "EEGAA JIRA · {n}/4 walii galan", entry: "Seensa", stop: "Dhaabbii", open: "Banaa", stopPlace: "Dhaabbii kaa'amu",
@@ -5613,7 +5711,7 @@ if (LIVE_MODE) (function liveMode() {
     document.head.appendChild(fl);
   }
   const ROT_MIN = Math.max(1, +(P.get("rotate") || 5));
-  const SINCE = Math.floor(Date.parse((P.get("since") || "2026-12-25") + "T00:00:00Z") / 1000);
+  const SINCE = Math.floor(Date.parse((P.get("since") || "2026-11-28") + "T00:00:00Z") / 1000);
   const want = (P.get("syms") || "BTCUSDT,XAUUSDT,NVDAUSDT,SPCXUSDT,NEARUSDT").split(",").map((x) => x.trim().toUpperCase()).filter(Boolean);
   const F = DonchianFilters, NEED = 2 | 8 | 32, PLUS = 1;
   // a different timeframe each minute of a symbol's turn (30m and 5m are added for Live mode only)
@@ -5645,7 +5743,8 @@ if (LIVE_MODE) (function liveMode() {
     for (const id of ["lvPhase", "lvScore"]) $(id).innerHTML = `<span class="neutral">${T("loading")}</span>`;
   }
   const logo = document.querySelector(".brandname img"); if (logo) $("lvLogo").src = logo.src;
-  $("lvScoreH").textContent = T("scoreH", { d: new Date(SINCE * 1000).toLocaleDateString(LANG === "am" ? "am-ET" : LANG === "ar" ? "ar-EG-u-nu-latn" : "en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) });
+  const scoreHead = () => $("lvScoreH").textContent = T("scoreH", { r: A4_NAME[a4Rule()], d: new Date(Math.max(SINCE, Date.parse((a4Periods().find((q) => q.rule === a4Rule())).since) / 1000) * 1000).toLocaleDateString(LANG === "am" ? "am-ET" : LANG === "ar" ? "ar-EG-u-nu-latn" : "en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) });
+  scoreHead();
   // the analysis chart and its legend move into the broadcast layout
   $("lvChart").appendChild($("bsChart")); $("lvChart").appendChild($("bsLegend"));
   // all layers on
@@ -5674,7 +5773,7 @@ if (LIVE_MODE) (function liveMode() {
     if (c.length < 240 || d.length < 40) return null;
     const r = a4Run(c, d, sym ? sym.sym : "");
     const state = r.pending ? "signal" : r.position && !r.early ? "trade" : "wait", q = r.pending || r.position, last = c[c.length - 1];
-    const pp = DonchianCore.paper(r.trades, r.position, last, SINCE);
+    const pp = a4Paper(r, last, SINCE);
     return { r, dir: state === "wait" ? 0 : q.dir, state, pp, aplus: false, strong: false, stop: q && q.stop, target: q && q.target, sigT: r.pending ? last.t : null };
   }
 
@@ -5805,18 +5904,19 @@ if (LIVE_MODE) (function liveMode() {
     // the addis-4H Signals
     const S = system(tlData, s);
     if (S) { scan[tlActive] = { ...S, at: Date.now() }; scoreRender(); }
+    $("lvSysH").textContent = `addis-4H ${A4_NAME[a4Rule()]}`;
     let html = "";
     if (!S) html = `<div class="neutral">${T("noHist", { s: s.name })}</div>`;
     else {
-      const sell = S.dir < 0, p = S.r.position, r = S.r, cellL = (k, v, c) => `<div><span>${T(k)}</span> <b class="${c || ""}">${v}</b></div>`;
+      const sell = S.dir < 0, p = S.r.position, r = S.r, N = r.rule === "normal", cellL = (k, v, c) => `<div><span>${T(k)}</span> <b class="${c || ""}">${v}</b></div>`;
       const st = S.state === "signal" ? `<span class="lv-st ${sell ? "sell" : "go"}">${T(sell ? "sell" : "buy")}</span>`
-        : S.state === "trade" ? `<span class="lv-st ${sell ? "short" : "on"}">${T(sell ? "inShort" : "inLong")}</span>` : `<span class="lv-st wait">${T("waitRev")}</span>`;
+        : S.state === "trade" ? `<span class="lv-st ${sell ? "short" : "on"}">${T(sell ? "inShort" : "inLong")}</span>` : `<span class="lv-st wait">${N && !r.blocked && !r.early ? T("waiting", { n: r.n }) : T("waitRev")}</span>`;
       const oR = p ? p.dir * (price - p.entry) / p.risk : 0;
-      const rows = S.state === "trade" ? cellL("entry", tlFmt(p.entry)) + cellL("sl3", tlFmt(p.stop), "dn") + cellL("closeAt", tlFmt(p.target), "up") + cellL("open", `${(oR >= 0 ? "+" : "") + oR.toFixed(2)}R`, oR >= 0 ? "up" : "dn")
-        : S.state === "signal" ? cellL("sl3", tlFmt(price * (1 - S.dir * A4_STOP / 100)), "dn") + cellL("closeAt", tlFmt(S.target), "up")
-        : r.waits || r.early ? "" : cellL("sellIf", tlFmt(r.hi20), "dn") + cellL("buyIf", tlFmt(r.lo20), "up");
-      const wait = S.state === "wait" && (r.waits || r.early) ? `<div class="lv-pnote">${T("runs", { p: tlFmt(r.waits ? r.waits.level : p.target) })}</div>` : "";
-      html = `${st}<div class="lv-trow rev">${rows}</div>${wait}<div class="lv-tfn">${T("revRule")}${r.gold ? " · " + T("goldWatchR") : ""}</div>`;
+      const rows = S.state === "trade" ? cellL("entry", tlFmt(p.entry)) + (N ? cellL("stop", tlFmt(p.stop), "dn") : cellL("sl3", tlFmt(p.stop), "dn") + cellL("closeAt", tlFmt(p.target), "up")) + cellL("open", `${(oR >= 0 ? "+" : "") + oR.toFixed(2)}R`, oR >= 0 ? "up" : "dn")
+        : S.state === "signal" ? N ? cellL("stopPlace", tlFmt(S.stop), "dn") : cellL("sl3", tlFmt(price * (1 - S.dir * A4_STOP / 100)), "dn") + cellL("closeAt", tlFmt(S.target), "up")
+        : N ? (r.blocked ? "" : cellL(r.side > 0 ? "buyUp" : "sellDn", tlFmt(r.ck.brkLevel), r.side > 0 ? "up" : "dn") + [["breakout", "brk"], ["rays", "trend"], ["volume", "volume"], ["osc", "osc"]].map(([k, t]) => `<div>${r.ck[k] ? "✅" : "❌"} ${T(t)}</div>`).join("")) : r.waits || r.early ? "" : cellL("sellIf", tlFmt(r.hi20), "dn") + cellL("buyIf", tlFmt(r.lo20), "up");
+      const wait = N && S.state === "wait" ? r.early || r.blocked ? `<div class="lv-pnote">${r.early ? T("earlyN") : T(r.gold ? "below200" : "below50No")}</div>` : "" : S.state === "wait" && (r.waits || r.early) ? `<div class="lv-pnote">${T("runs", { p: tlFmt(r.waits ? r.waits.level : p.target) })}</div>` : "";
+      html = `${st}<div class="lv-trow rev">${rows}</div>${wait}<div class="lv-tfn">${T(N ? "normRule" : "revRule")}${r.gold ? " · " + T("goldWatchR") : ""}</div>`;
     }
     $("lvSys").innerHTML = html;
     try { phaseRender(); } catch (e) { /* first scan not ready */ }
@@ -5834,7 +5934,7 @@ if (LIVE_MODE) (function liveMode() {
       <div class="lv-kv"><span>${T("liqAbove")}</span><b>${lq(above)}</b></div>
       <div class="lv-kv"><span>${T("liqBelow")}</span><b>${lq(below)}</b></div>`;
     // marquee: this symbol + the others in the rotation
-    const me = S ? `addis-4H Reverse: ${S.state === "wait" ? (S.r.waits || S.r.early ? T("runs", { p: tlFmt(S.r.waits ? S.r.waits.level : S.r.position.target) }) : `${T("sellIf")} ${tlFmt(S.r.hi20)} · ${T("buyIf")} ${tlFmt(S.r.lo20)}`) : `${T(S.dir < 0 ? (S.state === "signal" ? "sellPlain" : "inShort") : S.state === "signal" ? "buyPlain" : "inLong")} · ${T("sl3")} ${tlFmt(S.stop)} · ${T("closeAt")} ${tlFmt(S.target)}`}` : "";
+    const me = S && S.r.rule === "normal" ? `addis-4H Normal: ${S.state === "wait" ? (S.r.blocked ? T("below50No") : T("mqAgree", { n: S.r.n })) : `${T(S.dir < 0 ? (S.state === "signal" ? "sellPlain" : "inShort") : S.state === "signal" ? "buyPlain" : "inLong")} · ${T("stop")} ${tlFmt(S.stop)}`}` : S ? `addis-4H Reverse: ${S.state === "wait" ? (S.r.waits || S.r.early ? T("runs", { p: tlFmt(S.r.waits ? S.r.waits.level : S.r.position.target) }) : `${T("sellIf")} ${tlFmt(S.r.hi20)} · ${T("buyIf")} ${tlFmt(S.r.lo20)}`) : `${T(S.dir < 0 ? (S.state === "signal" ? "sellPlain" : "inShort") : S.state === "signal" ? "buyPlain" : "inLong")} · ${T("sl3")} ${tlFmt(S.stop)} · ${T("closeAt")} ${tlFmt(S.target)}`}` : "";
     const others = list.filter((i) => i !== tlActive && scan[i]).map((i) => { const o = scan[i]; return `${tlSyms[i].name}: ${o.state === "signal" ? (o.dir < 0 ? T("sellShort") : o.aplus ? T("aplusShort") : T("buyShort")) : o.state === "trade" ? T(o.dir < 0 ? "inShortShort" : "inLongShort") : T("waitRev")}`; });
     const mq = [...(req ? [T("mqReq", { by: req.by ? T("mqReqBy", { u: req.by }) : "", s: req.name })] : []), `${s.name} ${TFL} · ${tlFmt(price)}${chg == null ? "" : " (" + pctTxt(chg) + " " + T("h24") + ")"}`, T("mqBias", { x: txt("bsBias") }), T("mqStruct", { tf: TFL, x: txt("bsTf") }), T("mqRays", { x: txt("bsRaySetup") }), me,
       T("mqLiq", { a: lq(above), b: lq(below) }), lvGradeMq, others.length ? T("watch") + others.join(" · ") : "", T("dxyvix"), LANG_AUTO ? T("schedH") + SCHED.map((x) => `${x.hm} ${LNAME[x.lang]}`).join(" · ") : "", T("nfaBrand")].filter(Boolean).join("   ◆   ");
@@ -5912,6 +6012,8 @@ if (LIVE_MODE) (function liveMode() {
   // every 5 minutes: check the whole rotation for new signals
   async function scanAll() {
     lastScan = Date.now();
+    if (await a4SwLoad()) { for (const k in scan) delete scan[k]; try { liveRender(); } catch (e) { /* first load */ } }      // the master switch, checked every 5 minutes
+    scoreHead();
     for (const i of list) {
       const s = tlSyms[i];
       try {
@@ -5926,7 +6028,7 @@ if (LIVE_MODE) (function liveMode() {
         scan[i] = { ...S, at: Date.now() };
         if (S.state === "signal") {
           const key = `${s.sym}|${S.sigT}`;
-          if (!shown.has(key)) { shown.add(key); banner(s.name, c4[c4.length - 1].c, S.dir, S.target); if (!req && i !== list[pos]) go(list.indexOf(i)); }
+          if (!shown.has(key)) { shown.add(key); banner(s.name, c4[c4.length - 1].c, S.dir, S.target, S.r.rule === "normal" ? S.stop : 0); if (!req && i !== list[pos]) go(list.indexOf(i)); }
         }
       } catch (e) { /* network hiccup: try again next scan */ }
       await new Promise((r) => setTimeout(r, 300));
@@ -6045,10 +6147,10 @@ if (LIVE_MODE) (function liveMode() {
   if (MUSIC_ON) { scanLibrary().then(() => { if (tlRes) playNext(moodOf()); }); setInterval(scanLibrary, 30 * 60e3); }   // new files are picked up every 30 min
   setInterval(() => { mood = moodOf(); if (MUSIC_ON && libReady && !lastUrl && tlRes) playNext(mood); }, 3000);
   let bannerTimer = null;
-  function banner(name, price, dir, target) {
+  function banner(name, price, dir, target, nStop) {
     const b = $("lvBanner");
     b.className = "lv-banner show" + (dir < 0 ? " sell" : "");
-    b.innerHTML = `<div class="t">${T(dir < 0 ? "sellBanner" : "buyBanner")}</div><div class="s">${T("bRev", { s: name, p: tlFmt(price), st: tlFmt(price * (1 - dir * A4_STOP / 100)), t: tlFmt(target) })}</div><div class="n">${T("revRule")} · ${T("nfaSmall")}</div>`;
+    b.innerHTML = `<div class="t">${T(dir < 0 ? "sellBanner" : "buyBanner")}</div><div class="s">${nStop ? T("bSub", { s: name, p: tlFmt(price), st: tlFmt(nStop) }) : T("bRev", { s: name, p: tlFmt(price), st: tlFmt(price * (1 - dir * A4_STOP / 100)), t: tlFmt(target) })}</div><div class="n">${T(nStop ? "normRule" : "revRule")} · ${T("nfaSmall")}</div>`;
     clearTimeout(bannerTimer); bannerTimer = setTimeout(() => { b.className = "lv-banner"; }, 60e3);
   }
 

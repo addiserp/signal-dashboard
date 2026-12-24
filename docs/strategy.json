@@ -1,0 +1,7 @@
+{
+ "note": "Master switch. The last period is the signal in use on Telegram, the live screen and in the app. Changed by the Master switch workflow (Actions).",
+ "periods": [
+  { "rule": "normal", "since": "2026-11-28T00:00:00Z" },
+  { "rule": "reverse", "since": "2026-12-25T00:00:00Z" }
+ ]
+}

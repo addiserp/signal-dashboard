@@ -30,18 +30,19 @@ page = f"""<!doctype html>
 <script>
 "use strict";
 {engines}
-// ---- the addis-4H rule, copied from index.html ----
-{rule}
 // ---- candle download, copied from index.html ----
 {loader}
 // ---- hourly check ----
 function load(key, fallback) {{ try {{ const v = localStorage.getItem(key); return v ? JSON.parse(v) : fallback; }} catch (e) {{ return fallback; }} }}
 function save(key, val) {{ try {{ localStorage.setItem(key, JSON.stringify(val)); }} catch (e) {{}} }}
+// ---- both signals and the master switch, copied from index.html ----
+{rule}
 const fmt = (x) => x >= 1000 ? x.toLocaleString("en-US", {{ maximumFractionDigits: 0 }}) : x >= 1 ? x.toFixed(2) : x.toPrecision(4);
 async function bgCheck() {{
   const syms = load("tvdash.notifySyms", []) || [];
   const sent = load("tvdash.notified", {{}}) || {{}};
   const now = Date.now() / 1000, notes = [], log = [], book = [];
+  await a4SwLoad();
   const risk = +load("tvdash.ccRisk", 1) || 1, max = +load("tvdash.ccMax", 2) || 2, inHours = a4InHours(load("tvdash.hours", null));
   for (const s of syms) {{
     try {{
@@ -49,23 +50,24 @@ async function bgCheck() {{
       const d = (await tlFetch(a4Src(s), "1d")).filter((x) => x.t + 86400 <= now);
       if (c.length < 240 || d.length < 40) {{ log.push(s.name + ": not enough candles"); continue; }}
       const r = a4Run(c, d, s.sym);
-      const open = r.gold ? null : a4OpenRisk(r, risk);
-      if (open) book.push([s.name, open]);
-      const fresh = r.events.filter((e) => now - (e.t + 14400) < 8 * 3600), pick = (type) => fresh.filter((e) => e.type === type && (type === "signal" || e.entryT >= A4_START)).pop();
-      const ev = r.pending ? pick("signal") : null, end = pick("exit"), move = r.position ? pick("target") : null, W = r.gold ? " Watch only: gold lost money in the test." : "";
-      log.push(s.name + ": " + (r.pending ? "SIGNAL" : r.position && !r.early ? "in a trade" : "waiting"));
+      for (const q of [r, r.other]) {{ const open = r.gold ? null : a4OpenRisk(q, risk); if (open) book.push([s.name + (q === r ? "" : " (" + A4_NAME[q.rule] + ")"), open]); }}
+      log.push(s.name + ": " + (r.pending ? "SIGNAL" : r.position && !r.early ? "in a trade" : "waiting") + " (" + A4_NAME[r.rule] + ")");
       const tell = (key, title, body, sig) => {{
         if (sent[key]) return;
         if (!inHours) {{ log.push(s.name + ": waits for your trading hours"); return; }}      // told at the first check inside them
         sent[key] = now; notes.push({{ id: key, title, body, sig }});
       }};
       const net = (x) => (x >= 0 ? "+" : "") + x.toFixed(2) + "R";
-      if (end) tell(s.sym + "|exit|" + end.t, (end.r > 0 ? "✅ " : "🔴 ") + s.name + (end.how === "stop" ? " — stop loss hit" : " — closing price reached"), "The " + (end.dir > 0 ? "buy" : "sell") + " from " + fmt(end.entry) + " closed at " + fmt(end.price) + ": " + net(end.r) + " before fees.");
-      if (move && move.entryT === r.position.entryT) tell(s.sym + "|move|" + move.t, "🎯 " + s.name + " — move your closing price", "Close the " + (move.dir > 0 ? "buy" : "sell") + " at " + fmt(move.target) + " (was " + fmt(move.from) + "). The stop loss stays at " + fmt(r.position.stop) + ".");
-      if (ev && ev.t + 14400 >= A4_START) {{
-        const old = (now - ev.t - 14400) / 3600, t2 = A4_2Y[s.sym] || A4_2Y.ALL;
-        tell(s.sym + "|" + ev.t + "|" + ev.dir, (ev.dir > 0 ? "🟢 " : "🔻 ") + s.name + " — " + (ev.dir > 0 ? "BUY" : "SELL") + " signal",
-          "4H close " + fmt(ev.price) + " · stop loss " + fmt(ev.stop) + " (3%) · close at " + fmt(ev.target) + "." + (old > 1.5 ? " This closed " + Math.round(old) + " h ago: check the price before you enter." : "") + " 2-year test" + (A4_2Y[s.sym] ? "" : " (BTC, ETH, ZEC)") + ": " + (t2[2] >= 0 ? "+" : "−") + Math.abs(t2[2]) + "%, " + t2[1] + "% wins, worst drop " + t2[3] + "%." + W, true);
+      // the signal that is on, then trades still open from the other one: their moves and their end, no new signals
+      for (const q of [r, r.other]) {{
+        const N = q.rule === "normal", who = q === r ? "" : A4_NAME[q.rule] + " trade: ", id = s.sym + "|" + (N ? "n" : "r") + "|", fresh = q.events.filter((e) => now - (e.t + 14400) < 8 * 3600), pick = (type) => fresh.filter((e) => e.type === type).pop();
+        const end = pick("exit"), was = end && q.trades.find((t) => t.exitT === end.t), move = q.position && !q.early ? pick(N ? "stop" : "target") : null, ev = q === r && q.pending ? pick("signal") : null;
+        if (was && a4Mine(q.rule, was.t)) tell(id + "exit|" + end.t, (end.r > 0 ? "✅ " : "🔴 ") + s.name + (N || end.how === "stop" ? " — stop loss hit" : " — closing price reached"), who + "The " + (end.dir > 0 ? "buy" : "sell") + " from " + fmt(end.entry) + " closed at " + fmt(end.price) + ": " + net(end.r) + " before fees.");
+        if (move && move.t >= q.position.entryT) tell(id + "move|" + move.t, (N ? "🔼 " : "🎯 ") + s.name + (N ? " — move your stop" : " — move your closing price"), who + (N ? "Move the stop of the " + (move.dir > 0 ? "buy" : "sell") + " to " + fmt(move.stop) + " (was " + fmt(move.from) + ")." : "Close the " + (move.dir > 0 ? "buy" : "sell") + " at " + fmt(move.target) + " (was " + fmt(move.from) + "). The stop loss stays at " + fmt(q.position.stop) + "."));
+        if (!ev) continue;
+        const old = (now - ev.t - 14400) / 3600, T = A4_2Y[q.rule], t2 = T[s.sym] || T.ALL;
+        tell(id + ev.t + "|" + ev.dir, (ev.dir > 0 ? "🟢 " : "🔻 ") + s.name + " — " + (ev.dir > 0 ? "BUY" : "SELL") + " signal (" + A4_NAME[q.rule] + ")",
+          "4H close " + fmt(ev.price) + " · stop loss " + fmt(ev.stop) + (N ? " (2×ATR)." + (ev.dir < 0 ? " Half size." : "") : " (3%) · close at " + fmt(ev.target) + ".") + (old > 1.5 ? " This closed " + Math.round(old) + " h ago: check the price before you enter." : "") + " 2-year test" + (T[s.sym] ? "" : " (BTC, ETH, ZEC)") + ": " + (t2[2] >= 0 ? "+" : "−") + Math.abs(t2[2]) + "%, " + t2[1] + "% wins, worst drop " + t2[3] + "%." + (r.gold ? " Watch only." : ""), true);
       }}
     }} catch (e) {{ log.push(s.name + ": " + e.message); }}
   }}
