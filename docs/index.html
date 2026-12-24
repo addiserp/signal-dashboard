@@ -25,7 +25,7 @@
   html{-webkit-text-size-adjust:100%}
   body{margin:0;background:var(--bg);color:var(--text);font:14px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
     padding-bottom:env(safe-area-inset-bottom)}
-  header{position:sticky;top:0;z-index:5;background:rgba(14,17,23,.97);border-bottom:1px solid var(--line);
+  header{position:sticky;top:0;z-index:5;background:#0e1117;border-bottom:1px solid var(--line);
     backdrop-filter:blur(6px);padding-top:env(safe-area-inset-top)}
   .bar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:10px var(--gutter)}
   .brand{display:flex;align-items:center;gap:10px;min-width:0}
@@ -322,7 +322,7 @@
     body{padding-bottom:calc(66px + env(safe-area-inset-bottom))}
     .hd-title{display:block;font-size:18px;font-weight:700}
     .views,.quick .pill,.controls{display:none !important}
-    .tabbar{display:grid;grid-template-columns:repeat(5,1fr);position:fixed;left:0;right:0;bottom:0;z-index:20;background:rgba(14,17,23,.98);border-top:1px solid var(--line);padding:4px 4px calc(4px + env(safe-area-inset-bottom))}
+    .tabbar{display:grid;grid-template-columns:repeat(5,1fr);position:fixed;left:0;right:0;bottom:0;z-index:20;background:#0e1117;border-top:1px solid var(--line);padding:4px 4px calc(4px + env(safe-area-inset-bottom))}
     .tabbar button{border:0;background:transparent;color:var(--muted);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:54px;padding:4px 0;font-size:12px;font-weight:600}
     .tabbar button.on{color:#7fb0ff}
     .tabbar svg{width:23px;height:23px}
@@ -365,6 +365,9 @@
   .rs-w{padding:12px 14px;display:grid;gap:12px} .rs-w h3{margin:0;font-size:17px} .rs-w .five{display:grid;gap:0} .rs-w .five div{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)} .rs-w .five div:last-child{border:0} .rs-w .five small{color:var(--muted)}
   .rs-warn{border-left:3px solid #f59e0b;padding:2px 0 2px 12px;font-size:14px;line-height:1.5} .rs-buy{display:flex;flex-wrap:wrap;gap:8px;align-items:end} .rs-buy label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)} .rs-buy input{width:110px;min-height:44px;font-size:16px;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px 10px} .rs-buy button{min-height:44px;font-weight:600}
   .rs-n{display:block;padding:11px 14px;border-top:1px solid var(--line);color:var(--text);text-decoration:none;line-height:1.4} .rs-n small{display:block;color:var(--muted);margin-top:2px}
+  /* the name column stays visible while the table is swiped sideways */
+  #btRResults .tt th:first-child,#rvTable td:first-child{position:sticky;left:0;z-index:1;background:var(--panel)} #rvTable tr.df-mine td:first-child{background:#1b2636}
+  @media (max-width:760px){ #rvTable td:first-child{min-width:150px;max-width:170px;box-shadow:1px 0 0 var(--line)} }
   .views svg,.tabbar svg{fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
   body.live>.tape,body.live>.subnav,body.live>.tabbar,body.live #homeView,body.live #calcView,body.live #moversView,body.live #moreView,body.live #gradeView,body.live #researchView,body.live #wiz{display:none!important}
   /* ---------- LIVE MODE (?live=1) ---------- */
@@ -718,7 +721,7 @@
       <div class="bt-modes" id="btModes" role="tablist" aria-label="Strategy">
         <button type="button" data-mode="trend">Our strategy and trend systems<small>Donchian breakout, filters, EMA, structure · 4H / 1D</small></button>
         <button type="button" data-mode="intraday">Intraday setups<small>Ray, BOS+OTE, sweep, precision · 15m / 1h / 4h · lost money in tests</small></button>
-        <button type="button" data-mode="reverse">Reverse signal<small>For reference only: it lost on every coin · 4H / 1D</small></button>
+        <button type="button" data-mode="reverse">Reverse signal<small>For reference only: lost on every coin over 5 years · 4H / 1D</small></button>
       </div>
       <select id="btMode" hidden><option value="trend">Trend following</option><option value="intraday">Intraday playbooks</option><option value="reverse">Reverse signal</option></select>
       <label class="tf-lbl">Period <select id="btPeriod">
@@ -815,6 +818,10 @@
     </section>
   </div>
 
+  <section class="tv-card" id="rpCard" hidden>
+    <div class="card-title">Paper test: reverse with a 3% stop <small id="rpWhen"></small></div>
+    <div id="rpBody"><div class="msg">Loading…</div></div>
+  </section>
   <div id="btRResults" hidden>
     <section class="tv-card">
       <div class="tv-top" id="rvHead"></div>
@@ -970,7 +977,7 @@
     <div class="card-title">Risk notice and privacy</div>
     <div class="msg"><b>Risk.</b> Addis 4H is an information and education tool. It is not financial advice and it does not place trades. Trading with leverage can lose all your money. Check that trading is allowed where you live.<br><br><b>Privacy.</b> There is no account. Your symbols, account size and settings stay on this device. Prices, charts and market data load from other services (Binance, TradingView, Alternative.me, DefiLlama and GitHub), which can see your internet address like any website does.</div>
   </section>
-  <div class="msg">Addis 4H · version 59 · Charts never lie</div>
+  <div class="msg">Addis 4H · version 60 · Charts never lie</div>
 </div>
 
 <nav class="tabbar" id="tabbar" aria-label="Main menu"></nav>
@@ -4728,6 +4735,7 @@ function btModeVis() {
   document.getElementById("btIntraAll").hidden = !intra;
   document.getElementById("btTrendAll").hidden = !trend;
   document.getElementById("btRevAll").hidden = !rev;
+  if (!rev) document.getElementById("rpCard").hidden = true;
   if (!trend) document.getElementById("btTResults").hidden = true;
   if (!rev) document.getElementById("btRResults").hidden = true;
   if (!intra) document.getElementById("btResults").hidden = true;
@@ -4801,16 +4809,17 @@ function rvRender(out) {
     <div><div class="muted">Period</div><div><b>${new Date(out.from * 1000).toLocaleDateString()} → ${new Date(out.to * 1000).toLocaleDateString()}</b></div></div>
     <div><div class="muted">Settings</div><div>${RV_SRC[o.src]} · ${o.tf} candles · ${o.sides === "both" ? "buy + sell signals" : "buy signals only"} · fees ${o.feePct}%/side · funding ${o.fundingPct ? "0.01%/8h" : "off"} · risk ${o.risk}% per trade</div></div>
     ${out.proxy ? `<div style="flex-basis:100%"><span class="neutral" style="font-size:12px">${out.proxy}</span></div>` : ""}`;
+  const shortTest = out.to - out.from < 2.9 * 365 * 86400, five = o.tf === "4h" ? RP_5Y[(tlSyms.find((x) => x.name === out.sym) || {}).sym] : null;
   const row = (name, z, id) => {
     const cls = id === sel ? ` class="df-mine"` : "", nm = id ? `<a href="#" data-rv="${id}">${name}</a>` : name;
     if (!z || !z.n) return `<tr${cls}><td>${nm}</td><td colspan="7" class="neutral">no trades</td></tr>`;
-    return `<tr${cls}><td>${nm}</td><td>${z.n}</td><td>${(z.winRate * 100).toFixed(0)}%</td><td>${col(z.avgR, btFmtR(z.avgR))}</td><td>${btFmtR(z.worst)}</td><td>${z.ret <= -99.5 ? `<b class="bear" style="background:none;border:0">wiped out</b>` : col(z.ret, (z.ret >= 0 ? "+" : "") + z.ret.toFixed(0) + "%")}</td><td>−${z.dd.toFixed(0)}%</td><td>${id && !RV.find((v) => v.id === id).limited && z.avgR > 0 ? `<span class="badge bear">no loss limit</span>` : tbtVerdict(z)}</td></tr>`;
+    return `<tr${cls}><td>${nm}</td><td>${z.n}</td><td>${(z.winRate * 100).toFixed(0)}%</td><td>${col(z.avgR, btFmtR(z.avgR))}</td><td>${btFmtR(z.worst)}</td><td>${z.ret <= -99.5 ? `<b class="bear" style="background:none;border:0">wiped out</b>` : col(z.ret, (z.ret >= 0 ? "+" : "") + z.ret.toFixed(0) + "%")}</td><td>−${z.dd.toFixed(0)}%</td><td>${id && !RV.find((v) => v.id === id).limited && z.avgR > 0 ? `<span class="badge bear">no loss limit</span>` : shortTest && z.avgR > 0 ? `<span class="badge neutral">test too short</span>` : tbtVerdict(z)}</td></tr>`;
   };
   document.getElementById("rvTable").innerHTML = row(`<b>Normal signal</b> <span class="neutral">(${RV_SRC[o.src]})</span>`, out.base) + RV.map((v) => row(`${v.id === sel ? "● " : ""}Reverse · ${rvStop(v)}<small>closes at the ${v.close === "trail" ? "trailing" : "first"} stop</small>`, out.rows[v.id], v.id)).join("");
   document.querySelectorAll("#rvTable a[data-rv]").forEach((a) => a.onclick = (e) => { e.preventDefault(); save("tvdash.rvSel", a.dataset.rv); rvRender(rvLast); });
   const lucky = RV.some((v) => !v.limited && out.rows[v.id].n && out.rows[v.id].avgR > 0);
   const good = RV.filter((v) => v.limited && out.rows[v.id].n >= 30 && out.rows[v.id].avgR > 0).sort((a, b) => out.rows[b.id].avgR - out.rows[a.id].avgR), b = out.base.avgR || 0;
-  document.getElementById("rvNote").innerHTML = (good.length
+  document.getElementById("rvNote").innerHTML = (shortTest ? `<b class="bear" style="background:none;border:0">This period is too short to trust the reverse side.</b> ${five ? `Over 5 years the 3% version turned an account of 100 into ${100 + five.rev} on ${out.sym}, and the normal signal into ${100 + five.base} (2% risk, plain breakout).` : "On seven coins it made money in the last 12 months and lost over 5 years."} Choose “Last 5 years” above.<br><br>` : "") + (good.length
     ? `<b>${good.length} of the ${RV.filter((v) => v.limited).length} reverse versions with their own stop made money here.</b> Best: ${rvName(good[0])}, ${btFmtR(out.rows[good[0].id].avgR)} per trade against ${btFmtR(b)} for the normal signal. The best of several tries always flatters: check it on another coin and period.`
     : `<b>No reverse version with its own stop made money here.</b> The normal signal made ${btFmtR(b)} per trade.`) + ` A high win % is normal for the reverse side: many small wins, and a few very large losses (see “Worst trade”).${lucky ? " <b>A version without its own stop looks good here only because no trend has run away from it yet</b>: on other coins the same version lost the whole account." : ""} Tap a version to see its trades and curve.`;
   document.getElementById("rvTradesNote").textContent = rvName(V);
@@ -4839,11 +4848,50 @@ function rvRenderAll() {
   }).join("");
 }
 function rvShowSaved() {
+  document.getElementById("rpCard").hidden = false; rpLoad();
   const s = tlSyms[btActive], o = rvOpts(), saved = load("tvdash.rv." + rvKey(s, o), null);
   document.getElementById("btResults").hidden = document.getElementById("btTResults").hidden = true;
   if (saved && saved.opts.risk === o.risk) rvRender(saved);
   else { document.getElementById("btRResults").hidden = true; document.getElementById("btProg").textContent = `No reverse-signal result for ${s.name} with these settings yet. Tap "Run backtest".`; }
   rvRenderAll();
+}
+
+// ---------- paper test of the reverse signal: 3% stop, closes at the normal trade's trailing stop (4H, buy + sell signals) ----------
+// account change in % over 5 years to 24 Dec 2026, 2% risk per trade, after fees (research/rev5y.mjs)
+const RP_5Y = { BTCUSDT: { rev: -44, base: 130 }, ETHUSDT: { rev: -40, base: 76 }, SOLUSDT: { rev: -72, base: 82 }, ZECUSDT: { rev: -28, base: 20 }, BNBUSDT: { rev: -55, base: 29 }, XRPUSDT: { rev: -53, base: 8 }, LINKUSDT: { rev: -68, base: -30 } };
+const RP_START = Date.UTC(2026, 11, 24, 20) / 1000;      // trades from this candle on count for the paper record
+const rp = {};
+function rpCalc(c, d, need) {
+  const X = DonchianFilters.context({ "4h": c, "1d": d }, "4h"), r = DonchianFilters.replayDonchian(X, { sides: "both", need }), p = r.position;
+  const base = r.trades.concat(p ? [{ dir: p.dir, t: p.entryT, entry: p.entry, stop0: p.stop0 }] : []);
+  const ts = DonchianFilters.reverse(X, base, { close: "trail", stopPct: 3, feePct: 0.05, fundingPct: 0.01 }), last = ts[ts.length - 1];
+  const open = last && last.how === "open" && p && last.t === p.entryT ? { ...last, tp: p.stop } : null;
+  return { open, pending: r.pending, done: ts.filter((t) => t !== last || t.how !== "open").filter((t) => t.t >= RP_START) };
+}
+async function rpLoad() {
+  const s = tlSyms[btActive], key = s.sym + "|" + dfMask(), $ = (id) => document.getElementById(id), show = () => { const n = tlSyms[btActive]; if (n.sym + "|" + dfMask() === key && document.getElementById("btMode").value === "reverse") rpRender(s, rp[key]); };
+  if (rp[key]) show(); else $("rpBody").innerHTML = '<div class="msg">Loading…</div>';
+  if (rp[key] && Date.now() - rp[key].at < 60e3) return;
+  try {
+    const src = a4Src(s), nowS = Date.now() / 1000, [a, b] = await Promise.all([tlFetch(src, "4h"), tlFetch(src, "1d")]);
+    const c = a.filter((x) => x.t + 14400 <= nowS); if (c.length < 260) throw new Error("not enough history yet");
+    rp[key] = { ...rpCalc(c, b.filter((x) => x.t + 86400 <= nowS), dfMask()), live: a[a.length - 1].c, at: Date.now() };
+  } catch (e) { if (!rp[key]) { $("rpBody").innerHTML = `<div class="msg err">Couldn't load ${hx(s.name)} (${hx(e.message)}).</div>`; return; } }
+  show();
+}
+function rpRender(s, z) {
+  const f = RP_5Y[s.sym], o = z.open, side = (d) => d > 0 ? "Buy" : "Sell", sum = z.done.reduce((a, t) => a + t.r, 0), w = z.done.filter((t) => t.r > 0).length;
+  document.getElementById("rpWhen").textContent = `${s.name} · 4H · ${dfMask() ? "Donchian + my switches" : "plain Donchian breakout"} · not sent to Telegram`;
+  let now;
+  if (z.pending) { const d = -z.pending.dir; now = `<b>${side(d)} at the next candle's open.</b> Stop loss 3% ${d > 0 ? "below" : "above"} the entry. Close at ${tlFmt(z.pending.stop)}.`; }
+  else if (o) {
+    const hit = o.dir > 0 ? z.live <= o.stop0 : z.live >= o.stop0, done = o.dir > 0 ? z.live >= o.tp : z.live <= o.tp;
+    now = `<b>${o.dir > 0 ? "Bought" : "Sold"} at ${tlFmt(o.entry)}</b>, ${hmAgo(o.t)}. Stop loss ${tlFmt(o.stop0)}, closes at ${tlFmt(o.tp)}. ${hit ? "The stop loss was reached." : done ? "The closing price was reached." : `Now ${hmR(o.dir * (z.live - o.entry) / (o.entry * 0.03))}`}`;
+  } else now = "No open reverse trade. The next one starts at the next breakout signal.";
+  document.getElementById("rpBody").innerHTML = `<div class="msg" style="font-size:15px;color:var(--text)">${now}</div>
+    <table class="tt"><tbody><tr><td>Paper result since 24 Dec 2026</td><td>${z.done.length ? `${hmR(sum)} · ${z.done.length} closed, ${w} won` : "no closed trade yet"}</td></tr>
+    ${f ? `<tr><td>5-year test, this version</td><td><b class="${f.rev >= 0 ? "up" : "dn"}">${f.rev > 0 ? "+" : ""}${f.rev}%</b></td></tr><tr><td>5-year test, normal signal</td><td><b class="${f.base >= 0 ? "up" : "dn"}">${f.base > 0 ? "+" : ""}${f.base}%</b></td></tr>` : ""}</tbody></table>
+    <div class="msg">Paper only. 1R is 3% of the entry price here. The 5-year numbers use a plain breakout with 2% risk per trade, after fees. ${f && f.rev < 0 ? "<b>They lost money, so don't trade this with real money.</b>" : "This version lost on all seven coins we tested over 5 years."}</div>`;
 }
 
 /* ==== grade/grade-core.js + grade/grade-view.js (tools/add_grade.py) ==== */
