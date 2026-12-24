@@ -317,7 +317,7 @@
   .hm-row.sig{border-color:#4c8dff;background:rgba(76,141,255,.09)}
   .hm-row .n{font-weight:700;font-size:16px} .hm-row .n small{color:var(--muted);font-weight:400;font-size:12px;margin-left:4px} .hm-row .p{text-align:right;font-variant-numeric:tabular-nums;font-weight:600} .hm-row .p small{display:inline-block;margin-left:6px;font-weight:600}
   .hm-row .d{color:var(--muted);font-size:13px;grid-column:1/-1;line-height:1.45} .hm-row .s{grid-column:1/-1}
-  .subnav.sw{margin:12px 14px 0;max-width:none}.subnav.sw button.on{background:#2563eb;color:#fff}.sw-d{display:inline-block;width:20px;height:20px;line-height:20px;border-radius:5px;text-align:center;font-size:11px;font-weight:700;margin-right:3px}.sw-d.w{background:rgba(34,197,94,.2);color:#86efac}.sw-d.l{background:rgba(239,68,68,.2);color:#fca5a5}#swWho button{margin-left:6px}
+  .subnav.sw{margin:12px 14px 0;max-width:none}.subnav.sw button.on{background:#2563eb;color:#fff}.sw-d{display:inline-block;width:20px;height:20px;line-height:20px;border-radius:5px;text-align:center;font-size:11px;font-weight:700;margin-right:3px}#swTab td{white-space:nowrap}.sw-d.w{background:rgba(34,197,94,.2);color:#86efac}.sw-d.l{background:rgba(239,68,68,.2);color:#fca5a5}#swWho button{margin-left:6px}
   .hm-lv{grid-column:1/-1;display:flex;gap:18px;flex-wrap:wrap;margin-top:6px}.hm-lv>span{display:flex;flex-direction:column;gap:2px}.hm-lv small{color:var(--muted);font-size:12px}.hm-lv b{font-size:15px;font-variant-numeric:tabular-nums}
   .up{color:#22c55e} .dn{color:#f87171}
   @media (max-width:760px){
@@ -693,7 +693,7 @@
     <div class="subnav sw"><button type="button" data-sw="normal">Normal</button><button type="button" data-sw="reverse">Reverse</button></div>
     <div class="msg" id="swWho"></div>
     <details class="in"><summary>Which signal is doing better?</summary>
-      <div style="overflow-x:auto"><table class="tt"><thead><tr><th>Coin</th><th>Normal, last 6</th><th>Reverse, last 6</th><th>RSI 4H</th></tr></thead><tbody id="swTab"></tbody></table></div>
+      <div style="overflow-x:auto"><table class="tt"><thead><tr><th>Coin</th><th>Normal, last 5</th><th>Reverse, last 5</th><th>RSI 4H</th></tr></thead><tbody id="swTab"></tbody></table></div>
       <div class="msg">W = won, L = lost, newest on the right, whether the signal was on or not. RSI above 60 or below 40 often means a strong trend. Both signals can lose at the same time: in the 2-year test, 98 of 234 losing Reverse trades were losers on the breakout side too.</div>
     </details>
   </section>
@@ -2681,7 +2681,7 @@ function swRender() {
   $("swWhat").textContent = on === "normal" ? "Buys a break up, sells a break down, when four checks agree. The stop follows price." : "Takes the other side of a breakout. Stop loss 3%, closes at a price that moves.";
   $("swWho").innerHTML = own ? `Your own choice on this phone. Telegram and the live screen use <b>${A4_NAME[tg.rule]}</b>. <button type="button" id="swFollow">Use the same as Telegram</button>` : "The same signal as Telegram and the live screen.";
   const f = $("swFollow"); if (f) f.onclick = () => swSet(null);
-  const dots = (r) => { const t = r.trades.slice(-6); return t.length ? t.map((x) => { const n = DonchianCore.netR(x); return `<span class="sw-d ${n > 0 ? "w" : "l"}" title="${n.toFixed(2)}R">${n > 0 ? "W" : "L"}</span>`; }).join("") : "–"; };
+  const dots = (r) => { const t = r.trades.slice(-5); return t.length ? t.map((x) => { const n = DonchianCore.netR(x); return `<span class="sw-d ${n > 0 ? "w" : "l"}" title="${n.toFixed(2)}R">${n > 0 ? "W" : "L"}</span>`; }).join("") : "–"; };
   $("swTab").innerHTML = A4_ALERT.filter((x) => !x.watch && a4Runs[x.sym]).map((x) => { const r = a4Runs[x.sym].r, by = { [r.rule]: r, [r.other.rule]: r.other }, v = rsi14(r.X.c); return `<tr><td><b>${x.name}</b></td><td>${dots(by.normal)}</td><td>${dots(by.reverse)}</td><td>${v.toFixed(0)}</td></tr>`; }).join("") || `<tr><td colspan="4" class="neutral">Loading…</td></tr>`;
 }
 document.querySelectorAll("#swCard [data-sw]").forEach((b) => b.onclick = () => swSet(b.dataset.sw));
