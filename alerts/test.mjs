@@ -6,7 +6,8 @@ import { fileURLToPath } from "node:url";
 const here = dirname(fileURLToPath(import.meta.url));
 let bad = 0; const ok = (name, c, extra = "") => { console.log(`${c ? "ok  " : "FAIL"} ${name}${c ? "" : "  " + extra}`); if (!c) bad++; };
 const box = () => mkdtempSync("/tmp/alerts-");
-const OLD = '{"strategy":"normal"}', NEW = '{"strategySince":"2026-01-01T00:00:00Z"}';      // the first tests cover the old rule, which stays available as "strategy": "normal"
+const per = (...a) => ({ periods: a.map(([rule, since]) => ({ rule, since })) }), DAY0 = "2026-11-28T00:00:00Z", iso = (ms) => new Date(ms).toISOString(), H4 = 14400e3, OPEN = Math.floor(Date.now() / H4) * H4;
+const OLD = JSON.stringify(per(["normal", DAY0])), NEW = JSON.stringify(per(["normal", DAY0], ["reverse", iso(OPEN - 3 * H4)])), NEW0 = JSON.stringify(per(["reverse", "2026-01-01T00:00:00Z"]));
 function run(dir, env = {}) {
   env = { CONFIG_PATCH: OLD, ...env };
   const sent = join(dir, "sent.txt"); rmSync(sent, { force: true });
@@ -41,7 +42,7 @@ function run(dir, env = {}) {
   ok("cache lost: the paper record comes back from the repo file", t.some((x) => x.net === 3.78) && a.code === 0, a.out); ok("trades of the older rule aren't counted", !t.some((x) => x.t < Date.UTC(2026, 10, 28) / 1000)); }
 { // a fresh sell on BTC and ETH: walk the clock back so that the breakout candle has just closed
   let sig = [], big = [];
-  for (let left = 14; left >= 1 && !sig.length; left--) { sig = run(box(), { FALL: String(left) }).msgs.filter((m) => m[0] === "111" && /SELL s/.test(m[1])); if (sig.length) big = run(box(), { FALL: String(left), CONFIG_PATCH: '{"strategy":"normal","maxTotalRiskPct":0.75,"accountUSDT":1000}' }).msgs.filter((m) => m[0] === "111" && /SELL s/.test(m[1])); }
+  for (let left = 14; left >= 1 && !sig.length; left--) { sig = run(box(), { FALL: String(left) }).msgs.filter((m) => m[0] === "111" && /SELL s/.test(m[1])); if (sig.length) big = run(box(), { FALL: String(left), CONFIG_PATCH: JSON.stringify({ ...per(["normal", DAY0]), maxTotalRiskPct: 0.75, accountUSDT: 1000 }) }).msgs.filter((m) => m[0] === "111" && /SELL s/.test(m[1])); }
   if (process.argv[2] === "-v") console.log([sig[0], big[0]].map((m) => m && m[1]).join("\n---\n"));
   ok("sell signals say half size", sig.length > 0 && sig.every((m) => /Size: <b>half<\/b> \(0\.5% risk instead of 1%\)/.test(m[1])), JSON.stringify(sig));
   ok("a late alert in the entry candle isn't called skipped", sig.every((m) => !/<b>Skip:/.test(m[1])), JSON.stringify(sig));
@@ -50,21 +51,29 @@ function run(dir, env = {}) {
   ok("position size uses the half risk", big.some((m) => /Size at 0\.5% risk of/.test(m[1])), JSON.stringify(big)); }
 // ---------- the reverse strategy (main strategy since 25 Dec 2026) ----------
 const say = (m) => process.argv[2] === "-v" && m && console.log(m[1] + "\n");
-{ const d = box(), a = run(d, { CONFIG_PATCH: NEW }), sw = a.msgs.filter((m) => /new main strategy/.test(m[1])); say(sw[0]);
+{ const d = box(), a = run(d, { CONFIG_PATCH: NEW }), sw = a.msgs.filter((m) => /switched to the Reverse signal/.test(m[1])); say(sw[0]);
   ok("the switch is announced once to everybody", a.code === 0 && sw.length === 3 && /\+9%, 50% of trades won, worst drop 31%/.test(sw[0][1]) && !/undefined|NaN|\$\{/.test(sw[0][1]), a.out);
-  const b = run(d, { CONFIG_PATCH: NEW }); ok("and not again", b.code === 0 && !b.msgs.some((m) => /new main strategy/.test(m[1])), b.out);
+  const b = run(d, { CONFIG_PATCH: NEW }); ok("and not again", b.code === 0 && !b.msgs.some((m) => /switched to the Reverse signal/.test(m[1])), b.out);
   ok("the old and the new record are separate files", existsSync(join(d, "ledger-reverse.json")) && JSON.parse(readFileSync(join(d, "ledger-reverse.json"))).trades.every((t) => t.sys === "reverse3") && JSON.parse(readFileSync(join(d, "ledger.json"))).trades.every((t) => t.sys === "filters"));
   const c = run(d, { CONFIG_PATCH: NEW, MODE: "summary" }), m = c.msgs[0]; say(m); ok("summary of the reverse strategy", m && /Daily status · addis-4H Reverse/.test(m[1]) && !/undefined|NaN|Filters now/.test(m[1]) && /2-year test/.test(m[1]), c.out); }
 { let sig = [], mv = [], ex = [], live = [];
-  for (let i = 1; i <= 45; i++) { const d = box(), a = run(d, { SEED: String(i * 977), FALL: String(i % 9), CONFIG_PATCH: NEW }), one = a.msgs.filter((m) => m[0] === "111"); sig = sig.concat(one.filter((m) => /<b>(BUY|SELL) signal<\/b>/.test(m[1]))); mv = mv.concat(one.filter((m) => /move your closing price/.test(m[1]))); ex = ex.concat(one.filter((m) => /stop loss hit|closing price reached/.test(m[1]))); }
+  for (let i = 1; i <= 45; i++) { const d = box(), a = run(d, { SEED: String(i * 977), FALL: String(i % 9), CONFIG_PATCH: NEW0 }), one = a.msgs.filter((m) => m[0] === "111"); sig = sig.concat(one.filter((m) => /<b>(BUY|SELL) signal<\/b>/.test(m[1]))); mv = mv.concat(one.filter((m) => /move your closing price/.test(m[1]))); ex = ex.concat(one.filter((m) => /stop loss hit|closing price reached/.test(m[1]))); }
   say(sig[0]); say(mv[0]); say(ex[0]);
   ok("a falling breakout gives BUY signals", sig.length > 0 && sig.some((m) => /BUY signal/.test(m[1]) && /below the 20-candle low/.test(m[1])) && sig.every((m) => !/half/.test(m[1]) && /2-year test/.test(m[1]) && !/undefined|NaN/.test(m[1])), JSON.stringify(sig));
   ok("stop loss is 3% from the price", sig.every((m) => { const n = (x) => +x.replace(/,/g, ""), p = n(m[1].match(/closed at <b>([\d.,]+)/)[1]), s = n(m[1].match(/Stop loss: <b>([\d.,]+)/)[1]); return Math.abs(Math.abs(s / p - 1) - 0.03) < 0.001; }));
   ok("exits are told", ex.length > 0 && ex.every((m) => !/undefined|NaN/.test(m[1])), String(ex.length)); console.log(`     (${sig.length} signals, ${mv.length} moves, ${ex.length} exits seen)`); }
-{ // a short of the old rule that is open at the switch is followed to its end
-  const soon = JSON.stringify({ strategySince: new Date(Math.floor(Date.now() / 14400e3) * 14400e3).toISOString() }), d = box(); run(d);
-  const a = run(d, { CONFIG_PATCH: soon }), sw = a.msgs.find((m) => /new main strategy/.test(m[1])); say(sw);
-  ok("open old trades are named in the announcement", sw && /still open: BTCUSDT short/.test(sw[1]), sw && sw[1]);
-  const b = run(d, { CONFIG_PATCH: soon, SPIKE: "1" }), h = b.msgs.filter((m) => /old rule/.test(m[1]) && /stop hit/.test(m[1])); say(h[0]);
-  ok("and their stop is still reported", h.length >= 3, b.out + JSON.stringify(b.msgs.map((m) => m[1].slice(0, 90)))); ok("no new signal before the switch", !a.msgs.some((m) => /(BUY|SELL) signal<\/b>/.test(m[1]))); }
+{ // the master switch, both ways, while trades are open
+  const d = box(), P1 = JSON.stringify(per(["normal", DAY0], ["reverse", iso(OPEN)])), P2 = JSON.stringify(per(["normal", DAY0], ["reverse", iso(OPEN)], ["normal", iso(Date.now() - 1000)])); run(d);
+  const a = run(d, { CONFIG_PATCH: P1 }), sw = a.msgs.find((m) => /switched to the Reverse/.test(m[1])); say(sw);
+  ok("open trades of the other signal are named in the announcement", sw && /still open from the Normal signal: BTCUSDT sell/.test(sw[1]), a.out);
+  ok("no new signal before the switch", !a.msgs.some((m) => /(BUY|SELL) signal<\/b>/.test(m[1])));
+  const sm = run(d, { CONFIG_PATCH: P1, MODE: "summary" }).msgs[0]; ok("summary lists them and both records", /Still open from the Normal signal/.test(sm[1]) && /Normal while it was on: \d+ closed/.test(sm[1]) && !/undefined|NaN/.test(sm[1]), sm[1]);
+  const b = run(d, { CONFIG_PATCH: P1, SPIKE: "1" }), h = b.msgs.filter((m) => /from before the switch/.test(m[1]) && /stop hit/.test(m[1])); say(h[0]);
+  ok("and their stop is still reported", h.length >= 3, b.out + JSON.stringify(b.msgs.map((m) => m[1].slice(0, 90))));
+  const c = run(d, { CONFIG_PATCH: P2 }), n = c.msgs.filter((m) => /switched to the Normal/.test(m[1])); say(n[0]); ok("switching back is announced too", n.length === 3 && /\+142%/.test(n[0][1]) && !/undefined|NaN/.test(n[0][1]), c.out);
+  ok("and only once", !run(d, { CONFIG_PATCH: P2 }).msgs.some((m) => /switched to/.test(m[1])));
+  const e = run(d, { CONFIG_PATCH: P2, MODE: "summary" }).msgs[0]; say(e); ok("summary of Normal after switching back", /addis-4H Signals/.test(e[1]) && !/undefined|NaN/.test(e[1])); }
+{ const f = join(box(), "s.json"), go = (x) => spawnSync("node", [join(here, "..", "tools", "switch.mjs"), x], { encoding: "utf8", env: { ...process.env, SWITCH_FILE: f } }), rd = () => JSON.parse(readFileSync(f)).periods.map((p) => p.rule).join();
+  writeFileSync(f, JSON.stringify({ note: "x", ...per(["normal", DAY0]) })); go("normal"); const a = rd(); go("reverse"); const b = rd(); go("normal"); const c = rd(), bad2 = go("sell").status;
+  ok("the switch file", a === "normal" && b === "normal,reverse" && c === "normal,reverse,normal" && bad2 === 1, [a, b, c, bad2].join(" | ")); }
 console.log(bad ? `${bad} failed` : "all passed"); process.exit(bad ? 1 : 0);

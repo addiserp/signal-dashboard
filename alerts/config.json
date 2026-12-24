@@ -1,7 +1,8 @@
 {
-  "strategy": "reverse3",
-  "strategySince": "2026-12-25T00:00:00Z",
-  "test2y": "+9%, 50% of trades won, worst drop 31%.",
+  "test2y": {
+    "reverse": "+9%, 50% of trades won, worst drop 31%.",
+    "normal": "+142%, 32% of trades won, worst drop 8%."
+  },
   "system": "filters",
   "entry": "donchian",
   "filters": [
@@ -30,7 +31,6 @@
       "name": "BTCUSDT",
       "enabled": true,
       "sides": "both",
-      "tested": "Backtest 2018–2026 (4H, Donchian breakout + filters, 50-day side): buys +0.93R/trade, sells +0.22R/trade",
       "sources": [
         {
           "type": "binance-spot",
@@ -42,13 +42,15 @@
         }
       ],
       "trend50": true,
-      "tested2y": "BTC alone: +5%, 62% won, worst drop 15%."
+      "tested2y": {
+        "reverse": "BTC alone: +5%, 62% won, worst drop 15%.",
+        "normal": "BTC alone: +25%, 31% won, worst drop 6%."
+      }
     },
     {
       "name": "ZECUSDT",
       "enabled": true,
       "sides": "long",
-      "tested": "Backtest 2019–2026 (4H, Donchian breakout + filters, above the 50-day average): buys +0.51R/trade (sells tested at 0R, so buys only)",
       "sources": [
         {
           "type": "binance-spot",
@@ -60,13 +62,15 @@
         }
       ],
       "trend50": true,
-      "tested2y": "ZEC alone: −1%, 34% won, worst drop 19%."
+      "tested2y": {
+        "reverse": "ZEC alone: −1%, 34% won, worst drop 19%.",
+        "normal": "ZEC alone: +66%, 41% won, worst drop 4%."
+      }
     },
     {
       "name": "ETHUSDT",
       "enabled": true,
       "sides": "both",
-      "tested": "Backtest 2018–2026 (4H, Donchian breakout + filters, 50-day side): buys +0.40R/trade, sells +0.33R/trade",
       "sources": [
         {
           "type": "binance-spot",
@@ -78,13 +82,15 @@
         }
       ],
       "trend50": true,
-      "tested2y": "ETH alone: +5%, 55% won, worst drop 16%."
+      "tested2y": {
+        "reverse": "ETH alone: +5%, 55% won, worst drop 16%.",
+        "normal": "ETH alone: +16%, 30% won, worst drop 10%."
+      }
     },
     {
       "name": "Crude oil (WTI)",
       "enabled": false,
       "sides": "long",
-      "tested": "Only 6 months of history — too few trades to judge",
       "sources": [
         {
           "type": "binance-futures",
@@ -100,7 +106,6 @@
       "name": "Gold (XAU)",
       "enabled": true,
       "sides": "long",
-      "tested": "Backtest gold 2020–2026 (buys only, above the 200-day average): ≈ +0.13R per trade; 2024–2026 ≈ +0.36R; sells lost money",
       "sources": [
         {
           "type": "binance-spot",
@@ -108,8 +113,14 @@
         }
       ],
       "trend200": "PAXGUSDT",
-      "watchOnly": "this strategy lost 19% on gold in the 2-year test. Don't trade it, just watch.",
-      "tested2y": "Gold alone: −19%, 55% won, worst drop 23%."
+      "watchOnly": {
+        "reverse": "Reverse lost 19% on gold in the 2-year test. Don't trade it, just watch.",
+        "normal": "gold did well in the last 2 years but lost money in calmer markets before that. Trade small or just watch."
+      },
+      "tested2y": {
+        "reverse": "Gold alone: −19%, 55% won, worst drop 23%.",
+        "normal": "Gold alone: +29%, 52% won, worst drop 4%."
+      }
     }
   ]
 }
