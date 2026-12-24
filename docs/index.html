@@ -4104,7 +4104,44 @@ function bsCards(ov, vol, price, tfLabel, R) {
     return out;
   }
 
-  const api = { FILTERS, KEYS, study, checks, context, runDonchian, runFiltersOnly, replayFilters, replayDonchian, reverse, masks, oscRating, oscLabel, summarize, maskOf, TF_SEC };
+  // The main strategy since 25 Dec 2026, live: take the opposite side of every 20-candle breakout. Own stop loss: o.stopPct % from the
+  // entry (never moves). The trade closes in profit at the breakout trade's trailing stop, so that closing price moves with it.
+  // Same trades as reverse({ close: "trail", stopPct }), with events for the alerts. 1R = stopPct % of the entry price.
+  function replayReverse(X, opts = {}) {
+    const { c } = X, P = (opts.stopPct || 3) / 100, own = (entry, dir) => entry * (1 - dir * P);
+    const B = replayDonchian(X, { ...opts, plus: 0, sides: opts.sides || "both" }), at = new Map(c.map((x, i) => [x.t, i]));
+    const events = [], trades = [], ORDER = { filled: 0, skipped: 0, exit: 1, target: 2, signal: 3 };
+    let position = null, waits = null;
+    for (const e of B.events) {
+      if (e.type === "signal") events.push({ k: e.k, t: e.t, type: "signal", dir: -e.dir, price: e.price, stop: own(e.price, -e.dir), target: e.stop, level: e.level, atr: e.atr });
+      else if (e.type === "filled" || e.type === "skipped") events.push({ k: e.k, t: e.t, type: e.type, dir: -e.dir, price: e.price, stop: own(e.price, -e.dir), target: e.stop });
+    }
+    const base = B.position ? B.trades.concat([{ dir: B.position.dir, t: B.position.entryT, entry: B.position.entry, stop0: B.position.stop0 }]) : B.trades;
+    for (const t of base) {
+      const d = t.dir, k0 = at.get(t.t), stop = own(t.entry, -d), risk = P * t.entry;
+      let tp = t.stop0, k = k0, price = null, how = "";
+      for (; k < c.length; k++) {
+        const x = c[k];
+        if (d > 0 ? x.o <= tp : x.o >= tp) { price = x.o; how = "target"; }
+        else if (d > 0 ? x.h >= stop : x.l <= stop) { price = d > 0 ? Math.max(x.o, stop) : Math.min(x.o, stop); how = "stop"; }      // both touched: the loss counts first
+        else if (d > 0 ? x.l <= tp : x.h >= tp) { price = tp; how = "target"; }
+        if (price != null) break;
+        const next = d > 0 ? Math.max(tp, X.lo10[k]) : Math.min(tp, X.hi10[k]);
+        if (next !== tp) { events.push({ k, t: x.t, type: "target", dir: -d, from: tp, target: next, price: x.c, entryT: t.t }); tp = next; }
+      }
+      if (price == null) { const L = c[c.length - 1]; position = { dir: -d, entry: t.entry, entryT: t.t, stop, stop0: stop, risk, target: tp, aplus: false, openR: -d * (L.c - t.entry) / risk }; break; }
+      const r = -d * (price - t.entry) / risk;
+      trades.push({ dir: -d, t: t.t, exitT: c[k].t, entry: t.entry, stop0: stop, target: tp, exit: price, how, r, aplus: false });
+      events.push({ k, t: c[k].t, type: "exit", dir: -d, price, entry: t.entry, entryT: t.t, r, how });
+      if (B.position && B.position.entryT === t.t) waits = { dir: d, level: B.position.stop };      // stopped out while the breakout still runs: no new signal until it ends
+    }
+    events.sort((a, b) => a.k - b.k || ORDER[a.type] - ORDER[b.type]);
+    const L = c[c.length - 1], q = B.pending;
+    return { events, trades, position, waits, last: L, atr: B.atr, hi20: B.hi20, lo20: B.lo20, now: B.now,
+      pending: q ? { dir: -q.dir, stop: own(L.c, -q.dir), target: q.stop, aplus: false } : null };
+  }
+
+  const api = { FILTERS, KEYS, study, checks, context, runDonchian, runFiltersOnly, replayFilters, replayDonchian, reverse, replayReverse, masks, oscRating, oscLabel, summarize, maskOf, TF_SEC };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.DonchianFilters = api;
 })(typeof window !== "undefined" ? window : globalThis);
