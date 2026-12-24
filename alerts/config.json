@@ -1,4 +1,7 @@
 {
+  "strategy": "reverse3",
+  "strategySince": "2026-12-25T00:00:00Z",
+  "test2y": "+9%, 50% of trades won, worst drop 31%.",
   "system": "filters",
   "entry": "donchian",
   "filters": [
@@ -38,7 +41,8 @@
           "symbol": "BTC-USD"
         }
       ],
-      "trend50": true
+      "trend50": true,
+      "tested2y": "BTC alone: +5%, 62% won, worst drop 15%."
     },
     {
       "name": "ZECUSDT",
@@ -55,7 +59,8 @@
           "symbol": "ZEC-USD"
         }
       ],
-      "trend50": true
+      "trend50": true,
+      "tested2y": "ZEC alone: −1%, 34% won, worst drop 19%."
     },
     {
       "name": "ETHUSDT",
@@ -72,7 +77,8 @@
           "symbol": "ETH-USD"
         }
       ],
-      "trend50": true
+      "trend50": true,
+      "tested2y": "ETH alone: +5%, 55% won, worst drop 16%."
     },
     {
       "name": "Crude oil (WTI)",
@@ -102,7 +108,8 @@
         }
       ],
       "trend200": "PAXGUSDT",
-      "watchOnly": "gold only worked in strong trends (2024–2026 ≈ +0.37R per trade; 2020–2023 lost money). Trade small or just watch."
+      "watchOnly": "this strategy lost 19% on gold in the 2-year test. Don't trade it, just watch.",
+      "tested2y": "Gold alone: −19%, 55% won, worst drop 23%."
     }
   ]
 }

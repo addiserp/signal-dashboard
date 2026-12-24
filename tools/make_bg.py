@@ -21,7 +21,7 @@ def block(start_marker, end_marker):
     return s[a:b]
 
 engines = "\n".join(module(n) for n in ["TrendEngine", "StructureEngine", "SMC", "DonchianCore", "DonchianFilters"])
-rule = block("const A4_TREND200 = ", "  r.X = X;\n  return r;\n}")
+rule = block("const A4_TREND200 = ", "  r.X = X;\n  return r;\n}") + "\n" + block("const A4_2Y = ", "};")
 loader = block("function tlUrls(s, interval) {", '  throw lastErr || new Error("no data");\n}')
 
 page = f"""<!doctype html>
@@ -51,25 +51,28 @@ async function bgCheck() {{
       const r = a4Run(c, d, s.sym);
       const open = r.gold ? null : a4OpenRisk(r, risk);
       if (open) book.push([s.name, open]);
-      const ev = r.pending ? r.events.filter((e) => e.type === "signal").pop() : null;
-      log.push(s.name + ": " + (ev ? "SIGNAL" : r.position ? "in a trade" : "waiting"));
-      if (!ev || now - (ev.t + 14400) > 8 * 3600) continue;            // only fresh signals (closed in the last 8 hours)
-      const key = s.sym + "|" + ev.t + "|" + ev.dir;
-      if (sent[key]) continue;
-      if (!inHours) {{ log.push(s.name + ": waits for your trading hours"); continue; }}      // told at the first check inside them
-      const old = (now - ev.t - 14400) / 3600;
-      sent[key] = now;
-      const side = ev.dir > 0 ? "BUY" : "SELL";
-      notes.push({{
-        id: key,
-        title: (ev.aplus ? "⭐ A+ " : ev.dir > 0 ? "🟢 " : "🔻 ") + s.name + " — " + side + (ev.aplus ? " setup" : " signal"),
-        body: (ev.checks && ev.checks.gap ? "💪 Strong push (the breakout left a gap). " : "") + "4H close " + fmt(ev.price) + " · stop " + fmt(ev.stop) + " (2×ATR) · Breakout + Trend lines + Volume + Oscillators agree" + (ev.aplus ? " + 1D structure" : "") + "." + (ev.dir < 0 ? " Sells: half size." : "") + (old > 1.5 ? " This signal is " + Math.round(old) + " h old: skip it if price has moved far." : ""),
-      }});
+      const fresh = r.events.filter((e) => now - (e.t + 14400) < 8 * 3600), pick = (type) => fresh.filter((e) => e.type === type && (type === "signal" || e.entryT >= A4_START)).pop();
+      const ev = r.pending ? pick("signal") : null, end = pick("exit"), move = r.position ? pick("target") : null, W = r.gold ? " Watch only: gold lost money in the test." : "";
+      log.push(s.name + ": " + (r.pending ? "SIGNAL" : r.position && !r.early ? "in a trade" : "waiting"));
+      const tell = (key, title, body, sig) => {{
+        if (sent[key]) return;
+        if (!inHours) {{ log.push(s.name + ": waits for your trading hours"); return; }}      // told at the first check inside them
+        sent[key] = now; notes.push({{ id: key, title, body, sig }});
+      }};
+      const net = (x) => (x >= 0 ? "+" : "") + x.toFixed(2) + "R";
+      if (end) tell(s.sym + "|exit|" + end.t, (end.r > 0 ? "✅ " : "🔴 ") + s.name + (end.how === "stop" ? " — stop loss hit" : " — closing price reached"), "The " + (end.dir > 0 ? "buy" : "sell") + " from " + fmt(end.entry) + " closed at " + fmt(end.price) + ": " + net(end.r) + " before fees.");
+      if (move && move.entryT === r.position.entryT) tell(s.sym + "|move|" + move.t, "🎯 " + s.name + " — move your closing price", "Close the " + (move.dir > 0 ? "buy" : "sell") + " at " + fmt(move.target) + " (was " + fmt(move.from) + "). The stop loss stays at " + fmt(r.position.stop) + ".");
+      if (ev && ev.t + 14400 >= A4_START) {{
+        const old = (now - ev.t - 14400) / 3600, t2 = A4_2Y[s.sym] || A4_2Y.ALL;
+        tell(s.sym + "|" + ev.t + "|" + ev.dir, (ev.dir > 0 ? "🟢 " : "🔻 ") + s.name + " — " + (ev.dir > 0 ? "BUY" : "SELL") + " signal",
+          "4H close " + fmt(ev.price) + " · stop loss " + fmt(ev.stop) + " (3%) · close at " + fmt(ev.target) + "." + (old > 1.5 ? " This closed " + Math.round(old) + " h ago: check the price before you enter." : "") + " 2-year test" + (A4_2Y[s.sym] ? "" : " (BTC, ETH, ZEC)") + ": " + (t2[2] >= 0 ? "+" : "−") + Math.abs(t2[2]) + "%, " + t2[1] + "% wins, worst drop " + t2[3] + "%." + W, true);
+      }}
     }} catch (e) {{ log.push(s.name + ": " + e.message); }}
   }}
   // total open risk of the chosen symbols, now that all of them are known
   const total = book.reduce((a, [, b]) => a + b.pct, 0);
-  for (const n of notes) n.body += (total > max + 1e-9 ? " 🚨 Total open risk " + +total.toFixed(2) + "% is over your " + max + "% limit (" + book.map(([m, b]) => m + " " + (b.dir > 0 ? "long" : "short")).join(", ") + ")." : "") + " Not financial advice.";
+  for (const n of notes) if (n.sig) n.body += (total > max + 1e-9 ? " 🚨 Total open risk " + +total.toFixed(2) + "% is over your " + max + "% limit (" + book.map(([m, b]) => m + " " + (b.dir > 0 ? "long" : "short")).join(", ") + ")." : "") + " Not financial advice.";
+  notes.forEach((n) => delete n.sig);
   for (const [k, t] of Object.entries(sent)) if (t < now - 30 * 86400) delete sent[k];
   save("tvdash.notified", sent);
   save("tvdash.notifyLast", {{ at: now, log }});

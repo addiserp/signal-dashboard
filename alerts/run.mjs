@@ -1,4 +1,7 @@
 // Addis 4H — 4H alerts to Telegram.
+// "strategy": "reverse3" in config.json (main strategy since 25 Dec 2026): take the opposite side of every 20-candle breakout, stop loss 3%
+// from the entry, close at the breakout trade's trailing stop (that closing price moves). "strategy": "normal" = the rule described below.
+// Trades of the old rule that were open at the switch are followed until they close; both paper records are kept apart.
 // System "filters" (default) with "entry": "donchian" (rule of 28 Nov 2026): BUY when a closed 4H candle is above the 20-candle high
 // (Donchian breakout) while Trend lines + Volume + Oscillators agree and the daily close is above its 50-day average; SELL (symbols
 // with sides "both") is the mirror below the 20-candle low and the 50-day average. ⭐ A+ when the 1D Structure agrees too.
@@ -29,7 +32,9 @@ const SYSTEM = cfg.system || "filters";
 const bits = (names) => (names || []).reduce((m, n) => { const b = F.KEYS.indexOf(n); if (b < 0) throw new Error(`unknown filter "${n}" in config.json (use ${F.KEYS.join(", ")})`); return m | (1 << b); }, 0);
 const NEED = bits(cfg.filters || ["rays", "volume", "osc"]), PLUS = bits(cfg.aplus || ["structure"]);
 const NEED_NAMES = F.KEYS.filter((k, b) => NEED & (1 << b)).map((k) => F.FILTERS[k].name);
-const SYS_NAME = SYSTEM === "filters" ? "addis-4H Signals" : "4H Donchian";
+const REV = cfg.strategy === "reverse3";
+const OLD_NAME = SYSTEM === "filters" ? "addis-4H Signals" : "4H Donchian", SYS_NAME = REV ? "addis-4H Reverse" : OLD_NAME;
+const KEY = REV ? "reverse3" : SYSTEM, STOP_PCT = 3;      // KEY: which rule a paper trade belongs to
 const ENTRY = cfg.entry || "donchian";          // "donchian": breakout + filters · "filters": filters start agreeing
 const MODE = (process.env.MODE || "auto").toLowerCase();
 // trim spaces / line breaks that sneak in when pasting secrets
@@ -42,10 +47,11 @@ const DRY = process.env.DRY_RUN === "1";
 const STATE_FILE = process.env.STATE_FILE || join(process.cwd(), ".alert-state", "state.json");
 const TF_SEC = 4 * 3600;
 const COST = { feePct: cfg.feePct == null ? 0.05 : cfg.feePct, fundingPct: cfg.fundingPct == null ? 0.01 : cfg.fundingPct };
-const LIVE_SINCE = Math.floor(Date.parse((cfg.liveSince || "2026-10-27") + "T00:00:00Z") / 1000);
+const OLD_SINCE = Math.floor(Date.parse((cfg.liveSince || "2026-10-27") + "T00:00:00Z") / 1000);
+const LIVE_SINCE = REV ? Math.floor(Date.parse(cfg.strategySince) / 1000) : OLD_SINCE;      // entries from here on count
 const now = Math.floor(Date.now() / 1000);
 // sells run at half size (they test weaker than buys, and it cut the worst drawdown from 14.6% to 10.7% on BTC + ETH + ZEC)
-const SELL_SIZE = cfg.sellSize == null ? 0.5 : cfg.sellSize;
+const OLD_SELL = cfg.sellSize == null ? 0.5 : cfg.sellSize, SELL_SIZE = REV ? 1 : OLD_SELL;      // the reverse strategy was tested with equal sizes
 const SELL_SIZE_SINCE = Date.parse((cfg.sellSizeSince || "2026-12-22") + "T12:00:00Z") / 1000;
 const MAX_RISK = cfg.maxTotalRiskPct == null ? 2 : cfg.maxTotalRiskPct;      // total open risk above this gets a warning (0 = off)
 const sizeOf = (dir) => dir < 0 ? SELL_SIZE : 1;
@@ -157,7 +163,7 @@ const eat = (t) => new Date((t + 3 * 3600) * 1000).toISOString().slice(11, 16) +
 const R = (x) => (x >= 0 ? "+" : "") + x.toFixed(2) + "R";
 
 function sizeLine(entry, stop, dir = 1) {
-  if (!cfg.accountUSDT) return "\n<i>Tip: set accountUSDT in alerts/config.json to get the position size here.</i>";
+  if (!cfg.accountUSDT) return REV ? "" : "\n<i>Tip: set accountUSDT in alerts/config.json to get the position size here.</i>";
   const lev = cfg.leverage || 1;
   const rp = +(cfg.riskPct * sizeOf(dir)).toFixed(3);
   const z = D.size({ account: cfg.accountUSDT, riskPct: rp, entry, stop, leverage: lev, dir });
@@ -172,6 +178,7 @@ function sizeLine(entry, stop, dir = 1) {
 // ---------- paper-trading ledger (survives beyond the candle window) ----------
 // docs/paper-ledger.json in the repo is the permanent, public copy (the Actions cache can be emptied by GitHub at any time)
 const LEDGER_FILE = process.env.LEDGER_FILE || join(here, "..", "docs", "paper-ledger.json");
+const REV_LEDGER = LEDGER_FILE.replace(/\.json$/, "") + "-reverse.json";
 function loadLedger(state) {
   state.ledger = state.ledger || {};
   if (state.goldSrc !== "PAXG") {        // 22 Dec 2026: gold moved from Yahoo GC=F to PAXG, the data it was backtested on
@@ -179,23 +186,28 @@ function loadLedger(state) {
     if (state.lastT) delete state.lastT["Gold (XAU)"];
     state.goldSrc = "PAXG";
   }
-  try { for (const x of JSON.parse(readFileSync(LEDGER_FILE, "utf8")).trades) state.ledger[`${x.sym}|${x.sys}|${x.t}`] = x; } catch { /* first run */ }
+  for (const f of REV ? [LEDGER_FILE, REV_LEDGER] : [LEDGER_FILE]) try { for (const x of JSON.parse(readFileSync(f, "utf8")).trades) state.ledger[`${x.sym}|${x.sys}|${x.t}`] = x; } catch { /* first run */ }
 }
+const OLD_BOOK = { sys: SYSTEM, name: OLD_NAME, since: OLD_SINCE, sinceDay: cfg.liveSince, until: REV ? LIVE_SINCE : Infinity, file: LEDGER_FILE };
+const BOOKS = REV ? [{ sys: KEY, name: SYS_NAME, since: LIVE_SINCE, sinceDay: String(cfg.strategySince).slice(0, 10), until: Infinity, file: REV_LEDGER }, OLD_BOOK] : [OLD_BOOK];
 function saveLedger(state) {
-  const trades = Object.values(state.ledger).filter((x) => x.sys === SYSTEM && x.t >= LIVE_SINCE).sort((a, b) => a.exitT - b.exitT || (a.sym < b.sym ? -1 : 1));
-  const total = trades.reduce((a, x) => a + x.net, 0);
-  const text = JSON.stringify({ system: SYS_NAME, since: cfg.liveSince, note: "Paper trades of the live rule, after fees and funding, in R (1R = the amount risked). Written by alerts/run.mjs when a trade closes; past trades are never changed.", closed: trades.length, wins: trades.filter((x) => x.net > 0).length, totalR: +total.toFixed(2), trades }, null, 1) + "\n";
-  let old = ""; try { old = readFileSync(LEDGER_FILE, "utf8"); } catch { /* first run */ }
-  if (text !== old) { writeFileSync(LEDGER_FILE, text); console.log(`paper ledger: ${trades.length} closed trade(s), ${R(total)}`); }
-}
-function recordPaper(state, sym, res) {
-  for (const t of res.trades) {
-    if (t.t < LIVE_SINCE || state.ledger[`${sym.name}|${SYSTEM}|${t.t}`]) continue;
-    state.ledger[`${sym.name}|${SYSTEM}|${t.t}`] = { sym: sym.name, sys: SYSTEM, dir: t.dir, t: t.t, exitT: t.exitT, entry: t.entry, stop0: t.stop0, exit: t.exit, net: D.netR(t, COST), size: t.t >= SELL_SIZE_SINCE ? sizeOf(t.dir) : 1 };
+  for (const B of BOOKS) {
+    const trades = Object.values(state.ledger).filter((x) => x.sys === B.sys && x.t >= B.since && x.t < B.until).sort((a, b) => a.exitT - b.exitT || (a.sym < b.sym ? -1 : 1));
+    const total = trades.reduce((a, x) => a + x.net, 0);
+    const text = JSON.stringify({ system: B.name, since: B.sinceDay, note: "Paper trades of the live rule, after fees and funding, in R (1R = the amount risked). Written by alerts/run.mjs when a trade closes; past trades are never changed.", closed: trades.length, wins: trades.filter((x) => x.net > 0).length, totalR: +total.toFixed(2), trades }, null, 1) + "\n";
+    let old = ""; try { old = readFileSync(B.file, "utf8"); } catch { /* first run */ }
+    if (text !== old) { writeFileSync(B.file, text); console.log(`paper record of ${B.name}: ${trades.length} closed trade(s), ${R(total)}`); }
   }
 }
-function paperOf(state, name) {
-  const trades = Object.values(state.ledger || {}).filter((x) => x.sym === name && (x.sys || "donchian") === SYSTEM && x.t >= LIVE_SINCE);   // trades of an older rule don't count
+function recordPaper(state, sym, res, B = BOOKS[0]) {
+  for (const t of res.trades) {
+    const id = `${sym.name}|${B.sys}|${t.t}`;
+    if (t.t < B.since || t.t >= B.until || state.ledger[id]) continue;
+    state.ledger[id] = { sym: sym.name, sys: B.sys, dir: t.dir, t: t.t, exitT: t.exitT, entry: t.entry, stop0: t.stop0, exit: t.exit, net: D.netR(t, COST), size: B.sys === "reverse3" || t.dir > 0 || t.t < SELL_SIZE_SINCE ? 1 : OLD_SELL };
+  }
+}
+function paperOf(state, name, B = BOOKS[0]) {
+  const trades = Object.values(state.ledger || {}).filter((x) => x.sym === name && (x.sys || "donchian") === B.sys && x.t >= B.since && x.t < B.until);   // trades of an older rule don't count
   const total = trades.reduce((a, x) => a + x.net, 0), sized = trades.reduce((a, x) => a + x.net * (x.size == null ? 1 : x.size), 0);
   return { sized, n: trades.length, wins: trades.filter((x) => x.net > 0).length, total };
 }
@@ -209,14 +221,15 @@ const CHASE_R = 0.5;        // a late entry is OK only within 0.5R of the signal
 function lateSignalAdvice(ev, res, livePrice) {
   const entryT = ev.t + TF_SEC;
   // the entry candle is still open: the trade is planned, not skipped
-  const p = res.position && res.position.entryT === entryT ? res.position : res.pending && res.last.t === ev.t ? { dir: ev.dir, stop: ev.stop } : null;
+  const p = res.position && res.position.entryT === entryT ? res.position : res.pending && res.last.t === ev.t ? { dir: ev.dir, stop: ev.stop, target: ev.target } : null;
   const done = res.trades.find((x) => x.t === entryT);
-  if (done) return `\n⏹ <b>Already over:</b> this trade was stopped out at ${fmt(done.exit)} (${R(done.r)}). Nothing to do.`;
+  if (done) return `\n⏹ <b>Already over:</b> this trade was ${done.how === "target" ? "closed" : "stopped out"} at ${fmt(done.exit)} (${R(done.r)}). Nothing to do.`;
   if (!p) return `\n⏹ <b>Skip:</b> the next candle opened beyond the stop, so the system didn't take this trade.`;
   const risk = Math.abs(ev.price - ev.stop);
   const px = livePrice != null ? livePrice : res.last.c;
   const moved = p.dir * (px - ev.price) / risk;
   const where = `Price now ${fmt(px)} (${moved >= 0 ? "+" : ""}${moved.toFixed(2)}R from the signal), current stop <b>${fmt(p.stop)}</b>.`;
+  if (REV && p.target != null && (p.dir > 0 ? px >= p.target : px <= p.target)) return `\n🚫 <b>Don't enter:</b> price now ${fmt(px)} is already at the closing price ${fmt(p.target)}.`;
   if (moved > CHASE_R) return `\n🚫 <b>Don't chase:</b> ${where} Too far from the entry — wait for the next signal.`;
   if (p.dir > 0 ? px <= p.stop : px >= p.stop) return `\n🚫 <b>Don't enter:</b> ${where} Price is already at the stop.`;
   return `\n✅ <b>Still OK to enter:</b> ${where}`;
@@ -225,7 +238,7 @@ function lateSignalAdvice(ev, res, livePrice) {
 // ---------- open risk over all symbols ----------
 // What each open trade would still lose if its stop is hit, in % of the account. A stop that already locks in profit counts as 0.
 const book = new Map();       // symbol -> { dir, pct }
-function bookOf(res, stopped) {
+function bookOf(res, stopped, sizeOf = (dir) => dir < 0 ? SELL_SIZE : 1) {
   if (stopped) return null;
   if (res.position) { const p = res.position; return { dir: p.dir, pct: Math.max(0, p.dir * (p.entry - p.stop) / Math.abs(p.entry - p.stop0)) * cfg.riskPct * sizeOf(p.dir) }; }
   return res.pending ? { dir: res.pending.dir, pct: cfg.riskPct * sizeOf(res.pending.dir) } : null;
@@ -246,6 +259,59 @@ function riskLines(sym, dir) {
   return out;
 }
 
+// ---------- messages of the reverse strategy ----------
+const T2Y = `📊 <b>2-year test</b> of this strategy (BTC, ETH and ZEC together, 1% risk per trade, after fees): ${cfg.test2y || "see the app"}`;
+const LOSS = (dir) => `${STOP_PCT}% ${dir > 0 ? "below" : "above"} your entry price`;
+function revMessage(sym, ev, res, source, livePrice) {
+  const tag = `<b>${sym.name} · ${SYS_NAME}</b>`, closeT = ev.t + TF_SEC, late = now - closeT > LATE_SEC, buy = ev.dir > 0;
+  const lateHead = late ? `⏰ <b>Late alert</b> — the 4H candle closed at ${eat(closeT)}, ${ago(closeT)} ago.\n` : "";
+  if (ev.type === "signal") return `${lateHead}${buy ? "🟢" : "🔻"} ${tag} — <b>${buy ? "BUY" : "SELL"} signal</b>
+The 4H candle closed at <b>${fmt(ev.price)}</b>, ${buy ? "below the 20-candle low" : "above the 20-candle high"} (${fmt(ev.level)}). We take the other side.
+${late ? `Planned entry: next candle open at ${eat(closeT)}` : `Enter: market order now (next candle opened ${eat(closeT)})`}
+🛑 Stop loss: <b>${fmt(ev.stop)}</b> (${LOSS(ev.dir)}; it never moves)
+🎯 Close the trade at: <b>${fmt(ev.target)}</b> (${pct(ev.target, ev.price)}). This price can move after each 4H candle; you get a message when it does.${sizeLine(ev.price, ev.stop, ev.dir)}${late ? lateSignalAdvice(ev, res, livePrice) : ""}${riskLines(sym, ev.dir)}
+${sym.watchOnly ? `👀 <b>Watch-only:</b> ${sym.watchOnly}\n` : ""}${T2Y}${sym.tested2y ? ` ${sym.tested2y}` : ""}
+<i>${source} · candle ${when(ev.t)}</i>`;
+  if (ev.type === "target") {
+    const p = res.position, win = p && p.entryT === ev.entryT ? p.dir * (ev.target - p.entry) > 0 : null;
+    return `${lateHead}🎯 ${tag} — <b>move your closing price to ${fmt(ev.target)}</b> (was ${fmt(ev.from)})
+Open ${buy ? "buy" : "sell"} from ${p ? fmt(p.entry) : "—"}, stop loss stays at ${p ? fmt(p.stop) : "—"}; price ${fmt(ev.price)}${p ? ` (${R(p.openR)})` : ""}.${win === false ? "\nThe closing price is now on the losing side of the entry: if it is reached, the trade ends with a smaller loss than the stop loss." : ""}
+<i>${source}</i>`;
+  }
+  if (ev.type === "exit") {
+    const tr = res.trades.find((x) => x.exitT === ev.t), net = tr ? D.netR(tr, COST) : ev.r, p = paperOf(state, sym.name), told = tr && state.sent[`${sym.name}|livestop|${tr.t}`];
+    return `${told ? "" : lateHead}${told ? "📒" : ev.how === "stop" ? "🔴" : net > 0 ? "✅" : "⚪"} ${tag} — <b>${told ? "final result of the closed trade" : ev.how === "stop" ? `stop loss hit at ${fmt(ev.price)}` : `closing price reached at ${fmt(ev.price)}`}</b>
+Trade closed: <b>${R(net)}</b> after fees and funding, entry ${fmt(ev.entry)}. ${ev.how === "stop" ? "The next signal comes only after this breakout has ended." : "Waiting for the next signal."}
+📒 Paper trading since ${sinceText}: ${p.n} trade${p.n === 1 ? "" : "s"}, ${p.wins} win${p.wins === 1 ? "" : "s"}, <b>${R(p.total)}</b>
+<i>${source} · candle ${when(ev.t)}</i>`;
+  }
+  return null;
+}
+const liveCount = (p) => p && p.entryT >= LIVE_SINCE;
+function revStatus(sym, res) {
+  const p = res.position, px = fmt(res.last.c);
+  if (p) return `• <b>${sym.name}</b>: in a ${p.dir > 0 ? "buy" : "sell"} since ${when(p.entryT)} — entry ${fmt(p.entry)}, stop loss <b>${fmt(p.stop)}</b>, close at <b>${fmt(p.target)}</b>, now ${px} (${R(p.openR)})${liveCount(p) ? "" : " · started before the switch: not counted, don't enter late"}`;
+  if (res.pending) return `• <b>${sym.name}</b>: ${res.pending.dir > 0 ? "BUY" : "SELL"} signal on the last candle — stop loss ${LOSS(res.pending.dir)}, close at ${fmt(res.pending.target)}`;
+  if (res.waits) return `• <b>${sym.name}</b>: no trade, price ${px}. The last breakout (${res.waits.dir > 0 ? "up" : "down"}) is still running; new signals start after price reaches <b>${fmt(res.waits.level)}</b>.`;
+  return `• <b>${sym.name}</b>: no trade, price ${px}. SELL if a 4H candle closes above <b>${fmt(res.hi20)}</b> (${pct(res.hi20, res.last.c)} away), BUY if it closes below <b>${fmt(res.lo20)}</b> (${pct(res.lo20, res.last.c)}).`;
+}
+function switchMessage(old) {
+  const o = cfg.symbols.filter((x) => x.enabled).map((x) => paperOf(state, x.name, OLD_BOOK)), n = o.reduce((a, x) => a + x.n, 0), tot = o.reduce((a, x) => a + x.total, 0);
+  return `📣 <b>Addis 4H has a new main strategy: Reverse</b>
+It starts with the 4H close at ${eat(LIVE_SINCE)} on ${sinceText}. From then on we take the <b>other side</b> of every 20-candle breakout:
+🔻 4H close <b>above</b> the 20-candle high → <b>SELL</b>
+🟢 4H close <b>below</b> the 20-candle low → <b>BUY</b>
+🛑 Stop loss: ${STOP_PCT}% from your entry. It never moves.
+🎯 Closing price: in the alert. It can move after each 4H candle, and you get a message when it does.
+One trade per coin at a time. The four checks and half-size sells of the old rule are gone.
+
+${T2Y} Expect losing streaks: 9 losses in a row happened in this test.
+
+${old.length ? `Trades of the old rule that are still open: ${old.join(", ")}. You keep getting their stop messages until they close.` : "No trade of the old rule is open."}
+📒 The old paper record stays public (${n} closed, ${R(tot)}). The new one starts at zero.
+<i>Not financial advice. Only risk money you can lose.</i>`;
+}
+
 const tick = (ok) => ok ? "✅" : "❌";
 function checksLine(ck, dir = 1) {
   const brk = ENTRY === "donchian" && ck.brkLevel != null ? `${tick(ck.breakout)} Breakout (close ${dir > 0 ? "above the 20-candle high" : "below the 20-candle low"} ${fmt(ck.brkLevel)}) · ` : "";
@@ -253,8 +319,9 @@ function checksLine(ck, dir = 1) {
   const plus = F.KEYS.filter((k, b) => PLUS & (1 << b)).map((k) => `${tick(ck[k])} ${F.FILTERS[k].name}`).join(" · ");
   return main + (plus ? `\nA+ check: ${plus}` : "");
 }
-function eventMessage(sym, ev, res, source, livePrice) {
-  const tag = `<b>${sym.name} · ${SYS_NAME}</b>`;
+function eventMessage(sym, ev, res, source, livePrice, legacy) {
+  if (REV && !legacy) return revMessage(sym, ev, res, source, livePrice);
+  const tag = `<b>${sym.name} · ${legacy ? "old rule" : SYS_NAME}</b>`;
   const closeT = ev.t + TF_SEC;
   const late = now - closeT > LATE_SEC;
   const lateHead = late ? `⏰ <b>Late alert</b> — the 4H candle closed at ${eat(closeT)}, ${ago(closeT)} ago.\n` : "";
@@ -290,11 +357,11 @@ New 10-candle ${ev.dir > 0 ? "low" : "high"} after the ${eat(closeT)} close; pri
   if (ev.type === "exit") {
     const tr = res.trades.find((x) => x.exitT === ev.t);
     const net = tr ? D.netR(tr, COST) : ev.r;
-    const p = paperOf(state, sym.name);
-    const told = tr && state.sent[`${sym.name}|livestop|${tr.t}`];
+    const p = paperOf(state, sym.name, OLD_BOOK);
+    const told = tr && (state.sent[`${sym.name}|livestop|${tr.t}`] || state.sent[`${sym.name}|old|livestop|${tr.t}`]);
     return `${told ? "" : lateHead}${told ? "📒" : "🔴"} ${tag} — <b>${told ? "final result of the stopped trade" : `stop hit at ${fmt(ev.price)}`}</b>
-Trade closed: <b>${R(net)}</b> after fees and funding (${R(ev.r)} before), entry ${fmt(ev.entry)}. Waiting for the next ${SYSTEM === "filters" ? "signal" : "breakout"}.
-📒 Paper trading since ${sinceText}: ${p.n} trade${p.n === 1 ? "" : "s"}, ${p.wins} win${p.wins === 1 ? "" : "s"}, <b>${R(p.total)}</b>
+Trade closed: <b>${R(net)}</b> after fees and funding (${R(ev.r)} before), entry ${fmt(ev.entry)}. ${legacy ? "This was the last trade of the old rule on this coin." : `Waiting for the next ${SYSTEM === "filters" ? "signal" : "breakout"}.`}
+📒 Paper trading ${legacy ? "of the old rule" : `since ${sinceText}`}: ${p.n} trade${p.n === 1 ? "" : "s"}, ${p.wins} win${p.wins === 1 ? "" : "s"}, <b>${R(p.total)}</b>
 <i>${source} · candle ${when(ev.t)}</i>`;
   }
   return null;
@@ -313,21 +380,27 @@ Don't buy yet — wait for the close message.
 // the stop is hit while the 4H candle is still open: say so now, not up to 4 hours later
 function liveStop(res, live) {
   if (!live) return null;
-  const p = res.position || (res.pending ? { dir: res.pending.dir, entry: live.o, stop: res.pending.stop, stop0: res.pending.stop, entryT: live.t } : null);
+  const q = res.pending, rev = q ? q.target != null : !!(res.position && res.position.target != null), own = q && rev ? live.o * (1 - q.dir * STOP_PCT / 100) : q && q.stop;
+  const p = res.position || (q ? { dir: q.dir, entry: live.o, stop: own, stop0: own, target: q.target, entryT: live.t } : null);
   if (!p) return null;
-  if (!res.position && (p.dir > 0 ? live.o <= p.stop : live.o >= p.stop)) return null;      // opened beyond the stop: never entered
-  if (p.dir > 0 ? live.l > p.stop : live.h < p.stop) return null;
-  const price = p.dir > 0 ? Math.min(live.o, p.stop) : Math.max(live.o, p.stop);
-  return { ...p, price, net: D.netR({ dir: p.dir, entry: p.entry, stop0: p.stop0, t: p.entryT, exit: price, exitT: live.t }, COST) };
+  const at = (price, how) => ({ ...p, price, how, net: D.netR({ dir: p.dir, entry: p.entry, stop0: p.stop0, t: p.entryT, exit: price, exitT: live.t }, COST) });
+  const T = p.target, open = rev && (p.dir > 0 ? live.o >= T : live.o <= T);
+  if (!res.position && (rev ? open : p.dir > 0 ? live.o <= p.stop : live.o >= p.stop)) return null;      // opened beyond the stop (reverse: the closing price): never entered
+  if (open) return at(live.o, "target");
+  if (p.dir > 0 ? live.l <= p.stop : live.h >= p.stop) return at(p.dir > 0 ? Math.min(live.o, p.stop) : Math.max(live.o, p.stop), "stop");
+  if (rev && (p.dir > 0 ? live.h >= T : live.l <= T)) return at(T, "target");
+  return null;
 }
-function liveStopMessage(sym, h, live, source) {
-  return `🔴 <b>${sym.name} · ${SYS_NAME}</b> — <b>stop hit at ${fmt(h.price)}</b>
-Price ${h.dir > 0 ? "fell to" : "rose to"} ${fmt(h.dir > 0 ? live.l : live.h)} during the open 4H candle; now ${fmt(live.c)}.
-The ${h.dir > 0 ? "long" : "short"} from ${fmt(h.entry)} is over: about <b>${R(h.net)}</b> after costs. If your stop order didn't close it, close it now.
+function liveStopMessage(sym, h, live, source, legacy) {
+  const up = h.how === "target" ? h.dir > 0 : h.dir < 0;
+  return `${h.how === "target" ? (h.net > 0 ? "✅" : "⚪") : "🔴"} <b>${sym.name} · ${legacy ? "old rule" : SYS_NAME}</b> — <b>${h.how === "target" ? "closing price reached" : "stop hit"} at ${fmt(h.price)}</b>
+Price ${up ? "rose to" : "fell to"} ${fmt(up ? live.h : live.l)} during the open 4H candle; now ${fmt(live.c)}.
+The ${h.dir > 0 ? "long" : "short"} from ${fmt(h.entry)} is over: about <b>${R(h.net)}</b> after costs. If your ${h.how === "target" ? "closing" : "stop"} order didn't close it, close it now.
 <i>${source} · checked every 15 min · the paper result follows at the 4H close</i>`;
 }
 
 function statusLine(sym, res, source) {
+  if (REV) return revStatus(sym, res);
   const p = res.position;
   if (SYSTEM === "filters" && !p && !res.pending) {
     const ck = res.now;
@@ -455,7 +528,7 @@ for (const sym of cfg.symbols.filter((s) => s.enabled)) {
   let data;
   try { data = await candles(sym); }
   catch (e) { problems.push(`${sym.name}: ${e.message}`); console.error(`${sym.name}: ${e.message}`); continue; }
-  let res;
+  let res, old = null;
   if (SYSTEM === "filters") {
     if (!data.daily || data.daily.length < 40) { problems.push(`${sym.name}: not enough daily candles for the filters`); continue; }
     const X = F.context({ "4h": data.c, "1d": data.daily }, "4h");
@@ -475,16 +548,39 @@ for (const sym of cfg.symbols.filter((s) => s.enabled)) {
       res.side = sym.trend50 && res.trendNow && !res.trendNow.above && (sym.sides || "long") === "both" ? -1 : 1;
       if (res.side < 0) res.now = F.checks(X, data.c.length - 1, -1);
     }
+    // the main strategy; the old rule stays only for a trade that was open at the switch
+    if (REV) {
+      const o = res; res = F.replayReverse(X, { stopPct: STOP_PCT, sides: "both" });
+      recordPaper(state, sym, o, OLD_BOOK);
+      const mine = (t) => t >= OLD_SINCE && t < LIVE_SINCE, ends = o.trades.filter((t) => mine(t.t) && t.exitT + TF_SEC >= LIVE_SINCE - 12 * 3600);
+      const isOpen = o.position ? mine(o.position.entryT) : o.pending ? mine(o.last.t + TF_SEC) : false;
+      if (isOpen || ends.length) old = { ...o, isOpen, position: isOpen ? o.position : null, pending: isOpen ? o.pending : null, events: o.events.filter((e) => e.type === "exit" ? ends.some((t) => t.exitT === e.t) : e.type === "stop" && isOpen && o.position && e.t >= o.position.entryT) };
+    }
   } else res = D.replay(data.c, { sides: sym.sides || "long" });
   recordPaper(state, sym, res);
   status.push(statusLine(sym, res, data.source));
   opens[sym.name] = res.position && res.position.entryT >= LIVE_SINCE ? D.netR({ dir: res.position.dir, entry: res.position.entry, stop0: res.position.stop0, t: res.position.entryT, exit: res.last.c, exitT: res.last.t }, COST) : null;
-  items.push({ sym, data, res });
-  const open = sym.watchOnly ? null : bookOf(res, !!liveStop(res, data.live));
+  items.push({ sym, data, res, old });
+  const open = sym.watchOnly || (REV && res.position && !liveCount(res.position)) ? null : bookOf(res, !!liveStop(res, data.live));
   if (open) book.set(sym.name, open);
+  const o2 = old && old.isOpen && !sym.watchOnly ? bookOf(old, !!liveStop(old, data.live), (d) => d < 0 ? OLD_SELL : 1) : null;
+  if (o2) book.set(`${sym.name} (old rule)`, o2);
+}
+// tell everybody once when the strategy changes
+if (REV && MODE === "auto" && state.strategy !== KEY && items.length) {
+  await send(switchMessage(items.filter((x) => x.old && x.old.isOpen && !liveStop(x.old, x.data.live)).map((x) => { const p = x.old.position || x.old.pending; return `${x.sym.name} ${p.dir > 0 ? "long" : "short"}, stop ${fmt(p.stop)}`; })));
+  state.strategy = KEY; sentCount++;
+}
+// a trade of the old rule that was open at the switch: its stop moves and its end, nothing else
+async function oldTrade(sym, data, old) {
+  const live = data.live ? data.live.c : null, said = async (key, msg) => { if (state.sent[key] || !msg) return; await send(msg); state.sent[key] = now; sentCount++; };
+  const hit = old.isOpen ? liveStop(old, data.live) : null;
+  if (hit && !state.sent[`${sym.name}|livestop|${hit.entryT}`]) await said(`${sym.name}|old|livestop|${hit.entryT}`, liveStopMessage(sym, hit, data.live, data.source, true));
+  const from = Math.max((state.lastT || {})[sym.name] != null ? state.lastT[sym.name] + 1 : old.last.t, now - 3 * 86400), evs = old.events.filter((e) => e.t >= from);
+  for (const ev of evs) if (ev.type === "exit" || !evs.some((e) => e.t > ev.t)) await said(`${sym.name}|old|${ev.type}|${ev.t}`, eventMessage(sym, ev, old, data.source, live, true));
 }
 // second pass: the messages, now that the open trades of every symbol are known
-for (const { sym, data, res } of items) {
+for (const { sym, data, res, old } of items) {
   const fresh = now - (res.last.t + TF_SEC) < 8 * 3600;        // ignore stale data
   console.log(`${sym.name}: ${data.c.length} candles from ${data.source}, last closed ${when(res.last.t)}${fresh ? "" : " (stale)"}`);
   if (MODE !== "auto" || !fresh) continue;
@@ -493,7 +589,8 @@ for (const { sym, data, res } of items) {
     const key = `${sym.name}|early|${data.live.t}`;
     if (!state.sent[key]) { await send(earlyMessage(sym, res, data.live, data.source)); state.sent[key] = now; sentCount++; }
   }
-  const hit = liveStop(res, data.live);
+  if (old) await oldTrade(sym, data, old);
+  const hit = REV && (res.position ? !liveCount(res.position) : res.last.t + TF_SEC < LIVE_SINCE) ? null : liveStop(res, data.live);
   if (hit && !state.sent[`${sym.name}|livestop|${hit.entryT}`]) {
     await send(liveStopMessage(sym, hit, data.live, data.source));
     state.sent[`${sym.name}|livestop|${hit.entryT}`] = now; sentCount++;
@@ -501,12 +598,13 @@ for (const { sym, data, res } of items) {
   // every event since the previous run (first run: only the last candle). Capped at 3 days.
   state.lastT = state.lastT || {};
   const fromT = Math.max(state.lastT[sym.name] != null ? state.lastT[sym.name] + 1 : res.last.t, now - 3 * 86400);
-  const evs = res.events.filter((e) => e.t >= fromT && ["signal", "stop", "exit"].includes(e.type));
+  const evs = res.events.filter((e) => e.t >= fromT && ["signal", "stop", "target", "exit"].includes(e.type) && (!REV || (e.type === "signal" ? e.t + TF_SEC : e.entryT) >= LIVE_SINCE));
   state.lastT[sym.name] = res.last.t;
   for (const ev of evs) {
-    if (ev.type === "stop" && !cfg.stopUpdates) continue;
-    // stop moves: only the newest one still matters, and none once the trade is closed
-    if (ev.type === "stop" && evs.some((e) => e.t > ev.t && (e.type === "stop" || e.type === "exit"))) continue;
+    const move = ev.type === "stop" || ev.type === "target";
+    if (move && !cfg.stopUpdates) continue;
+    // stop (or closing price) moves: only the newest one still matters, and none once the trade is closed
+    if (move && evs.some((e) => e.t > ev.t && (e.type === ev.type || e.type === "exit"))) continue;
     const key = `${sym.name}|${ev.type}|${ev.t}`;
     if (state.sent[key]) continue;
     const msg = eventMessage(sym, ev, res, data.source, data.live ? data.live.c : null);
@@ -533,9 +631,11 @@ if (wantSummary) {
   const acct = cfg.riskPct ? ` ≈ ${(sized * cfg.riskPct).toFixed(1)}% of the account at ${cfg.riskPct}% risk${SELL_SIZE !== 1 ? `, sells ${SELL_SIZE === 0.5 ? "half size" : SELL_SIZE + "×"} since 22 Dec` : ""}` : "";
   const score = `\n\n📒 <b>Paper trading since ${sinceText}</b> (after fees + funding)\n${rows.join("\n")}\nTotal: <b>${R(all)}</b> over ${n} closed trade${n === 1 ? "" : "s"}${n ? acct : ""}`;
   const openPct = [...book.values()].reduce((a, b) => a + b.pct, 0);
+  const olds = items.filter((x) => x.old && x.old.position).map(({ sym, old: o }) => `• <b>${sym.name}</b>: ${o.position.dir > 0 ? "long" : "short"} from ${fmt(o.position.entry)}, stop <b>${fmt(o.position.stop)}</b> (${R(o.position.openR)})`);
+  const oldText = olds.length ? `\n\n🕰 <b>Still open from the old rule</b>\n${olds.join("\n")}` : "";
   const risk = `\n\n🧮 <b>Open risk now: ${pc1(openPct)}</b>${MAX_RISK ? ` of ${pc1(MAX_RISK)}${openPct > MAX_RISK + 1e-9 ? " 🚨 over the limit" : ""}` : ""}${book.size ? ` (${bookText([...book])})` : " — no open trades"}`;
   const warn = problems.length ? `\n\n⚠️ ${problems.join("\n⚠️ ")}` : "";
-  await send(`${head}\n${body}${risk}${score}${warn}\n<i>Not financial advice.</i>`);
+  await send(`${head}\n${body}${oldText}${risk}${score}${REV ? `\n\n${T2Y}` : ""}${warn}\n<i>Not financial advice.</i>`);
   if (MODE === "auto") state.summaryDay = today;
   sentCount++;
 }
