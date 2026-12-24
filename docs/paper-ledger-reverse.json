@@ -1,0 +1,9 @@
+{
+ "system": "addis-4H Reverse",
+ "since": "2026-12-25",
+ "note": "Paper trades of the live rule, after fees and funding, in R (1R = the amount risked). Written by alerts/run.mjs when a trade closes; past trades are never changed.",
+ "closed": 0,
+ "wins": 0,
+ "totalR": 0,
+ "trades": []
+}
