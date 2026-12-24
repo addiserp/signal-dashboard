@@ -1324,7 +1324,44 @@
     return out;
   }
 
-  const api = { FILTERS, KEYS, study, checks, context, runDonchian, runFiltersOnly, replayFilters, replayDonchian, reverse, masks, oscRating, oscLabel, summarize, maskOf, TF_SEC };
+  // The main strategy since 25 Dec 2026, live: take the opposite side of every 20-candle breakout. Own stop loss: o.stopPct % from the
+  // entry (never moves). The trade closes in profit at the breakout trade's trailing stop, so that closing price moves with it.
+  // Same trades as reverse({ close: "trail", stopPct }), with events for the alerts. 1R = stopPct % of the entry price.
+  function replayReverse(X, opts = {}) {
+    const { c } = X, P = (opts.stopPct || 3) / 100, own = (entry, dir) => entry * (1 - dir * P);
+    const B = replayDonchian(X, { ...opts, plus: 0, sides: opts.sides || "both" }), at = new Map(c.map((x, i) => [x.t, i]));
+    const events = [], trades = [], ORDER = { filled: 0, skipped: 0, exit: 1, target: 2, signal: 3 };
+    let position = null, waits = null;
+    for (const e of B.events) {
+      if (e.type === "signal") events.push({ k: e.k, t: e.t, type: "signal", dir: -e.dir, price: e.price, stop: own(e.price, -e.dir), target: e.stop, level: e.level, atr: e.atr });
+      else if (e.type === "filled" || e.type === "skipped") events.push({ k: e.k, t: e.t, type: e.type, dir: -e.dir, price: e.price, stop: own(e.price, -e.dir), target: e.stop });
+    }
+    const base = B.position ? B.trades.concat([{ dir: B.position.dir, t: B.position.entryT, entry: B.position.entry, stop0: B.position.stop0 }]) : B.trades;
+    for (const t of base) {
+      const d = t.dir, k0 = at.get(t.t), stop = own(t.entry, -d), risk = P * t.entry;
+      let tp = t.stop0, k = k0, price = null, how = "";
+      for (; k < c.length; k++) {
+        const x = c[k];
+        if (d > 0 ? x.o <= tp : x.o >= tp) { price = x.o; how = "target"; }
+        else if (d > 0 ? x.h >= stop : x.l <= stop) { price = d > 0 ? Math.max(x.o, stop) : Math.min(x.o, stop); how = "stop"; }      // both touched: the loss counts first
+        else if (d > 0 ? x.l <= tp : x.h >= tp) { price = tp; how = "target"; }
+        if (price != null) break;
+        const next = d > 0 ? Math.max(tp, X.lo10[k]) : Math.min(tp, X.hi10[k]);
+        if (next !== tp) { events.push({ k, t: x.t, type: "target", dir: -d, from: tp, target: next, price: x.c, entryT: t.t }); tp = next; }
+      }
+      if (price == null) { const L = c[c.length - 1]; position = { dir: -d, entry: t.entry, entryT: t.t, stop, stop0: stop, risk, target: tp, aplus: false, openR: -d * (L.c - t.entry) / risk }; break; }
+      const r = -d * (price - t.entry) / risk;
+      trades.push({ dir: -d, t: t.t, exitT: c[k].t, entry: t.entry, stop0: stop, target: tp, exit: price, how, r, aplus: false });
+      events.push({ k, t: c[k].t, type: "exit", dir: -d, price, entry: t.entry, entryT: t.t, r, how });
+      if (B.position && B.position.entryT === t.t) waits = { dir: d, level: B.position.stop };      // stopped out while the breakout still runs: no new signal until it ends
+    }
+    events.sort((a, b) => a.k - b.k || ORDER[a.type] - ORDER[b.type]);
+    const L = c[c.length - 1], q = B.pending;
+    return { events, trades, position, waits, last: L, atr: B.atr, hi20: B.hi20, lo20: B.lo20, now: B.now,
+      pending: q ? { dir: -q.dir, stop: own(L.c, -q.dir), target: q.stop, aplus: false } : null };
+  }
+
+  const api = { FILTERS, KEYS, study, checks, context, runDonchian, runFiltersOnly, replayFilters, replayDonchian, reverse, replayReverse, masks, oscRating, oscLabel, summarize, maskOf, TF_SEC };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.DonchianFilters = api;
 })(typeof window !== "undefined" ? window : globalThis);
@@ -1334,15 +1371,6 @@ const A4_TREND200 = new Set(["XAUUSDT", "PAXGUSDT"]);
 // Gold signals are worked out on PAXG (gold-backed token, Binance spot) in the app, the live screen, the phone check and Telegram alike:
 // it is what gold was backtested on and GitHub's servers can read it. The chart still shows XAUUSDT.
 function a4Src(s) { return s && s.sym === "XAUUSDT" ? { ...s, market: "spot", sym: "PAXGUSDT" } : s; }
-// N-day simple average of the daily closes; the state known at time t = the last daily candle closed by then
-function a4TrendN(daily, n) {
-  const d = daily || []; const sma = []; let sum = 0;
-  d.forEach((x, i) => { sum += x.c; if (i >= n) sum -= d[i - n].c; sma.push(i >= n - 1 ? sum / n : null); });
-  return (t) => { let lo = 0, hi = d.length - 1, a = -1; while (lo <= hi) { const m = (lo + hi) >> 1; if (d[m].t + 86400 <= t) { a = m; lo = m + 1; } else hi = m - 1; } return a >= 0 && sma[a] != null ? { above: d[a].c > sma[a], sma: sma[a], close: d[a].c, len: n } : null; };
-}
-function a4Trend200(daily) { return a4TrendN(daily, 200); }
-// symbols that never sell: gold, silver, oil, stocks and ZEC (short trades tested badly / at 0R); other crypto may sell
-const A4_NOSELL = /^(ZEC|XAU|XAG|PAXG|CL|SPCX|NVDA|TSLA|META|GOOGL|AAPL|AMZN|MSFT|QQQ|SPY|MU|COIN|MSTR|HOOD|AMD|INTC|NFLX|PLTR|ANT|AVGO|TSM|ORCL|BABA|CRCL|IWM|EWJ|XPT|XPD|BZ|NATGAS|COPPER|EUR|GBP)USDT$/;
 // Trading hours chosen in the setup: null = any time. Sessions follow the city's own clock, so summer time is handled.
 const A4_SESS = { asia: ["Asia", "Asia/Tokyo", 9, 18], london: ["London", "Europe/London", 8, 17], ny: ["New York", "America/New_York", 8, 17] };
 function a4ClockIn(zone, ms) { const p = new Intl.DateTimeFormat("en-GB", { timeZone: zone, hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(ms)).split(":"); return (+p[0] % 24) * 60 + +p[1]; }
@@ -1354,33 +1382,24 @@ function a4InHours(h, ms) {
   const q = (t) => +t.slice(0, 2) * 60 + +t.slice(3, 5), a = q(h.from), b = q(h.to), d = new Date(ms), m = d.getHours() * 60 + d.getMinutes();
   return a === b || (a < b ? m >= a && m < b : m >= a || m < b);
 }
-// Sells run at half size; total open risk = what every open trade would still lose at its stop, in % of the account
-const A4_SELL_SIZE = 0.5;
+// Total open risk = what every open trade would still lose at its stop, in % of the account. Buys and sells have the same size.
 function a4OpenRisk(r, riskPct) {
   const p = r.position;
-  if (p) return { dir: p.dir, pct: Math.max(0, p.dir * (p.entry - p.stop) / Math.abs(p.entry - p.stop0)) * riskPct * (p.dir < 0 ? A4_SELL_SIZE : 1) };
-  return r.pending ? { dir: r.pending.dir, pct: riskPct * (r.pending.dir < 0 ? A4_SELL_SIZE : 1) } : null;
+  if (p) return p.entryT >= A4_START ? { dir: p.dir, pct: riskPct } : null;      // the stop loss doesn't move; trades from before the switch aren't followed
+  return r.pending ? { dir: r.pending.dir, pct: riskPct } : null;
 }
-// addis-4H Signals (rule of 28 Nov 2026): BUY = a closed 4H candle above the 20-candle high (Donchian breakout) while Trend lines + Volume +
-// Oscillators agree and the daily close is above its 50-day average; SELL = the mirror below the 20-candle low while the daily close is
-// below the 50-day average (crypto only). Gold: buys only, above its 200-day average. A+ = the 1D structure agrees.
+// addis-4H Reverse, the main strategy since 25 Dec 2026: take the opposite side of every 20-candle breakout on closed 4H candles.
+// SELL after a close above the 20-candle high, BUY after a close below the 20-candle low. Stop loss 3% from the entry, never moved.
+// The trade closes at the breakout trade's trailing stop (first 2×ATR away, then the 10-candle low / high), so that price moves.
+const A4_DAY = "2026-12-25", A4_START = Date.UTC(2026, 11, 25) / 1000, A4_STOP = 3;
 function a4Run(c, d, sym) {
-  const F = DonchianFilters, NEED = 2 | 8 | 32, PLUS = 1;
-  const gold = A4_TREND200.has(sym), sells = !gold && !A4_NOSELL.test(sym || "");
-  const tAt = a4TrendN(d, gold ? 200 : 50);
-  const X = F.context({ "4h": c, "1d": d }, "4h");
-  const allow = (k, dir) => { const st = tAt(c[k].t + 14400); return !!st && (dir > 0 ? st.above : !gold && !st.above); };
-  const r = F.replayDonchian(X, { need: NEED, plus: PLUS, sides: sells ? "both" : "long", allow });
-  r.gold = gold; r.sells = sells; r.len = gold ? 200 : 50; r.trend = tAt(Date.now() / 1000);
-  r.side = r.trend && !r.trend.above && sells ? -1 : 1;                 // the side the system is watching now
-  r.ck = r.side > 0 ? r.now : F.checks(X, c.length - 1, -1);              // that side's checks on the last closed candle
-  r.blocked = !r.trend || (r.side > 0 && !r.trend.above);               // below the average on a buys-only symbol
-  // 💪 strong push: the signal of the open trade (or the pending one) left a fair value gap — tested +0.52R vs +0.44R per trade
-  const lastSig = r.events.filter((e) => e.type === "signal").pop();
-  r.strong = !!((r.pending || r.position) && lastSig && lastSig.checks && lastSig.checks.gap);
+  const X = DonchianFilters.context({ "4h": c, "1d": d }, "4h"), r = DonchianFilters.replayReverse(X, { stopPct: A4_STOP, sides: "both" });
+  r.gold = A4_TREND200.has(sym);                                        // gold lost money with this strategy: watch only
+  r.early = !!r.position && r.position.entryT < A4_START;               // entered before the strategy went live
   r.X = X;
   return r;
 }
+const A4_2Y = { ALL: [467, 50, 9, 31], BTCUSDT: [155, 62, 5, 15], ETHUSDT: [150, 55, 5, 16], ZECUSDT: [162, 34, -1, 19], XAUUSDT: [157, 55, -19, 23], SOLUSDT: [162, 47, -1, 18], BNBUSDT: [148, 59, -6, 14], XRPUSDT: [163, 49, -5, 21], LINKUSDT: [161, 45, -9, 25], NEARUSDT: [161, 37, -8, 19], DOGEUSDT: [152, 45, -7, 18], ADAUSDT: [157, 41, -19, 26] };
 // ---- candle download, copied from index.html ----
 function tlUrls(s, interval) {
   const q = `symbol=${encodeURIComponent(s.sym)}&interval=${interval}&limit=1000`;
@@ -1419,25 +1438,28 @@ async function bgCheck() {
       const r = a4Run(c, d, s.sym);
       const open = r.gold ? null : a4OpenRisk(r, risk);
       if (open) book.push([s.name, open]);
-      const ev = r.pending ? r.events.filter((e) => e.type === "signal").pop() : null;
-      log.push(s.name + ": " + (ev ? "SIGNAL" : r.position ? "in a trade" : "waiting"));
-      if (!ev || now - (ev.t + 14400) > 8 * 3600) continue;            // only fresh signals (closed in the last 8 hours)
-      const key = s.sym + "|" + ev.t + "|" + ev.dir;
-      if (sent[key]) continue;
-      if (!inHours) { log.push(s.name + ": waits for your trading hours"); continue; }      // told at the first check inside them
-      const old = (now - ev.t - 14400) / 3600;
-      sent[key] = now;
-      const side = ev.dir > 0 ? "BUY" : "SELL";
-      notes.push({
-        id: key,
-        title: (ev.aplus ? "⭐ A+ " : ev.dir > 0 ? "🟢 " : "🔻 ") + s.name + " — " + side + (ev.aplus ? " setup" : " signal"),
-        body: (ev.checks && ev.checks.gap ? "💪 Strong push (the breakout left a gap). " : "") + "4H close " + fmt(ev.price) + " · stop " + fmt(ev.stop) + " (2×ATR) · Breakout + Trend lines + Volume + Oscillators agree" + (ev.aplus ? " + 1D structure" : "") + "." + (ev.dir < 0 ? " Sells: half size." : "") + (old > 1.5 ? " This signal is " + Math.round(old) + " h old: skip it if price has moved far." : ""),
-      });
+      const fresh = r.events.filter((e) => now - (e.t + 14400) < 8 * 3600), pick = (type) => fresh.filter((e) => e.type === type && (type === "signal" || e.entryT >= A4_START)).pop();
+      const ev = r.pending ? pick("signal") : null, end = pick("exit"), move = r.position ? pick("target") : null, W = r.gold ? " Watch only: gold lost money in the test." : "";
+      log.push(s.name + ": " + (r.pending ? "SIGNAL" : r.position && !r.early ? "in a trade" : "waiting"));
+      const tell = (key, title, body, sig) => {
+        if (sent[key]) return;
+        if (!inHours) { log.push(s.name + ": waits for your trading hours"); return; }      // told at the first check inside them
+        sent[key] = now; notes.push({ id: key, title, body, sig });
+      };
+      const net = (x) => (x >= 0 ? "+" : "") + x.toFixed(2) + "R";
+      if (end) tell(s.sym + "|exit|" + end.t, (end.r > 0 ? "✅ " : "🔴 ") + s.name + (end.how === "stop" ? " — stop loss hit" : " — closing price reached"), "The " + (end.dir > 0 ? "buy" : "sell") + " from " + fmt(end.entry) + " closed at " + fmt(end.price) + ": " + net(end.r) + " before fees.");
+      if (move && move.entryT === r.position.entryT) tell(s.sym + "|move|" + move.t, "🎯 " + s.name + " — move your closing price", "Close the " + (move.dir > 0 ? "buy" : "sell") + " at " + fmt(move.target) + " (was " + fmt(move.from) + "). The stop loss stays at " + fmt(r.position.stop) + ".");
+      if (ev && ev.t + 14400 >= A4_START) {
+        const old = (now - ev.t - 14400) / 3600, t2 = A4_2Y[s.sym] || A4_2Y.ALL;
+        tell(s.sym + "|" + ev.t + "|" + ev.dir, (ev.dir > 0 ? "🟢 " : "🔻 ") + s.name + " — " + (ev.dir > 0 ? "BUY" : "SELL") + " signal",
+          "4H close " + fmt(ev.price) + " · stop loss " + fmt(ev.stop) + " (3%) · close at " + fmt(ev.target) + "." + (old > 1.5 ? " This closed " + Math.round(old) + " h ago: check the price before you enter." : "") + " 2-year test" + (A4_2Y[s.sym] ? "" : " (BTC, ETH, ZEC)") + ": " + (t2[2] >= 0 ? "+" : "−") + Math.abs(t2[2]) + "%, " + t2[1] + "% wins, worst drop " + t2[3] + "%." + W, true);
+      }
     } catch (e) { log.push(s.name + ": " + e.message); }
   }
   // total open risk of the chosen symbols, now that all of them are known
   const total = book.reduce((a, [, b]) => a + b.pct, 0);
-  for (const n of notes) n.body += (total > max + 1e-9 ? " 🚨 Total open risk " + +total.toFixed(2) + "% is over your " + max + "% limit (" + book.map(([m, b]) => m + " " + (b.dir > 0 ? "long" : "short")).join(", ") + ")." : "") + " Not financial advice.";
+  for (const n of notes) if (n.sig) n.body += (total > max + 1e-9 ? " 🚨 Total open risk " + +total.toFixed(2) + "% is over your " + max + "% limit (" + book.map(([m, b]) => m + " " + (b.dir > 0 ? "long" : "short")).join(", ") + ")." : "") + " Not financial advice.";
+  notes.forEach((n) => delete n.sig);
   for (const [k, t] of Object.entries(sent)) if (t < now - 30 * 86400) delete sent[k];
   save("tvdash.notified", sent);
   save("tvdash.notifyLast", { at: now, log });

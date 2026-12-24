@@ -53,7 +53,7 @@ jobs:
       - name: Save the paper results in the repository
         if: always()
         run: |
-          git add docs/paper-ledger.json 2>/dev/null || exit 0
+          git add docs/paper-ledger*.json 2>/dev/null || exit 0
           git diff --cached --quiet && exit 0
           git config user.name "alerts-bot" && git config user.email "alerts-bot@users.noreply.github.com"
           git commit -qm "paper: ledger $(date -u +%F' '%H:%M)"

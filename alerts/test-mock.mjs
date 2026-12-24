@@ -2,7 +2,7 @@
 import { appendFileSync } from "node:fs";
 const E = process.env, now = Math.floor(Date.now() / 1000), json = (o, status = 200) => new Response(JSON.stringify(o), { status });
 function series(sec, n) {       // a slow downtrend that ends in a fast fall: gives a short on the coins that may sell
-  const t0 = Math.floor(now / sec) * sec - (n - 1) * sec, out = []; let seed = 5, p = 200;
+  const t0 = Math.floor(now / sec) * sec - (n - 1) * sec, out = []; let seed = +(E.SEED || 5), p = 200;
   const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   for (let i = 0; i < n; i++) { const left = (n - 1 - i) * sec / 14400, o = p; p *= 1 + (r() - 0.5) * 0.012 - (left < +(E.FALL || 14) ? 0.012 * sec / 14400 : 0.0002 * sec / 14400); out.push([(t0 + i * sec) * 1000, o, Math.max(o, p) * 1.002, Math.min(o, p) * 0.998, p, (left < +(E.FALL || 14) ? 3000 : 1000) + r() * 100]); }
   return out;
