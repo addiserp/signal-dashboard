@@ -35,7 +35,7 @@ page = f"""<!doctype html>
 // ---- hourly check ----
 function load(key, fallback) {{ try {{ const v = localStorage.getItem(key); return v ? JSON.parse(v) : fallback; }} catch (e) {{ return fallback; }} }}
 function save(key, val) {{ try {{ localStorage.setItem(key, JSON.stringify(val)); }} catch (e) {{}} }}
-// ---- both signals and the master switch, copied from index.html ----
+// ---- the signals and the master switch, copied from index.html ----
 {rule}
 const fmt = (x) => x >= 1000 ? x.toLocaleString("en-US", {{ maximumFractionDigits: 0 }}) : x >= 1 ? x.toFixed(2) : x.toPrecision(4);
 async function bgCheck() {{
@@ -49,8 +49,9 @@ async function bgCheck() {{
       const c = (await tlFetch(a4Src(s), "4h")).filter((x) => x.t + 14400 <= now);
       const d = (await tlFetch(a4Src(s), "1d")).filter((x) => x.t + 86400 <= now);
       if (c.length < 240 || d.length < 40) {{ log.push(s.name + ": not enough candles"); continue; }}
+      try {{ await a4H1(s); }} catch (e) {{ log.push(s.name + ": no 1H candles (" + e.message + ")"); }}
       const r = a4Run(c, d, s.sym);
-      for (const q of [r, r.other]) {{ const open = r.gold ? null : a4OpenRisk(q, risk); if (open) book.push([s.name + (q === r ? "" : " (" + A4_NAME[q.rule] + ")"), open]); }}
+      for (const q of [r, ...r.others]) {{ const open = r.gold ? null : a4OpenRisk(q, risk); if (open) book.push([s.name + (q === r ? "" : " (" + A4_NAME[q.rule] + ")"), open]); }}
       log.push(s.name + ": " + (r.pending ? "SIGNAL" : r.position && !r.early ? "in a trade" : "waiting") + " (" + A4_NAME[r.rule] + ")");
       const tell = (key, title, body, sig) => {{
         if (sent[key]) return;
@@ -59,15 +60,15 @@ async function bgCheck() {{
       }};
       const net = (x) => (x >= 0 ? "+" : "") + x.toFixed(2) + "R";
       // the signal that is on, then trades still open from the other one: their moves and their end, no new signals
-      for (const q of [r, r.other]) {{
-        const N = q.rule === "normal", who = q === r ? "" : A4_NAME[q.rule] + " trade: ", id = s.sym + "|" + (N ? "n" : "r") + "|", fresh = q.events.filter((e) => now - (e.t + 14400) < 8 * 3600), pick = (type) => fresh.filter((e) => e.type === type).pop();
-        const end = pick("exit"), was = end && q.trades.find((t) => t.exitT === end.t), move = q.position && !q.early ? pick(N ? "stop" : "target") : null, ev = q === r && q.pending ? pick("signal") : null;
+      for (const q of [r, ...r.others]) {{
+        const S2 = q.rule === "second", N = q.rule !== "reverse", who = q === r ? "" : A4_NAME[q.rule] + " trade: ", id = s.sym + "|" + q.rule[0] + "|", fresh = q.events.filter((e) => now - (e.t + 14400) < 8 * 3600), pick = (type) => fresh.filter((e) => e.type === type).pop();
+        const end = pick("exit"), was = end && q.trades.find((t) => t.exitT === (end.exitT || end.t)), move = q.position && !q.early ? pick(N ? "stop" : "target") : null, ev = q === r && (q.pending || (S2 && q.position && !q.early && now - q.position.entryT < 4 * 3600)) ? pick("signal") : null;      // a 1H signal is new for one hour only, and the phone may check later
         if (was && a4Mine(q.rule, was.t)) tell(id + "exit|" + end.t, (end.r > 0 ? "✅ " : "🔴 ") + s.name + (N || end.how === "stop" ? " — stop loss hit" : " — closing price reached"), who + "The " + (end.dir > 0 ? "buy" : "sell") + " from " + fmt(end.entry) + " closed at " + fmt(end.price) + ": " + net(end.r) + " before fees.");
-        if (move && move.t >= q.position.entryT) tell(id + "move|" + move.t, (N ? "🔼 " : "🎯 ") + s.name + (N ? " — move your stop" : " — move your closing price"), who + (N ? "Move the stop of the " + (move.dir > 0 ? "buy" : "sell") + " to " + fmt(move.stop) + " (was " + fmt(move.from) + ")." : "Close the " + (move.dir > 0 ? "buy" : "sell") + " at " + fmt(move.target) + " (was " + fmt(move.from) + "). The stop loss stays at " + fmt(q.position.stop) + "."));
+        if (move && move.t + 14400 > q.position.entryT) tell(id + "move|" + move.t, (N ? "🔼 " : "🎯 ") + s.name + (N ? " — move your stop" : " — move your closing price"), who + (N ? "Move the stop of the " + (move.dir > 0 ? "buy" : "sell") + " to " + fmt(move.stop) + " (was " + fmt(move.from) + ")." : "Close the " + (move.dir > 0 ? "buy" : "sell") + " at " + fmt(move.target) + " (was " + fmt(move.from) + "). The stop loss stays at " + fmt(q.position.stop) + "."));
         if (!ev) continue;
         const old = (now - ev.t - 14400) / 3600, T = A4_2Y[q.rule], t2 = T[s.sym] || T.ALL;
         tell(id + ev.t + "|" + ev.dir, (ev.dir > 0 ? "🟢 " : "🔻 ") + s.name + " — " + (ev.dir > 0 ? "BUY" : "SELL") + " signal (" + A4_NAME[q.rule] + ")",
-          "4H close " + fmt(ev.price) + " · stop loss " + fmt(ev.stop) + (N ? " (2×ATR)." + (ev.dir < 0 ? " Half size." : "") : " (3%) · close at " + fmt(ev.target) + ".") + (old > 1.5 ? " This closed " + Math.round(old) + " h ago: check the price before you enter." : "") + " 2-year test" + (T[s.sym] ? "" : " (BTC, ETH, ZEC)") + ": " + (t2[2] >= 0 ? "+" : "−") + Math.abs(t2[2]) + "%, " + t2[1] + "% wins, worst drop " + t2[3] + "%." + (r.gold ? " Watch only." : ""), true);
+          (S2 ? "1H" : "4H") + " close " + fmt(ev.price) + " · stop loss " + fmt(ev.stop) + (S2 ? " (the end of the dip)." : N ? " (2×ATR)." + (ev.dir < 0 ? " Half size." : "") : " (3%) · close at " + fmt(ev.target) + ".") + (old > 1.5 ? " This closed " + Math.round(old) + " h ago: check the price before you enter." : "") + " 2-year test" + (T[s.sym] ? "" : " (BTC, ETH, ZEC)") + ": " + (t2[2] >= 0 ? "+" : "−") + Math.abs(t2[2]) + "%, " + t2[1] + "% wins, worst drop " + t2[3] + "%." + (r.gold ? " Watch only." : ""), true);
       }}
     }} catch (e) {{ log.push(s.name + ": " + e.message); }}
   }}

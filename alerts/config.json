@@ -1,7 +1,8 @@
 {
   "test2y": {
     "reverse": "+9%, 50% of trades won, worst drop 31%.",
-    "normal": "+142%, 32% of trades won, worst drop 8%."
+    "normal": "+142%, 32% of trades won, worst drop 8%.",
+    "second": "+64%, 48% of trades won, worst drop 5%."
   },
   "system": "filters",
   "entry": "donchian",
@@ -44,7 +45,8 @@
       "trend50": true,
       "tested2y": {
         "reverse": "BTC alone: +5%, 62% won, worst drop 15%.",
-        "normal": "BTC alone: +25%, 31% won, worst drop 6%."
+        "normal": "BTC alone: +25%, 31% won, worst drop 6%.",
+        "second": "BTC alone: +23%, 51% won, worst drop 3%."
       }
     },
     {
@@ -64,7 +66,8 @@
       "trend50": true,
       "tested2y": {
         "reverse": "ZEC alone: −1%, 34% won, worst drop 19%.",
-        "normal": "ZEC alone: +66%, 41% won, worst drop 4%."
+        "normal": "ZEC alone: +66%, 41% won, worst drop 4%.",
+        "second": "ZEC alone: +14%, 56% won, worst drop 2%."
       }
     },
     {
@@ -84,7 +87,8 @@
       "trend50": true,
       "tested2y": {
         "reverse": "ETH alone: +5%, 55% won, worst drop 16%.",
-        "normal": "ETH alone: +16%, 30% won, worst drop 10%."
+        "normal": "ETH alone: +16%, 30% won, worst drop 10%.",
+        "second": "ETH alone: +17%, 39% won, worst drop 3%."
       }
     },
     {
@@ -115,11 +119,13 @@
       "trend200": "PAXGUSDT",
       "watchOnly": {
         "reverse": "Reverse lost 19% on gold in the 2-year test. Don't trade it, just watch.",
-        "normal": "gold did well in the last 2 years but lost money in calmer markets before that. Trade small or just watch."
+        "normal": "gold did well in the last 2 years but lost money in calmer markets before that. Trade small or just watch.",
+        "second": "Second entry lost 4% on gold in the 2-year test. Don't trade it, just watch."
       },
       "tested2y": {
         "reverse": "Gold alone: −19%, 55% won, worst drop 23%.",
-        "normal": "Gold alone: +29%, 52% won, worst drop 4%."
+        "normal": "Gold alone: +29%, 52% won, worst drop 4%.",
+        "second": "Gold alone: −4%, 28% won, worst drop 7%."
       }
     }
   ]
