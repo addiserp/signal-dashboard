@@ -1,0 +1,8 @@
+{
+ "note": "Options levels of BTC and ETH from Deribit, about every 4 hours. netUsd = estimated dealer gamma in $ per 1% move; below 0 = stronger moves.",
+ "cols": ["time","coin","price","callWall","putWall","flip","netUsd"],
+ "rows": [
+  ["2026-12-25T12:58Z","BTC",50261.02,50000,50000,46662,30668231],
+  ["2026-12-25T12:58Z","ETH",1607.85,1600,1400,1530,2657096]
+ ]
+}
