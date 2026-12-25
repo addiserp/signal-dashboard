@@ -598,7 +598,7 @@
   // Stop loss = the lowest / highest price of the dip, later trailed to the 10-candle low / high of 4H. Cancelled if the dip gets deeper than 2× the first risk.
   // h = closed 1H candles (they may start later than the 4H ones). Event times: t + 4 h = the moment the event was known, as for the other signals.
   function replaySecond(X, h, opts = {}) {
-    const { c, sec } = X, SUB = 3600, N = sec / SUB, need = opts.need == null ? masks.osc | masks.ichimoku : opts.need;
+    const { c, sec } = X, SUB = 3600, N = sec / SUB, need = opts.need == null ? (1 << KEYS.indexOf("osc")) | (1 << KEYS.indexOf("ichimoku")) : opts.need;
     const B = replayDonchian(X, { sides: opts.sides || "both", need, plus: 0 }), at1 = new Map(h.map((x, i) => [x.t, i])), at4 = new Map(c.map((x, i) => [x.t + sec, i]));
     const base = B.trades.map((t) => ({ dir: t.dir, t: t.t, entry: t.entry, stop0: t.stop0 })); if (B.position) base.push({ dir: B.position.dir, t: B.position.entryT, entry: B.position.entry, stop0: B.position.stop0 });
     const L = h[h.length - 1], events = [], trades = [], ins = []; let setup = null, position = null, pending = null;
