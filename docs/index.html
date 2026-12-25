@@ -449,7 +449,12 @@
   .lv-rip{position:absolute;width:5vh;height:5vh;margin:-2.5vh 0 0 -2.5vh;border-radius:50%;border:.35vh solid #fff;opacity:0;pointer-events:none}
   .lv-rip.go{animation:lvrip .5s ease-out}
   @keyframes lvrip{from{opacity:.9;transform:scale(.2)}to{opacity:0;transform:scale(1.6)}}
-  .lv-phase{flex:none}
+  .lv-phase,.lv-opt{flex:none}.lv-phase[hidden],.lv-opt[hidden]{display:none}
+  .lv-box h3.two{display:flex;justify-content:space-between;align-items:baseline;gap:1vh}.lv-box h3.two small{font-size:1.3vh;text-transform:none;letter-spacing:0;font-weight:600;color:#a7b0c2;overflow:hidden;text-overflow:ellipsis}
+  .lv-oh{display:flex;align-items:center;gap:1vh;font-size:1.7vh;border-top:1px solid #1e2532;padding-top:.5vh;margin-top:.4vh}.lv-oh b:last-child{margin-left:auto;font-variant-numeric:tabular-nums}
+  .lv-oh i{font-style:normal;font-weight:800;font-size:1.35vh;padding:.2vh .9vh;border-radius:.6vh;background:rgba(56,189,248,.16);color:#7dd3fc}.lv-oh i.hot{background:rgba(249,115,22,.2);color:#fdba74}
+  .lv-ol{display:grid;grid-template-columns:repeat(3,1fr);gap:1vh;font-variant-numeric:tabular-nums;padding:.3vh 0 .2vh}.lv-ol span{display:block;font-size:1.25vh;color:#a7b0c2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.lv-ol b{font-size:1.65vh}
+  .lv-touch{position:absolute;left:50%;top:1.4vh;transform:translate(-50%,-160%);transition:transform .4s;z-index:19;background:#facc15;color:#111;font-weight:800;font-size:2.1vh;padding:.9vh 2.2vh;border-radius:1vh;white-space:nowrap;box-shadow:0 .8vh 3vh rgba(0,0,0,.5)}.lv-touch.show{transform:translate(-50%,0)}
   .lv-gchip{display:inline-flex;align-items:center;gap:.8vh;margin-left:1.2vh;padding:.5vh 1.2vh;border-radius:.9vh;background:#1a212d;border:.2vh solid var(--gc,#94a3b8);font-size:1.75vh;font-weight:700;white-space:nowrap;flex:none}
   .lv-gchip .gk{color:#8a93a6;font-size:1.45vh;text-transform:uppercase;letter-spacing:.05em}
   .lv-gchip .gb{display:inline-flex;align-items:center;justify-content:center;min-width:2.6vh;height:2.6vh;border-radius:.5vh;background:var(--gc);color:#0e1117;font-weight:900}
@@ -581,12 +586,13 @@
   <div class="lv-side">
     <div class="lv-box lv-dxy"><h3>DXY · U.S. Dollar Index · reference</h3><div id="lvDxy"></div></div>
     <div class="lv-box lv-vix"><h3>VIX · Fear index · reference</h3><div id="lvVix"></div></div>
-    <div class="lv-box lv-sysbox"><h3 id="lvSysH">addis-4H signal</h3><div id="lvSys"></div></div>
+    <div class="lv-box lv-sysbox"><h3 class="two"><span id="lvSysH">addis-4H signal</span><small id="lvMk"></small></h3><div id="lvSys"></div></div>
     <div class="lv-box lv-phase"><h3>Market phase · funding · open interest</h3><div id="lvPhase"><span class="neutral">Loading…</span></div></div>
+    <div class="lv-box lv-opt" id="lvOpt" hidden></div>
     <div class="lv-box lv-score"><h3 id="lvScoreH">📒 addis-4H Reverse · live paper results</h3><div id="lvScore"><span class="neutral">Loading…</span></div></div>
     <div class="lv-box lv-ana"><h3>Chart analysis</h3><div id="lvAna"></div></div>
   </div>
-  <div class="lv-main"><div id="lvChart"></div><div class="lv-banner" id="lvBanner"></div></div>
+  <div class="lv-main"><div id="lvChart"></div><div class="lv-touch" id="lvTouch"></div><div class="lv-banner" id="lvBanner"></div></div>
   <div class="lv-marq"><div class="tag">ANALYSIS</div><div class="lv-mwrap"><div id="lvMarqText"></div></div></div>
   <div class="lv-reqbox" id="lvReqBox" hidden>
     <div class="h">🙋 Viewer request</div>
@@ -984,7 +990,7 @@
     <div class="card-title">Risk notice and privacy</div>
     <div class="msg"><b>Risk.</b> Addis 4H is an information and education tool. It is not financial advice and it does not place trades. Trading with leverage can lose all your money. Check that trading is allowed where you live.<br><br><b>Privacy.</b> There is no account. Your symbols, account size and settings stay on this device. Prices, charts and market data load from other services (Binance, TradingView, Alternative.me, DefiLlama and GitHub), which can see your internet address like any website does.</div>
   </section>
-  <div class="msg">Addis 4H · version 62 · Charts never lie</div>
+  <div class="msg">Addis 4H · version 63 · Charts never lie</div>
 </div>
 
 <nav class="tabbar" id="tabbar" aria-label="Main menu"></nav>
@@ -2429,6 +2435,25 @@ function a4InHours(h, ms) {
   const q = (t) => +t.slice(0, 2) * 60 + +t.slice(3, 5), a = q(h.from), b = q(h.to), d = new Date(ms), m = d.getHours() * 60 + d.getMinutes();
   return a === b || (a < b ? m >= a && m < b : m >= a || m < b);
 }
+// ==== options levels (start) ====
+// Deribit options, no key: where the options' gamma is largest. Dealers are assumed to be long calls and short puts (the usual simple model).
+// callWall / putWall = strike with the most call / put gamma; flip = price nearest to now where the total changes sign; net = $ per 1% move.
+function optLevels(rows, spot, now) {
+  const M = { JAN: 0, FEB: 1, MAR: 2, APR: 3, MAY: 4, JUN: 5, JUL: 6, AUG: 7, SEP: 8, OCT: 9, NOV: 10, DEC: 11 }, O = [];
+  for (const x of rows || []) {
+    const a = String(x.instrument_name).split("-"), m = /^(\d+)([A-Z]{3})(\d\d)$/.exec(a[1] || ""); if (!m || a.length !== 4) continue;
+    const T = (Date.UTC(2000 + +m[3], M[m[2]], +m[1], 8) - now) / 31536e6, iv = x.mark_iv / 100, K = +a[2];
+    if (T > 0 && iv > 0 && x.open_interest > 0 && K > 0) O.push({ K, call: a[3] === "C", T, iv, oi: x.open_interest });
+  }
+  if (O.length < 50 || !(spot > 0)) return null;
+  const g = (x, S) => { const v = x.iv * Math.sqrt(x.T), d = (Math.log(S / x.K) + x.iv * x.iv * x.T / 2) / v; return Math.exp(-d * d / 2) / Math.sqrt(2 * Math.PI) / v * x.oi * S * 0.01; };
+  const net = (S) => O.reduce((a, x) => a + (x.call ? 1 : -1) * g(x, S), 0), C = {}, P = {};
+  for (const x of O) { const o = x.call ? C : P; o[x.K] = (o[x.K] || 0) + g(x, spot); }
+  const top = (o) => { let k = null; for (const q in o) if (k == null || o[q] > o[k]) k = q; return k == null ? null : +k; };
+  let flip = null, last = null; for (let f = 0.7; f <= 1.3001; f += 0.002) { const S = spot * f, v = net(S); if (last && v * last.v < 0) { const z = last.S + (S - last.S) * Math.abs(last.v) / (Math.abs(last.v) + Math.abs(v)); if (flip == null || Math.abs(z - spot) < Math.abs(flip - spot)) flip = z; } last = { S, v }; }
+  return { spot, call: top(C), put: top(P), flip: flip == null ? null : Math.round(flip), net: net(spot), n: O.length };
+}
+// ==== options levels (end) ====
 // Total open risk = what every open trade would still lose at its stop, in % of the account. Buys and sells have the same size.
 function a4OpenRisk(r, riskPct) {      // sells of the Normal signal run at half size; its stop follows price, so a trade can be free of risk
   const p = r.position, k = (d) => r.rule === "normal" && d < 0 ? riskPct * A4_SELL_SIZE : riskPct;
@@ -5596,6 +5621,7 @@ if (LIVE_MODE) (function liveMode() {
       live: "● LIVE", nextLang: "🌐 {l} from {t} EAT", schedH: "🌐 Live language schedule (EAT): ", sell: "🔴 SELL SIGNAL", sellBanner: "🔔 SELL SIGNAL", sellPlain: "SELL SIGNAL", aplusSell: "⭐ A+ SELL SETUP", inShort: "IN A SHORT", mqInShort: "in a short, stop {p}", sellShort: "🔴 SELL", inShortShort: "in a short", above50: "▲ Daily close above its 50-day average · watching for BUYS", below50: "▼ Daily close below its 50-day average · watching for SELLS", below50No: "BELOW 50-DAY · buys only, no signals", tfRowH: "Every timeframe · checks agreeing on the last closed candle", tfRowN: "n/4 = checks agreeing on each timeframe's last closed candle · alerts use 4H only", pending: "⏳ {x}: breaking now · confirms at the {t} EAT close", nfa: "⚠ NOT FINANCIAL ADVICE", dxyH: "DXY · U.S. Dollar Index · reference", vixH: "VIX · Fear index · reference",
       brake: "CRASH BRAKE", mqBrake: "crash brake on: a fast drop caps the grade, no new longs", gradeShort: "BTC grade", gradeH: "Bitcoin market grade", g7: "7d", mqGrade: "Bitcoin market grade {s}/100 ({g} · {l}) — {u}", gA: "Strong bullish", gB: "Bullish", gC: "Neutral", gD: "Bearish", gF: "Strong bearish", uA: "Longs at full size", uB: "Longs favoured", uC: "Neutral · half size", uD: "Shorts favoured", uF: "Shorts only",
       buyUp: "Buy if 4H closes above", sellDn: "Sell if 4H closes below", normRule: "Normal: we follow the breakout when 4 checks agree", earlyN: "Waiting for the next new signal",
+      optH: "Options levels · BTC and ETH", optCall: "Call wall", optPut: "Put wall", optFlip: "Gamma flip", optCalm: "Calmer moves", optHot: "Stronger moves", optNote: "Estimate from Deribit options · not a signal", optTouch: "⚡ {s} touched the {n} {p} · {t} EAT", updNow: "updated just now", updMin: "updated {n} min ago", mkOpen: "Market open", mkClosed: "Market closed · opens in {t}",
       closeAt: "Close at", sl3: "Stop loss 3%", sellIf: "Sell if 4H closes above", buyIf: "Buy if 4H closes below", waitRev: "WAITING", runs: "Last breakout still runs · new signals after {p}", revRule: "Reverse: we take the other side of the breakout", bRev: "{s} · 4H · price {p} · stop loss {st} · close at {t}", goldWatchR: "Gold: watch only",
       phaseH: "Market phase · funding · open interest", scoreH: "📒 addis-4H {r} · paper results since {d}", anaH: "Chart analysis", tag: "ANALYSIS",
       loading: "Loading…", loadingSym: "Loading {s}…", slogan: "Charts never lie", sub: "SUBSCRIBE", subbed: "SUBSCRIBED ✓", notif: "🔔 Notifications on · see every new live",
@@ -5618,6 +5644,7 @@ if (LIVE_MODE) (function liveMode() {
       live: "● ቀጥታ", nextLang: "🌐 {l} ከ{t} EAT ጀምሮ", schedH: "🌐 የቀጥታ ስርጭት የቋንቋ ፕሮግራም (EAT)፦ ", sell: "🔴 የሽያጭ ምልክት", sellBanner: "🔔 የሽያጭ ምልክት", sellPlain: "የሽያጭ ምልክት", aplusSell: "⭐ A+ የሽያጭ ዕድል", inShort: "በሽያጭ ንግድ ውስጥ", mqInShort: "በሽያጭ ንግድ ውስጥ፣ ማቆሚያ {p}", sellShort: "🔴 ሽያጭ", inShortShort: "በሽያጭ ውስጥ", above50: "▲ የቀን መዝጊያ ከ50-ቀን አማካይ በላይ · የግዢ ምልክት እንጠብቃለን", below50: "▼ የቀን መዝጊያ ከ50-ቀን አማካይ በታች · የሽያጭ ምልክት እንጠብቃለን", below50No: "ከ50-ቀን በታች · ግዢ ብቻ፣ ምልክት የለም", tfRowH: "በየጊዜ ክፈፉ · በመጨረሻው የተዘጋ ሻማ የሚስማሙ ፍተሻዎች", tfRowN: "n/4 = በየጊዜ ክፈፉ የመጨረሻ የተዘጋ ሻማ የሚስማሙ ፍተሻዎች · ማንቂያዎች 4H ብቻ", pending: "⏳ {x}፦ አሁን እየሰበረ ነው · በ{t} EAT መዝጊያ ይረጋገጣል", nfa: "⚠ የፋይናንስ ምክር አይደለም", dxyH: "DXY · የአሜሪካ ዶላር ኢንዴክስ · ለማጣቀሻ", vixH: "VIX · የገበያ ፍርሃት ኢንዴክስ · ለማጣቀሻ",
       brake: "የውድቀት ፍሬን", mqBrake: "የውድቀት ፍሬን በርቷል፦ ፈጣን ውድቀት ደረጃውን ገድቦታል፣ አዲስ ግዢ የለም", gradeShort: "የBTC ደረጃ", gradeH: "የቢትኮይን የገበያ ደረጃ", g7: "7 ቀን", mqGrade: "የቢትኮይን የገበያ ደረጃ {s}/100 ({g} · {l}) — {u}", gA: "በጣም ወደ ላይ", gB: "ወደ ላይ", gC: "ገለልተኛ", gD: "ወደ ታች", gF: "በጣም ወደ ታች", uA: "ግዢ በሙሉ መጠን", uB: "ግዢ ይመረጣል", uC: "ገለልተኛ · ግማሽ መጠን", uD: "ሽያጭ ይመረጣል", uF: "ሽያጭ ብቻ",
       buyUp: "4H ከዚህ በላይ ከዘጋ ግዢ", sellDn: "4H ከዚህ በታች ከዘጋ ሽያጭ", normRule: "መደበኛ፦ 4 ፍተሻዎች ሲስማሙ ብሬክአውቱን እንከተላለን", earlyN: "ቀጣዩን አዲስ ምልክት በመጠበቅ ላይ",
+      optH: "የኦፕሽን ደረጃዎች · BTC እና ETH", optCall: "የላይ ግድግዳ", optPut: "የታች ግድግዳ", optFlip: "ጋማ መቀየሪያ", optCalm: "የተረጋጋ እንቅስቃሴ", optHot: "ጠንካራ እንቅስቃሴ", optNote: "ከDeribit ኦፕሽን የተገመተ · ምልክት አይደለም", optTouch: "⚡ {s} {n} {p} ነካ · {t} EAT", updNow: "አሁን የታደሰ", updMin: "ከ{n} ደቂቃ በፊት የታደሰ", mkOpen: "ገበያ ክፍት", mkClosed: "ገበያ ዝግ · በ{t} ይከፈታል",
       closeAt: "መዝጊያ", sl3: "ማቆሚያ 3%", sellIf: "4H ከዚህ በላይ ከዘጋ ሽያጭ", buyIf: "4H ከዚህ በታች ከዘጋ ግዢ", waitRev: "በመጠበቅ ላይ", runs: "ያለፈው ብሬክአውት ቀጥሏል · አዲስ ምልክት ከ{p} በኋላ", revRule: "ተገላቢጦሽ፦ የብሬክአውቱን ተቃራኒ እንይዛለን", bRev: "{s} · 4H · ዋጋ {p} · ማቆሚያ {st} · መዝጊያ {t}", goldWatchR: "ወርቅ፦ ለመከታተል ብቻ",
       phaseH: "የገበያ ምዕራፍ · ፈንዲንግ · ክፍት ውሎች", scoreH: "📒 addis-4H {r} · የሙከራ ውጤቶች ከ{d} ጀምሮ", anaH: "የቻርት ትንተና", tag: "ትንተና",
       loading: "በመጫን ላይ…", loadingSym: "{s} በመጫን ላይ…", slogan: "ቻርቶች አይዋሹም", sub: "ሰብስክራይብ", subbed: "ተመዝግበዋል ✓", notif: "🔔 ማሳወቂያ በርቷል · ምንም ቀጥታ ስርጭት አያምልጥዎ",
@@ -5640,6 +5667,7 @@ if (LIVE_MODE) (function liveMode() {
       live: "● مباشر", nextLang: "🌐 {l} من الساعة {t} EAT", schedH: "🌐 جدول لغات البث المباشر (بتوقيت EAT): ", sell: "🔴 إشارة بيع", sellBanner: "🔔 إشارة بيع", sellPlain: "إشارة بيع", aplusSell: "⭐ فرصة بيع A+", inShort: "في صفقة بيع", mqInShort: "في صفقة بيع، وقف الخسارة {p}", sellShort: "🔴 بيع", inShortShort: "في صفقة بيع", above50: "▲ الإغلاق اليومي فوق متوسط 50 يوماً · نترقب إشارات الشراء", below50: "▼ الإغلاق اليومي تحت متوسط 50 يوماً · نترقب إشارات البيع", below50No: "تحت متوسط 50 يوماً · شراء فقط، لا إشارات", tfRowH: "كل إطار زمني · الفحوص المتوافقة على آخر شمعة مغلقة", tfRowN: "n/4 = الفحوص المتوافقة على آخر شمعة مغلقة لكل إطار · التنبيهات على 4H فقط", pending: "⏳ {x}: يحدث الآن · يتأكد عند إغلاق الساعة {t} EAT", nfa: "⚠ ليست نصيحة مالية", dxyH: "DXY · مؤشر الدولار الأمريكي · للمرجعية", vixH: "VIX · مؤشر الخوف · للمرجعية",
       brake: "مكابح الانهيار", mqBrake: "مكابح الانهيار مفعّلة: هبوط سريع يحدّ التقييم، لا صفقات شراء جديدة", gradeShort: "تقييم BTC", gradeH: "تقييم سوق البيتكوين", g7: "7 أيام", mqGrade: "تقييم سوق البيتكوين {s}/100 ({g} · {l}) — {u}", gA: "صعودي قوي", gB: "صعودي", gC: "محايد", gD: "هبوطي", gF: "هبوطي قوي", uA: "شراء بالحجم الكامل", uB: "الشراء مفضّل", uC: "محايد · نصف الحجم", uD: "البيع مفضّل", uF: "بيع فقط",
       buyUp: "شراء إذا أغلقت 4H فوق", sellDn: "بيع إذا أغلقت 4H تحت", normRule: "عادي: نتبع الاختراق عندما تتوافق 4 فحوص", earlyN: "بانتظار الإشارة الجديدة التالية",
+      optH: "مستويات الخيارات · BTC و ETH", optCall: "جدار الشراء", optPut: "جدار البيع", optFlip: "نقطة التحول", optCalm: "حركة أهدأ", optHot: "حركة أقوى", optNote: "تقدير من خيارات Deribit · ليس إشارة", optTouch: "⚡ {s} لمس {n} {p} · {t} EAT", updNow: "حُدّث الآن", updMin: "حُدّث قبل {n} د", mkOpen: "السوق مفتوح", mkClosed: "السوق مغلق · يفتح بعد {t}",
       closeAt: "سعر الإغلاق", sl3: "وقف 3%", sellIf: "بيع إذا أغلقت 4H فوق", buyIf: "شراء إذا أغلقت 4H تحت", waitRev: "انتظار", runs: "الاختراق الأخير مستمر · إشارات جديدة بعد {p}", revRule: "عكسي: نأخذ الاتجاه المعاكس للاختراق", bRev: "{s} · 4H · السعر {p} · وقف {st} · إغلاق {t}", goldWatchR: "الذهب: للمتابعة فقط",
       phaseH: "مرحلة السوق · التمويل · العقود المفتوحة", scoreH: "📒 addis-4H {r} · نتائج تجريبية منذ {d}", anaH: "تحليل الرسم البياني", tag: "تحليل",
       loading: "جارٍ التحميل…", loadingSym: "جارٍ تحميل {s}…", slogan: "الرسوم البيانية لا تكذب", sub: "اشترك", subbed: "مشترك ✓", notif: "🔔 الإشعارات مفعّلة · لا تفوّت أي بث مباشر",
@@ -5662,6 +5690,7 @@ if (LIVE_MODE) (function liveMode() {
       live: "● KALLATTII", nextLang: "🌐 {l} sa'aatii {t} EAT irraa", schedH: "🌐 Sagantaa afaanii kallattii (EAT): ", sell: "🔴 MALLATTOO GURGURTAA", sellBanner: "🔔 MALLATTOO GURGURTAA", sellPlain: "MALLATTOO GURGURTAA", aplusSell: "⭐ CARRAA GURGURTAA A+", inShort: "GURGURTAA KEESSA JIRA", mqInShort: "gurgurtaa keessa, dhaabbii {p}", sellShort: "🔴 GURGURTAA", inShortShort: "gurgurtaa keessa", above50: "▲ Cufaan guyyaa giddugala guyyaa-50 ol · mallattoo bittaa eegaa jirra", below50: "▼ Cufaan guyyaa giddugala guyyaa-50 gadi · mallattoo gurgurtaa eegaa jirra", below50No: "GUYYAA-50 GADI · bittaa qofa, mallattoon hin jiru", tfRowH: "Yeroo hunda · qorannoowwan shaamaa cufame dhumaa irratti walii galan", tfRowN: "n/4 = qorannoowwan shaamaa cufame dhumaa irratti walii galan · beeksisni 4H qofa", pending: "⏳ {x}: amma cabaa jira · cufamuu {t} EAT irratti mirkanaa'a", nfa: "⚠ GORSA FAAYINAANSII MITI", dxyH: "DXY · Indeeksii Doolaara Ameerikaa · wabii", vixH: "VIX · Indeeksii sodaa · wabii",
       brake: "DHAABBII KUFAATII", mqBrake: "dhaabbiin kufaatii hojii irra jira: kufaatiin saffisaa sadarkaa daangessa, bittaa haaraa hin jiru", gradeShort: "Sadarkaa BTC", gradeH: "Sadarkaa gabaa Bitcoin", g7: "Guyyaa 7", mqGrade: "Sadarkaa gabaa Bitcoin {s}/100 ({g} · {l}) — {u}", gA: "Ol ka'aa cimaa", gB: "Ol ka'aa", gC: "Giddugaleessa", gD: "Gad bu'aa", gF: "Gad bu'aa cimaa", uA: "Bittaa guutuudhaan", uB: "Bittaatu filatama", uC: "Giddugaleessa · walakkaa", uD: "Gurgurtaatu filatama", uF: "Gurgurtaa qofa",
       buyUp: "Yoo 4H asii ol cufe biti", sellDn: "Yoo 4H asii gadi cufe gurguri", normRule: "Idilee: qorannoowwan 4 yoo walii galan cabsaa hordofna", earlyN: "Mallattoo haaraa itti aanu eegaa jira",
+      optH: "Sadarkaa options · BTC fi ETH", optCall: "Keenyan olii", optPut: "Keenyan gadii", optFlip: "Jijjiirraa gamma", optCalm: "Sochii tasgabbaa'aa", optHot: "Sochii cimaa", optNote: "Tilmaama Deribit irraa · mallattoo miti", optTouch: "⚡ {s} {n} {p} tuqe · {t} EAT", updNow: "amma haaromfame", updMin: "daqiiqaa {n} dura haaromfame", mkOpen: "Gabaan banaa", mkClosed: "Gabaan cufaa · {t} booda banama",
       closeAt: "Cufi", sl3: "Dhaabbii 3%", sellIf: "Yoo 4H asii ol cufe gurguri", buyIf: "Yoo 4H asii gadi cufe biti", waitRev: "EEGAA JIRA", runs: "Cabsaan dhumaa itti fufa · mallattoo haaraa {p} booda", revRule: "Faallaa: cabsaa faallaa isaa fudhanna", bRev: "{s} · 4H · gatii {p} · dhaabbii {st} · cufi {t}", goldWatchR: "Warqee: hordofuu qofa",
       phaseH: "Sadarkaa gabaa · funding · open interest", scoreH: "📒 addis-4H {r} · bu'aa yaalii erga {d} as", anaH: "Xiinxala chaartii", tag: "XIINXALA",
       loading: "Fe'amaa jira…", loadingSym: "{s} fe'amaa jira…", slogan: "Chaartiin hin sobu", sub: "GALMAA'I", subbed: "GALMAA'AME ✓", notif: "🔔 Beeksisni banameera · kallattii haaraa hunda ilaali",
@@ -5979,6 +6008,77 @@ if (LIVE_MODE) (function liveMode() {
     if (oi.status === "fulfilled" && Array.isArray(oi.value) && oi.value.length > 1) { const a = +oi.value[0].sumOpenInterest, b = +oi.value[oi.value.length - 1].sumOpenInterest; if (a > 0) o.oi = (b - a) / a * 100; }
     return o;
   }
+  // ---------- options levels of BTC and ETH: on this screen only, no signal and no alert ----------
+  const OPT = {}, DBT = "https://www.deribit.com/api/v2/public/"; let optAt = 0, optPxAt = 0, optLines = [], optKey = "", touchTimer = null; const touched = {};
+  const dbt = async (q) => { const x = await fetch(DBT + q, { signal: AbortSignal.timeout(15000) }); if (!x.ok) throw new Error(x.status); return (await x.json()).result; };
+  const optOk = (k) => OPT[k] && Date.now() - OPT[k].at < 20 * 60e3;
+  async function optScan() {
+    optAt = Date.now();
+    for (const k of ["BTC", "ETH"]) try {
+      const [rows, ix] = await Promise.all([dbt(`get_book_summary_by_currency?currency=${k}&kind=option`), dbt(`get_index_price?index_name=${k.toLowerCase()}_usd`)]), L = optLevels(rows, ix.index_price, Date.now());
+      if (L) OPT[k] = { ...L, px: ix.index_price, at: Date.now() };
+    } catch (e) { /* keep the last ones; they disappear after 20 minutes */ }
+    optRender(); optChart();
+  }
+  async function optPrice() {      // every 20 s: has price touched a level?
+    optPxAt = Date.now();
+    for (const k of ["BTC", "ETH"]) if (optOk(k)) try {
+      const o = OPT[k], was = o.px, px = (await dbt(`get_index_price?index_name=${k.toLowerCase()}_usd`)).index_price; o.px = px;
+      const near = (p, l) => Math.abs(p / l - 1) < 0.0005, hit = [["call", "optCall"], ["put", "optPut"], ["flip", "optFlip"]].filter(([f]) => o[f] && ((was - o[f]) * (px - o[f]) < 0 || (near(px, o[f]) && !near(was, o[f]))));
+      if (hit.length) touch(k, o[hit[0][0]], hit.filter(([f]) => o[f] === o[hit[0][0]]).map(([, t]) => T(t)).join(" + "));
+    } catch (e) { /* next time */ }
+    optRender();
+  }
+  function touch(k, level, name) {
+    const id = k + "|" + level; if (Date.now() - (touched[id] || 0) < 2 * 3600e3 || $("lvBanner").classList.contains("show")) return;      // a signal always comes first; the same level at most every 2 hours
+    touched[id] = Date.now(); const el = $("lvTouch");
+    el.textContent = T("optTouch", { s: k, n: name, p: tlFmt(level), t: new Date().toLocaleTimeString("en-GB", { timeZone: "Africa/Addis_Ababa", hour: "2-digit", minute: "2-digit" }) });
+    el.classList.add("show"); clearTimeout(touchTimer); touchTimer = setTimeout(() => el.classList.remove("show"), 40e3);
+  }
+  function optRender() {
+    const have = ["BTC", "ETH"].filter(optOk); if (!have.length) { $("lvOpt").innerHTML = ""; return; }
+    const age = Math.round((Date.now() - Math.min(...have.map((k) => OPT[k].at))) / 60e3), c = (t, v) => `<div><span>${T(t)}</span><b>${v == null ? "—" : tlFmt(v)}</b></div>`;
+    $("lvOpt").innerHTML = `<h3 class="two"><span>${T("optH")}</span><small>${age < 1 ? T("updNow") : T("updMin", { n: age })}</small></h3>` + have.map((k) => { const o = OPT[k], hot = o.net < 0;
+      return `<div class="lv-oh"><b>${k}</b><i class="${hot ? "hot" : ""}">${T(hot ? "optHot" : "optCalm")}</i><b>${tlFmt(o.px)}</b></div><div class="lv-ol">${c("optPut", o.put)}${c("optFlip", o.flip)}${c("optCall", o.call)}</div>`; }).join("") + `<div class="lv-phnote">${T("optNote")}</div>`;
+  }
+  function optChart() {      // thin lines on the BTC and ETH chart
+    const k = (/^(BTC|ETH)USDT$/.exec((tlSyms[tlActive] || {}).sym || "") || [])[1], o = k && optOk(k) ? OPT[k] : null, key = o ? [k, o.call, o.put, o.flip].join() : "";
+    if (key === optKey || !bsCandles) return;
+    optLines.forEach((l) => { try { bsCandles.removePriceLine(l); } catch (e) { /* chart was rebuilt */ } }); optLines = []; optKey = key; if (!o) return;
+    const add = (price, title, color) => optLines.push(bsCandles.createPriceLine({ price, color, lineWidth: 1, lineStyle: 3, axisLabelVisible: true, title }));
+    if (o.call === o.put) add(o.call, `${T("optCall")} + ${T("optPut")}`, "#a78bfa"); else { add(o.call, T("optCall"), "#a78bfa"); add(o.put, T("optPut"), "#a78bfa"); }
+    if (o.flip) add(o.flip, T("optFlip"), "#7c3aed");
+  }
+  // market phase and options levels share one place, 20 seconds each; the height stays the same
+  setInterval(() => {
+    const a = document.querySelector(".lv-phase"), b = $("lvOpt"), show = !a.hidden && !!b.innerHTML;
+    if (show) b.style.minHeight = a.offsetHeight + "px";
+    a.hidden = show; b.hidden = !show;
+  }, 20e3);
+  // ---------- is the real market of this symbol open? (gold, silver, oil: CME; stocks: New York). Crypto never closes ----------
+  const NY_OFF = new Set("2026-12-25 2027-01-01 2027-01-18 2027-02-15 2027-03-26 2027-05-31 2027-06-18 2027-07-05 2027-09-06 2027-11-25 2027-12-24".split(" ")), CME_OFF = new Set("2026-12-25 2027-01-01 2027-03-26".split(" "));
+  const nyAt = (t) => { const o = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit", weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(t).map((x) => [x.type, x.value])); return { d: `${o.year}-${o.month}-${o.day}`, w: o.weekday, m: +o.hour * 60 + +o.minute }; };
+  const cme = (s) => /^(XAU|XAG|XPT|XPD|PAXG|CL|BZ|NG|COPPER)USDT$/.test(s), stock = (s) => !cme(s) && s !== "ZECUSDT" && (A4_NOSELL.test(s) || s === "SPCXUSDT");
+  function isOpen(s, t) {
+    const n = nyAt(t);
+    if (stock(s)) return !/Sat|Sun/.test(n.w) && !NY_OFF.has(n.d) && n.m >= 570 && n.m < (n.d === "2027-11-26" ? 780 : 960);
+    const next = nyAt(t + 86400e3).d;      // the CME day starts at 18:00 the evening before
+    return n.m >= 1080 ? !/Fri|Sat/.test(n.w) && !CME_OFF.has(next) : n.m < 1020 && !/Sat|Sun/.test(n.w) && !CME_OFF.has(n.d);
+  }
+  let mkKey = "", mkTxt = "", dataAt = 0, dataWas = null;
+  function mktRender() {
+    if (tlData && tlData !== dataWas) { dataWas = tlData; dataAt = Date.now(); }
+    const s = (tlSyms[tlActive] || {}).sym || "", now = Date.now(), key = s + Math.floor(now / 60e3);
+    if (key !== mkKey) {
+      mkKey = key; mkTxt = "";
+      if (stock(s) || cme(s)) {
+        if (isOpen(s, now)) mkTxt = `🟢 ${T("mkOpen")}`;
+        else { let t = Math.ceil(now / 300e3) * 300e3, k = 0; while (!isOpen(s, t) && k++ < 2016) t += 300e3; const m = Math.round((t - now) / 60e3); mkTxt = `🟠 ${T("mkClosed", { t: m >= 1440 ? `${Math.floor(m / 1440)}d ${Math.floor(m % 1440 / 60)}h` : m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m` })}`; }
+      }
+    }
+    const sec = Math.round((now - dataAt) / 1000), upd = !dataAt ? "" : sec < 90 ? T("updNow") : T("updMin", { n: Math.round(sec / 60) });
+    const el = $("lvMk"), txt = mkTxt || upd; if (el && el.textContent !== txt) el.textContent = txt;
+  }
   function phaseRender() {
     const rows = list.map((i) => {
       const e = extra[i] || {}, ph = e.phase, nm = tlSyms[i].name.replace(/USDT$|USD$/, "");
@@ -6172,6 +6272,8 @@ if (LIVE_MODE) (function liveMode() {
     else if (list.length > 1 && left === 0) go((pos + 1) % list.length);
     if (Date.now() - lastScan > 5 * 60e3) scanAll();
     if (Date.now() - lvGradeAt > 5 * 60e3) lvGrade();
+    if (Date.now() - optAt > 5 * 60e3) optScan(); else if (Date.now() - optPxAt > 20e3 && Date.now() - optAt > 20e3) optPrice();
+    mktRender(); try { optChart(); } catch (e) { /* chart not ready */ }
     if ($("lvSess") && (new Date().getSeconds() % 15 === 0 || !$("lvSess").innerHTML)) sessRender();
   }, 1000);
   // fresh start every few hours (default 4) so a 20-hour stream doesn't slowly fill the memory; waits until no banner is showing
@@ -6180,6 +6282,7 @@ if (LIVE_MODE) (function liveMode() {
     if (performance.now() > RELOAD_H * 3600e3 && !$("lvBanner").classList.contains("show") && au.paused !== false || performance.now() > RELOAD_H * 3600e3 + 15 * 60e3) location.reload();
   }, 60e3);
   if (LANG_AUTO) setInterval(() => { if (SCHED[schedAt()].lang !== LANG && !$("lvBanner").classList.contains("show")) location.reload(); }, 20e3);
+  if (P.get("test") === "touch") setTimeout(() => { const o = OPT.BTC; touch("BTC", o ? o.call : 50000, T("optCall")); }, 9000);
   if (P.get("test") === "banner") setTimeout(() => banner(tlSyms[list[0]].name, 100, -1, 97), 5000);
   go(0);
 })();
