@@ -592,7 +592,56 @@
       pending: q ? { dir: -q.dir, stop: own(L.c, -q.dir), target: q.stop, aplus: false } : null };
   }
 
-  const api = { FILTERS, KEYS, study, checks, context, runDonchian, runFiltersOnly, replayFilters, replayDonchian, reverse, replayReverse, masks, oscRating, oscLabel, summarize, maskOf, TF_SEC };
+  // The Second entry signal, live (25 Dec 2026). A 20-candle breakout on 4H with Oscillators + Ichimoku cloud agreeing is only the set-up:
+  //   1. price must first take that breakout's stop loss (2×ATR), within 60 candles;
+  //   2. then, within 60 candles, a 1H candle must close back past the breakout's entry price -> enter in the breakout's direction at the next 1H open.
+  // Stop loss = the lowest / highest price of the dip, later trailed to the 10-candle low / high of 4H. Cancelled if the dip gets deeper than 2× the first risk.
+  // h = closed 1H candles (they may start later than the 4H ones). Event times: t + 4 h = the moment the event was known, as for the other signals.
+  function replaySecond(X, h, opts = {}) {
+    const { c, sec } = X, SUB = 3600, N = sec / SUB, need = opts.need == null ? masks.osc | masks.ichimoku : opts.need;
+    const B = replayDonchian(X, { sides: opts.sides || "both", need, plus: 0 }), at1 = new Map(h.map((x, i) => [x.t, i])), at4 = new Map(c.map((x, i) => [x.t + sec, i]));
+    const base = B.trades.map((t) => ({ dir: t.dir, t: t.t, entry: t.entry, stop0: t.stop0 })); if (B.position) base.push({ dir: B.position.dir, t: B.position.entryT, entry: B.position.entry, stop0: B.position.stop0 });
+    const L = h[h.length - 1], events = [], trades = [], ins = []; let setup = null, position = null, pending = null;
+    for (const b of base) {
+      const i0 = at1.get(b.t); if (i0 == null) continue;
+      const { dir, entry: E, stop0: S } = b, D = dir * (E - S); if (!(D > 0)) continue;
+      let i = i0; const e1 = i0 + 60 * N; while (i < h.length && i < e1 && !(dir > 0 ? h[i].l <= S : h[i].h >= S)) i++;
+      if (i >= e1) continue;
+      if (i >= h.length) { setup = { step: 1, dir, entry: E, level: S, t: b.t, until: b.t + 60 * sec }; continue; }
+      let ext = dir > 0 ? Infinity : -Infinity, done = false; const e2 = i + 60 * N, hitT = h[i].t;
+      for (; i < h.length && i < e2; i++) {
+        ext = dir > 0 ? Math.min(ext, h[i].l) : Math.max(ext, h[i].h);
+        if (dir * (E - ext) > 2 * D) { done = true; break; }
+        if (dir * (h[i].c - E) > 0) { ins.push({ dir, i: i + 1, stop: ext, level: E, price: h[i].c, t: h[i].t + SUB }); done = true; break; }
+      }
+      if (!done && i >= h.length) setup = { step: 2, dir, entry: E, level: E, stop: ext, cancel: E - dir * 2 * D, t: b.t, hitT, until: hitT + 60 * sec };
+    }
+    ins.sort((a, b) => a.i - b.i); let busy = -1;
+    for (const q of ins) {
+      if (q.i <= busy) continue;                                                       // one trade at a time
+      events.push({ t: q.t - sec, type: "signal", dir: q.dir, price: q.price, stop: q.stop, level: q.level, entryT: q.t });
+      if (q.i >= h.length) { pending = { dir: q.dir, stop: q.stop, level: q.level, t: q.t, aplus: false }; break; }
+      const entry = h[q.i].o, risk = q.dir * (entry - q.stop); let s = q.stop, j = q.i, px = null;
+      if (!(risk > 0)) { events.push({ t: q.t - sec, type: "skipped", dir: q.dir, entryT: q.t }); continue; }
+      for (; j < h.length; j++) {
+        const x = h[j], k = j > q.i ? at4.get(x.t) : null;
+        if (k != null) { const n = q.dir > 0 ? Math.max(s, X.lo10[k]) : Math.min(s, X.hi10[k]); if (n !== s) { events.push({ t: x.t - sec, type: "stop", dir: q.dir, from: s, stop: n, price: c[k].c, entryT: h[q.i].t }); s = n; } }
+        if (q.dir > 0 ? x.l <= s : x.h >= s) { px = q.dir > 0 ? Math.min(x.o, s) : Math.max(x.o, s); break; }
+      }
+      if (px == null) {      // still open: the stop that holds from now on includes a 4H candle that has just closed
+        const k = at4.get(L.t + SUB); if (k != null) { const n = q.dir > 0 ? Math.max(s, X.lo10[k]) : Math.min(s, X.hi10[k]); if (n !== s) { events.push({ t: L.t + SUB - sec, type: "stop", dir: q.dir, from: s, stop: n, price: c[k].c, entryT: h[q.i].t }); s = n; } }
+        position = { dir: q.dir, entry, entryT: h[q.i].t, stop: s, stop0: q.stop, risk, aplus: false, openR: q.dir * (L.c - entry) / risk }; break;
+      }
+      busy = j; const r = q.dir * (px - entry) / risk;
+      trades.push({ dir: q.dir, t: h[q.i].t, exitT: h[j].t, entry, stop0: q.stop, exit: px, how: "stop", r, aplus: false });
+      events.push({ t: h[j].t + SUB - sec, type: "exit", dir: q.dir, price: px, entry, entryT: h[q.i].t, exitT: h[j].t, r, how: "stop" });
+    }
+    events.sort((a, b) => a.t - b.t);
+    if (setup && setup.until <= L.t + SUB) setup = null;
+    return { events, trades, position, pending, setup: position || pending ? null : setup, last: { t: c[c.length - 1].t, c: L.c }, atr: B.atr, hi20: B.hi20, lo20: B.lo20, now: B.now };
+  }
+
+  const api = { FILTERS, KEYS, study, checks, context, runDonchian, runFiltersOnly, replayFilters, replayDonchian, reverse, replayReverse, replaySecond, masks, oscRating, oscLabel, summarize, maskOf, TF_SEC };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.DonchianFilters = api;
 })(typeof window !== "undefined" ? window : globalThis);
