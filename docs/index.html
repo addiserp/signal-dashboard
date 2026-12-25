@@ -534,6 +534,7 @@
   @keyframes lvmarq{from{transform:translateX(0)}to{transform:translateX(-50%)}}
   .lv-banner{position:absolute;left:50%;top:2vh;transform:translate(-50%,-140%);transition:transform .5s;z-index:20;background:linear-gradient(135deg,#15803d,#16a34a);color:#fff;
     border-radius:1.4vh;padding:1.6vh 3.4vh;text-align:center;box-shadow:0 1vh 4vh rgba(0,0,0,.6);min-width:45%}
+  .lv-banner:not(.show){visibility:hidden}
   .lv-banner.show{transform:translate(-50%,0);animation:lvglow 1.6s infinite}
   .lv-banner.aplus{background:linear-gradient(135deg,#b45309,#f59e0b);color:#111}
   .lv-banner.sell{background:linear-gradient(135deg,#991b1b,#dc2626);color:#fff}
@@ -6009,7 +6010,9 @@ if (LIVE_MODE) (function liveMode() {
     return o;
   }
   // ---------- options levels of BTC and ETH: on this screen only, no signal and no alert ----------
-  const OPT = {}, DBT = "https://www.deribit.com/api/v2/public/"; let optAt = 0, optPxAt = 0, optLines = [], optKey = "", touchTimer = null; const touched = {};
+  const OPT = {}, DBT = "https://www.deribit.com/api/v2/public/"; let optAt = 0, optPxAt = 0, optH = 0;
+  const lvN = (v) => v.toLocaleString("en-US");
+  let optLines = [], optKey = "", touchTimer = null; const touched = {};
   const dbt = async (q) => { const x = await fetch(DBT + q, { signal: AbortSignal.timeout(15000) }); if (!x.ok) throw new Error(x.status); return (await x.json()).result; };
   const optOk = (k) => OPT[k] && Date.now() - OPT[k].at < 20 * 60e3;
   async function optScan() {
@@ -6032,12 +6035,12 @@ if (LIVE_MODE) (function liveMode() {
   function touch(k, level, name) {
     const id = k + "|" + level; if (Date.now() - (touched[id] || 0) < 2 * 3600e3 || $("lvBanner").classList.contains("show")) return;      // a signal always comes first; the same level at most every 2 hours
     touched[id] = Date.now(); const el = $("lvTouch");
-    el.textContent = T("optTouch", { s: k, n: name, p: tlFmt(level), t: new Date().toLocaleTimeString("en-GB", { timeZone: "Africa/Addis_Ababa", hour: "2-digit", minute: "2-digit" }) });
+    el.textContent = T("optTouch", { s: k, n: name, p: lvN(level), t: new Date().toLocaleTimeString("en-GB", { timeZone: "Africa/Addis_Ababa", hour: "2-digit", minute: "2-digit" }) });
     el.classList.add("show"); clearTimeout(touchTimer); touchTimer = setTimeout(() => el.classList.remove("show"), 40e3);
   }
   function optRender() {
     const have = ["BTC", "ETH"].filter(optOk); if (!have.length) { $("lvOpt").innerHTML = ""; return; }
-    const age = Math.round((Date.now() - Math.min(...have.map((k) => OPT[k].at))) / 60e3), c = (t, v) => `<div><span>${T(t)}</span><b>${v == null ? "—" : tlFmt(v)}</b></div>`;
+    const age = Math.round((Date.now() - Math.min(...have.map((k) => OPT[k].at))) / 60e3), c = (t, v) => `<div><span>${T(t)}</span><b>${v == null ? "—" : lvN(v)}</b></div>`;
     $("lvOpt").innerHTML = `<h3 class="two"><span>${T("optH")}</span><small>${age < 1 ? T("updNow") : T("updMin", { n: age })}</small></h3>` + have.map((k) => { const o = OPT[k], hot = o.net < 0;
       return `<div class="lv-oh"><b>${k}</b><i class="${hot ? "hot" : ""}">${T(hot ? "optHot" : "optCalm")}</i><b>${tlFmt(o.px)}</b></div><div class="lv-ol">${c("optPut", o.put)}${c("optFlip", o.flip)}${c("optCall", o.call)}</div>`; }).join("") + `<div class="lv-phnote">${T("optNote")}</div>`;
   }
@@ -6052,8 +6055,9 @@ if (LIVE_MODE) (function liveMode() {
   // market phase and options levels share one place, 20 seconds each; the height stays the same
   setInterval(() => {
     const a = document.querySelector(".lv-phase"), b = $("lvOpt"), show = !a.hidden && !!b.innerHTML;
-    if (show) b.style.minHeight = a.offsetHeight + "px";
+    optH = Math.max(optH, a.offsetHeight, b.offsetHeight);
     a.hidden = show; b.hidden = !show;
+    if (show) optH = Math.max(optH, b.offsetHeight); if (b.innerHTML) a.style.minHeight = b.style.minHeight = optH + "px";      // both as high as the taller one, so nothing below them jumps
   }, 20e3);
   // ---------- is the real market of this symbol open? (gold, silver, oil: CME; stocks: New York). Crypto never closes ----------
   const NY_OFF = new Set("2026-12-25 2027-01-01 2027-01-18 2027-02-15 2027-03-26 2027-05-31 2027-06-18 2027-07-05 2027-09-06 2027-11-25 2027-12-24".split(" ")), CME_OFF = new Set("2026-12-25 2027-01-01 2027-03-26".split(" "));
