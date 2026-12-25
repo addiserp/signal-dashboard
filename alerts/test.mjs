@@ -65,15 +65,33 @@ const say = (m) => process.argv[2] === "-v" && m && console.log(m[1] + "\n");
 { // the master switch, both ways, while trades are open
   const d = box(), P1 = JSON.stringify(per(["normal", DAY0], ["reverse", iso(OPEN)])), P2 = JSON.stringify(per(["normal", DAY0], ["reverse", iso(OPEN)], ["normal", iso(Date.now() - 1000)])); run(d);
   const a = run(d, { CONFIG_PATCH: P1 }), sw = a.msgs.find((m) => /switched to the Reverse/.test(m[1])); say(sw);
-  ok("open trades of the other signal are named in the announcement", sw && /still open from the Normal signal: BTCUSDT sell/.test(sw[1]), a.out);
+  ok("open trades of the other signal are named in the announcement", sw && /still open from before the switch: BTCUSDT sell \(Normal\)/.test(sw[1]), a.out);
   ok("no new signal before the switch", !a.msgs.some((m) => /(BUY|SELL) signal<\/b>/.test(m[1])));
-  const sm = run(d, { CONFIG_PATCH: P1, MODE: "summary" }).msgs[0]; ok("summary lists them and both records", /Still open from the Normal signal/.test(sm[1]) && /Normal while it was on: \d+ closed/.test(sm[1]) && !/undefined|NaN/.test(sm[1]), sm[1]);
+  const sm = run(d, { CONFIG_PATCH: P1, MODE: "summary" }).msgs[0]; ok("summary lists them and both records", /Still open from before the switch/.test(sm[1]) && /Normal while it was on: \d+ closed/.test(sm[1]) && !/undefined|NaN/.test(sm[1]), sm[1]);
   const b = run(d, { CONFIG_PATCH: P1, SPIKE: "1" }), h = b.msgs.filter((m) => /from before the switch/.test(m[1]) && /stop hit/.test(m[1])); say(h[0]);
   ok("and their stop is still reported", h.length >= 3, b.out + JSON.stringify(b.msgs.map((m) => m[1].slice(0, 90))));
   const c = run(d, { CONFIG_PATCH: P2 }), n = c.msgs.filter((m) => /switched to the Normal/.test(m[1])); say(n[0]); ok("switching back is announced too", n.length === 3 && /\+142%/.test(n[0][1]) && !/undefined|NaN/.test(n[0][1]), c.out);
   ok("and only once", !run(d, { CONFIG_PATCH: P2 }).msgs.some((m) => /switched to/.test(m[1])));
   const e = run(d, { CONFIG_PATCH: P2, MODE: "summary" }).msgs[0]; say(e); ok("summary of Normal after switching back", /addis-4H Signals/.test(e[1]) && !/undefined|NaN/.test(e[1])); }
+{ // ---------- the Second entry signal ----------
+  const { createRequire } = await import("node:module"), F = createRequire(import.meta.url)("./dfilters.js"), { path, group } = await import("./test-path.mjs"), T = Math.floor(Date.now() / 1000), got = { signal: [], stop: [], exit: [], open: [], sweep: [], first: [] };
+  for (let seed = 1; seed < 1400 && (got.signal.length < 3 || got.exit.length < 2 || got.stop.length < 2 || !got.open.length || !got.sweep.length); seed++) {
+    const h = path(seed * 7919, T), cl = (a, s) => a.filter((x) => x.t + s <= T), c = cl(group(h, 14400), 14400).slice(-999), R = F.replaySecond(F.context({ "4h": c, "1d": cl(group(h, 86400), 86400) }, "4h"), cl(h, 3600).slice(-1999)), from = c[c.length - 1].t;
+    for (const e of R.events) if (e.t >= from - (e.type === "signal" ? 40 * 3600 : 0) && got[e.type]) got[e.type].push(seed * 7919); if (R.position) got.open.push(seed * 7919); if (R.setup) got[R.setup.step === 2 ? "sweep" : "first"].push(seed * 7919); }
+  const S0 = JSON.stringify(per(["normal", DAY0], ["second", "2026-11-29T00:00:00Z"])), clean = (m) => !/undefined|NaN|\$\{|null/.test(m[1]);
+  console.log("     (paths found: " + Object.entries(got).map(([k, v]) => `${k} ${v.length}`).join(", ") + ")");
+  const go = (seed, env = {}, d = box()) => ({ d, ...run(d, { ...env, CONFIG_PATCH: env.CONFIG_PATCH || S0, SEEDPATH: String(seed) }) });
+  const sd = box(); writeFileSync(join(sd, "state.json"), JSON.stringify({ sent: {}, toldRule: "second", goldSrc: "PAXG", lastT: Object.fromEntries(["BTCUSDT", "ETHUSDT", "ZECUSDT"].map((n) => [n, T - 48 * 3600])) }));      // the previous run was two days ago
+  const sg = go(got.signal[0], {}, sd), one = sg.msgs.filter((m) => /Second entry<\/b> — <b>(BUY|SELL) signal/.test(m[1])); say(one[0]); ok("Second entry signal goes to everybody", one.length >= 3 && one.every(clean) && /\+64%/.test(one[0][1]) && /Stop loss: <b>/.test(one[0][1]), sg.out);
+  ok("and only once", !run(sg.d, { SEEDPATH: String(got.signal[0]), CONFIG_PATCH: S0 }).msgs.some((m) => /signal<\/b>/.test(m[1])));
+  const mv = go(got.stop[0]).msgs.filter((m) => /Second entry<\/b> — <b>move your stop/.test(m[1])); say(mv[0]); ok("stop moves are told", mv.length >= 3 && mv.every(clean));
+  const ex = go(got.exit[0]).msgs.filter((m) => /Second entry<\/b> — <b>stop hit at/.test(m[1])); say(ex[0]); ok("the end of a trade is told, with its record", ex.length >= 3 && ex.every(clean) && /Paper trades with Second entry since/.test(ex[0][1]));
+  const lv = go(got.open[0], { CRASH: "1" }).msgs.filter((m) => /open 1H candle/.test(m[1])); say(lv[0]); ok("a stop hit inside the open 1H candle is told now", lv.length >= 3 && lv.every(clean));
+  const sm = go(got.sweep[0], { MODE: "summary" }).msgs[0]; say(sm); ok("summary explains the set-up", /Daily status · addis-4H Second entry/.test(sm[1]) && /if a 1H candle closes/.test(sm[1]) && clean(sm), sm[1]);
+  const d = box(), P0 = JSON.stringify(per(["normal", DAY0], ["reverse", iso(Date.now() - 9 * 3600e3)])), P3 = JSON.stringify(per(["normal", DAY0], ["reverse", iso(Date.now() - 9 * 3600e3)], ["second", iso(Date.now() - 5000)])); run(d, { SEEDPATH: "7919", CONFIG_PATCH: P0 });
+  const w = run(d, { SEEDPATH: "7919", CONFIG_PATCH: P3 }).msgs.filter((m) => /switched to the Second entry signal/.test(m[1])); say(w[0]); ok("the switch is announced once", w.length === 3 && w.every(clean) && !run(d, { SEEDPATH: "7919", CONFIG_PATCH: P3 }).msgs.some((m) => /switched to/.test(m[1])));
+  ok("its record has its own file", existsSync(join(sg.d, "ledger-second.json")) && JSON.parse(readFileSync(join(sg.d, "ledger-second.json"))).trades.every((t) => t.sys === "second1")); }
 { const f = join(box(), "s.json"), go = (x) => spawnSync("node", [join(here, "..", "tools", "switch.mjs"), x], { encoding: "utf8", env: { ...process.env, SWITCH_FILE: f } }), rd = () => JSON.parse(readFileSync(f)).periods.map((p) => p.rule).join();
-  writeFileSync(f, JSON.stringify({ note: "x", ...per(["normal", DAY0]) })); go("normal"); const a = rd(); go("reverse"); const b = rd(); go("normal"); const c = rd(), bad2 = go("sell").status;
-  ok("the switch file", a === "normal" && b === "normal,reverse" && c === "normal,reverse,normal" && bad2 === 1, [a, b, c, bad2].join(" | ")); }
+  writeFileSync(f, JSON.stringify({ note: "x", ...per(["normal", DAY0]) })); go("normal"); const a = rd(); go("reverse"); const b = rd(); go("normal"); const c = rd(); go("second"); const c2 = rd(), bad2 = go("sell").status;
+  ok("the switch file", a === "normal" && b === "normal,reverse" && c === "normal,reverse,normal" && c2 === "normal,reverse,normal,second" && bad2 === 1, [a, b, c, bad2].join(" | ")); }
 console.log(bad ? `${bad} failed` : "all passed"); process.exit(bad ? 1 : 0);

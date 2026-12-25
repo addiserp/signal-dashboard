@@ -1,7 +1,9 @@
 // Addis 4H — 4H alerts to Telegram.
-// Two signals, one master switch (docs/strategy.json, changed by the "Master switch" workflow or tools/switch.mjs):
+// Three signals, one master switch (docs/strategy.json, changed by the "Master switch" workflow or tools/switch.mjs):
 //   reverse — the opposite side of every 20-candle breakout, stop loss 3% from the entry, close at the breakout trade's trailing stop
 //   normal  — the rule described below
+//   second  — "Second entry": a 20-candle breakout (Oscillators + Ichimoku agree) must first lose its 2×ATR stop; when a 1H candle closes back
+//             past the breakout's entry, enter in the breakout's direction; stop at the end of the dip, then the 10-candle low / high of 4H
 // Each period in that file says which signal was on from when. A trade belongs to the signal that was on when it was entered; it is followed
 // to its end even after a switch. Both paper records are kept apart.
 // System "filters" (default) with "entry": "donchian" (rule of 28 Nov 2026): BUY when a closed 4H candle is above the 20-candle high
@@ -35,10 +37,10 @@ const bits = (names) => (names || []).reduce((m, n) => { const b = F.KEYS.indexO
 const NEED = bits(cfg.filters || ["rays", "volume", "osc"]), PLUS = bits(cfg.aplus || ["structure"]);
 const NEED_NAMES = F.KEYS.filter((k, b) => NEED & (1 << b)).map((k) => F.FILTERS[k].name);
 const PERIODS = (cfg.periods || JSON.parse(readFileSync(join(here, "..", "docs", "strategy.json"), "utf8")).periods).map((p) => ({ rule: p.rule, since: Math.floor(Date.parse(p.since) / 1000) })).sort((a, b) => a.since - b.since);
-const NOW_ON = PERIODS[PERIODS.length - 1], RULE = NOW_ON.rule, REV = RULE === "reverse", STOP_PCT = 3;
-if (!PERIODS.every((p) => (p.rule === "normal" || p.rule === "reverse") && p.since > 0)) throw new Error("docs/strategy.json: each period needs rule normal or reverse, and a date");
+const NOW_ON = PERIODS[PERIODS.length - 1], RULE = NOW_ON.rule, REV = RULE === "reverse", SEC = RULE === "second", STOP_PCT = 3, RULES = ["normal", "reverse", "second"];
+if (!PERIODS.every((p) => RULES.includes(p.rule) && p.since > 0)) throw new Error("docs/strategy.json: each period needs rule normal, reverse or second, and a date");
 const mine = (rule, t) => { let on = null; for (const p of PERIODS) if (p.since <= t) on = p.rule; return on === rule; };      // was this signal on at time t?
-const NAME = { reverse: "addis-4H Reverse", normal: SYSTEM === "filters" ? "addis-4H Signals" : "4H Donchian" }, SYS_NAME = NAME[RULE];
+const SHORT = { normal: "Normal", reverse: "Reverse", second: "Second entry" }, NAME = { second: "addis-4H Second entry", reverse: "addis-4H Reverse", normal: SYSTEM === "filters" ? "addis-4H Signals" : "4H Donchian" }, SYS_NAME = NAME[RULE];
 const ENTRY = cfg.entry || "donchian";          // "donchian": breakout + filters · "filters": filters start agreeing
 const MODE = (process.env.MODE || "auto").toLowerCase();
 // trim spaces / line breaks that sneak in when pasting secrets
@@ -53,7 +55,7 @@ const TF_SEC = 4 * 3600;
 const COST = { feePct: cfg.feePct == null ? 0.05 : cfg.feePct, fundingPct: cfg.fundingPct == null ? 0.01 : cfg.fundingPct };
 const now = Math.floor(Date.now() / 1000);
 // sells run at half size (they test weaker than buys, and it cut the worst drawdown from 14.6% to 10.7% on BTC + ETH + ZEC)
-const OLD_SELL = cfg.sellSize == null ? 0.5 : cfg.sellSize, SELL_SIZE = REV ? 1 : OLD_SELL;      // reverse was tested with equal sizes
+const OLD_SELL = cfg.sellSize == null ? 0.5 : cfg.sellSize, SELL_SIZE = RULE === "normal" ? OLD_SELL : 1;      // the other two were tested with equal sizes
 const SELL_SIZE_SINCE = Date.parse((cfg.sellSizeSince || "2026-12-22") + "T12:00:00Z") / 1000;
 const MAX_RISK = cfg.maxTotalRiskPct == null ? 2 : cfg.maxTotalRiskPct;      // total open risk above this gets a warning (0 = off)
 const sizeOf = (dir, rule = RULE) => dir < 0 && rule === "normal" ? OLD_SELL : 1;
@@ -133,6 +135,18 @@ async function trend200(ref) {
   return { at, ref };
 }
 
+// closed 1H candles (about 83 days) and the open one, for the Second entry signal
+async function hourly(sym) {
+  let why = "no Binance source";
+  for (const s of sym.sources.filter((x) => /^binance/.test(x.type))) for (const base of s.type === "binance-futures" ? ["https://fapi.binance.com/fapi/v1/klines"] : ["https://data-api.binance.vision/api/v3/klines", "https://api.binance.com/api/v3/klines"]) try {
+    let all = [], end = "";
+    for (let g = 0; g < 2; g++) { const j = await getJSON(`${base}?symbol=${s.symbol}&interval=1h&limit=1000${end}`); if (!Array.isArray(j) || !j.length) throw new Error("no 1H candles"); all = j.concat(all); end = `&endTime=${j[0][0] - 1}`; if (j.length < 1000) break; }
+    const c = all.map((k) => ({ t: Math.floor(k[0] / 1000), o: +k[1], h: +k[2], l: +k[3], c: +k[4], v: +k[5] })), L = c[c.length - 1], done = c.filter((x) => x.t + 3600 <= now);
+    if (done.length < 100 || now - done[done.length - 1].t > 3 * 3600) throw new Error("1H candles are old");
+    return { closed: done, live: L.t + 3600 > now ? L : null };
+  } catch (e) { why = e.message; }
+  throw new Error("1H candles: " + why);
+}
 // N-day average of the symbol's own daily candles: the state known at time t (last daily candle closed by then)
 function trendN(daily, n) {
   const d = daily || [], sma = []; let sum = 0;
@@ -180,7 +194,7 @@ function sizeLine(entry, stop, dir = 1) {
 // ---------- paper-trading ledger (survives beyond the candle window) ----------
 // docs/paper-ledger.json in the repo is the permanent, public copy (the Actions cache can be emptied by GitHub at any time)
 const LEDGER_FILE = process.env.LEDGER_FILE || join(here, "..", "docs", "paper-ledger.json");
-const REV_LEDGER = LEDGER_FILE.replace(/\.json$/, "") + "-reverse.json";
+const REV_LEDGER = LEDGER_FILE.replace(/\.json$/, "") + "-reverse.json", SEC_LEDGER = REV_LEDGER.replace("-reverse", "-second");
 function loadLedger(state) {
   state.ledger = state.ledger || {};
   if (state.goldSrc !== "PAXG") {        // 22 Dec 2026: gold moved from Yahoo GC=F to PAXG, the data it was backtested on
@@ -188,9 +202,9 @@ function loadLedger(state) {
     if (state.lastT) delete state.lastT["Gold (XAU)"];
     state.goldSrc = "PAXG";
   }
-  for (const f of [LEDGER_FILE, REV_LEDGER]) try { for (const x of JSON.parse(readFileSync(f, "utf8")).trades) state.ledger[`${x.sym}|${x.sys}|${x.t}`] = x; } catch { /* first run */ }
+  for (const f of [LEDGER_FILE, REV_LEDGER, SEC_LEDGER]) try { for (const x of JSON.parse(readFileSync(f, "utf8")).trades) state.ledger[`${x.sym}|${x.sys}|${x.t}`] = x; } catch { /* first run */ }
 }
-const BOOKS = Object.fromEntries([["normal", SYSTEM, LEDGER_FILE], ["reverse", "reverse3", REV_LEDGER]].map(([rule, sys, file]) => { const p = PERIODS.find((x) => x.rule === rule); return [rule, { rule, sys, file, name: NAME[rule], since: p ? p.since : Infinity }]; }));
+const BOOKS = Object.fromEntries([["normal", SYSTEM, LEDGER_FILE], ["reverse", "reverse3", REV_LEDGER], ["second", "second1", SEC_LEDGER]].map(([rule, sys, file]) => { const p = PERIODS.find((x) => x.rule === rule); return [rule, { rule, sys, file, name: NAME[rule], since: p ? p.since : Infinity }]; }));
 function saveLedger(state) {
   for (const B of Object.values(BOOKS)) {
     if (B.since === Infinity) continue;
@@ -206,7 +220,7 @@ function recordPaper(state, sym, res) {
   for (const t of res.trades) {
     const id = `${sym.name}|${B.sys}|${t.t}`;
     if (!mine(B.rule, t.t) || state.ledger[id]) continue;
-    state.ledger[id] = { sym: sym.name, sys: B.sys, dir: t.dir, t: t.t, exitT: t.exitT, entry: t.entry, stop0: t.stop0, exit: t.exit, net: D.netR(t, COST), size: B.rule === "reverse" || t.dir > 0 || t.t < SELL_SIZE_SINCE ? 1 : OLD_SELL };
+    state.ledger[id] = { sym: sym.name, sys: B.sys, dir: t.dir, t: t.t, exitT: t.exitT, entry: t.entry, stop0: t.stop0, exit: t.exit, net: D.netR(t, COST), size: B.rule !== "normal" || t.dir > 0 || t.t < SELL_SIZE_SINCE ? 1 : OLD_SELL };
   }
 }
 function paperOf(state, name, rule = RULE) {
@@ -226,7 +240,7 @@ const CHASE_R = 0.5;        // a late entry is OK only within 0.5R of the signal
 function lateSignalAdvice(ev, res, livePrice) {
   const entryT = ev.t + TF_SEC;
   // the entry candle is still open: the trade is planned, not skipped
-  const p = res.position && res.position.entryT === entryT ? res.position : res.pending && res.last.t === ev.t ? { dir: ev.dir, stop: ev.stop, target: ev.target } : null;
+  const p = res.position && res.position.entryT === entryT ? res.position : res.pending && (res.pending.t === entryT || res.last.t === ev.t) ? { dir: ev.dir, stop: ev.stop, target: ev.target } : null;
   const done = res.trades.find((x) => x.t === entryT);
   if (done) return `\n⏹ <b>Already over:</b> this trade was ${done.how === "target" ? "closed" : "stopped out"} at ${fmt(done.exit)} (${R(done.r)}). Nothing to do.`;
   if (!p) return `\n⏹ <b>Skip:</b> the next candle opened beyond the stop, so the system didn't take this trade.`;
@@ -294,7 +308,7 @@ Trade closed: <b>${R(net)}</b> after fees and funding, entry ${fmt(ev.entry)}. $
   }
   return null;
 }
-const isLive = (res) => res.position ? mine(res.rule, res.position.entryT) : !!res.pending && mine(res.rule, res.last.t + TF_SEC);      // entered while this signal was on
+const isLive = (res) => res.position ? mine(res.rule, res.position.entryT) : !!res.pending && mine(res.rule, res.pending.t || res.last.t + TF_SEC);      // entered while this signal was on
 const EARLY = " · started before the switch: not counted, don't enter late";
 function revStatus(sym, res) {
   const p = res.position, px = fmt(res.last.c);
@@ -303,8 +317,31 @@ function revStatus(sym, res) {
   if (res.waits) return `• <b>${sym.name}</b>: no trade, price ${px}. The last breakout (${res.waits.dir > 0 ? "up" : "down"}) is still running; new signals start after price reaches <b>${fmt(res.waits.level)}</b>.`;
   return `• <b>${sym.name}</b>: no trade, price ${px}. SELL if a 4H candle closes above <b>${fmt(res.hi20)}</b> (${pct(res.hi20, res.last.c)} away), BUY if it closes below <b>${fmt(res.lo20)}</b> (${pct(res.lo20, res.last.c)}).`;
 }
+// ---------- messages of the Second entry signal (its stop moves and its end use the general ones below) ----------
+function secondSignal(sym, ev, res, source, livePrice) {
+  const t = ev.t + TF_SEC, late = now - t > LATE_SEC, buy = ev.dir > 0;
+  return `${late ? `⏰ <b>Late alert</b> — the 1H candle closed at ${eat(t)}, ${ago(t)} ago.\n` : ""}${buy ? "🟢" : "🔻"} <b>${sym.name} · ${NAME.second}</b> — <b>${buy ? "BUY" : "SELL"} signal</b>
+The ${buy ? "break up" : "break down"} first lost its stop loss. Now a 1H candle closed at <b>${fmt(ev.price)}</b>, back ${buy ? "above" : "below"} its entry (${fmt(ev.level)}).
+${late ? `Planned entry: ${eat(t)}` : "Enter: market order now"}
+🛑 Stop loss: <b>${fmt(ev.stop)}</b> (${pct(ev.stop, ev.price)}, the ${buy ? "lowest" : "highest"} price of the dip). Later it follows the 10-candle ${buy ? "low" : "high"}; you get a message when it moves.${sizeLine(ev.price, ev.stop, ev.dir)}${late ? lateSignalAdvice(ev, res, livePrice) : ""}${riskLines(sym, ev.dir)}
+${WATCH(sym)}${T2Y}${T1(sym)}
+<i>${source} · 1H close ${when(t)}</i>`;
+}
+function secondStatus(sym, res) {
+  const p = res.position, px = fmt(res.last.c), q = res.setup, n = `• <b>${sym.name}</b>: `;
+  if (p) return `${n}in a ${p.dir > 0 ? "buy" : "sell"} since ${when(p.entryT)} — entry ${fmt(p.entry)}, stop <b>${fmt(p.stop)}</b>, now ${px} (${R(p.openR)})${isLive(res) ? "" : EARLY}`;
+  if (res.pending) return `${n}${res.pending.dir > 0 ? "BUY" : "SELL"} signal on the last 1H candle — stop loss ${fmt(res.pending.stop)}${isLive(res) ? "" : EARLY}`;
+  if (q && q.step === 2) return `${n}no trade, price ${px}. 👀 The stop of the ${q.dir > 0 ? "break up" : "break down"} was taken. ${q.dir > 0 ? "BUY" : "SELL"} if a 1H candle closes ${q.dir > 0 ? "above" : "below"} <b>${fmt(q.level)}</b> (${pct(q.level, res.last.c)} away).`;
+  if (q) return `${n}no trade, price ${px}. A ${q.dir > 0 ? "break up" : "break down"} is running. We wait to see if price takes its stop loss at <b>${fmt(q.level)}</b> (${pct(q.level, res.last.c)} away).`;
+  return `${n}no trade, price ${px}. Waiting for a breakout: 4H close above <b>${fmt(res.hi20)}</b> or below <b>${fmt(res.lo20)}</b>.`;
+}
 function switchMessage(open) {
-  const how = REV ? `🔻 4H close <b>above</b> the 20-candle high → <b>SELL</b>
+  const how = SEC ? `1️⃣ A 4H candle breaks the 20-candle high or low. We <b>don't enter yet</b>.
+2️⃣ Price turns back and takes that breakout's stop loss.
+3️⃣ A 1H candle closes back past the breakout's entry → we enter in the <b>breakout's direction</b> (BUY or SELL).
+🛑 Stop loss: at the end of the dip. It follows price later, and you get a message when it moves.
+Signals are rare: about one a week for BTC, ETH and ZEC together.`
+    : REV ? `🔻 4H close <b>above</b> the 20-candle high → <b>SELL</b>
 🟢 4H close <b>below</b> the 20-candle low → <b>BUY</b>
 🛑 Stop loss: ${STOP_PCT}% from your entry. It never moves.
 🎯 Closing price: in the alert. It can move after a 4H candle, and you get a message when it does.`
@@ -312,13 +349,13 @@ function switchMessage(open) {
 🔻 4H close <b>below</b> the 20-candle low, all four checks agree → <b>SELL</b> (BTC and ETH only, half size)
 🛑 Stop loss: 2×ATR. It follows price, and you get a message when it moves.
 🎯 No closing price: the trade ends when the stop is hit.`;
-  return `🔁 <b>Addis 4H switched to the ${REV ? "Reverse" : "Normal"} signal</b>
-${NOW_ON.since > now ? `It starts with the 4H close at ${eat(NOW_ON.since)}.` : "It counts from the next 4H close."}
+  return `🔁 <b>Addis 4H switched to the ${SHORT[RULE]} signal</b>
+${NOW_ON.since > now ? `It starts at ${eat(NOW_ON.since)}.` : SEC ? "It counts from now on." : "It counts from the next 4H close."}
 ${how}
 
 ${T2Y}
 
-${open.length ? `Trades that are still open from the ${REV ? "Normal" : "Reverse"} signal: ${open.join(", ")}. You keep getting their messages until they close.` : "No trade from before the switch is open."}
+${open.length ? `Trades that are still open from before the switch: ${open.join(", ")}. You keep getting their messages until they close.` : "No trade from before the switch is open."}
 <i>Not financial advice. Only risk money you can lose.</i>`;
 }
 
@@ -331,10 +368,11 @@ function checksLine(ck, dir = 1) {
 }
 function eventMessage(sym, ev, res, source, livePrice) {
   if (res.rule === "reverse") return revMessage(sym, ev, res, source, livePrice);
-  const legacy = RULE !== "normal", tag = `<b>${sym.name} · ${NAME.normal}</b>${before("normal")}`;
+  if (res.rule === "second" && ev.type === "signal") return secondSignal(sym, ev, res, source, livePrice);
+  const rule = res.rule, off = RULE !== rule, tf = rule === "second" && ev.type !== "stop" ? "1H" : "4H", tag = `<b>${sym.name} · ${NAME[rule]}</b>${before(rule)}`;
   const closeT = ev.t + TF_SEC;
   const late = now - closeT > LATE_SEC;
-  const lateHead = late ? `⏰ <b>Late alert</b> — the 4H candle closed at ${eat(closeT)}, ${ago(closeT)} ago.\n` : "";
+  const lateHead = late ? `⏰ <b>Late alert</b> — the ${tf} candle closed at ${eat(closeT)}, ${ago(closeT)} ago.\n` : "";
   if (ev.type === "signal" && SYSTEM === "filters") {
     const side = ev.dir > 0 ? "BUY" : "SELL";
     const short = riskLines(sym, ev.dir);
@@ -365,13 +403,13 @@ New 10-candle ${ev.dir > 0 ? "low" : "high"} after the ${eat(closeT)} close; pri
 <i>${source}</i>`;
   }
   if (ev.type === "exit") {
-    const tr = res.trades.find((x) => x.exitT === ev.t);
+    const tr = res.trades.find((x) => x.exitT === (ev.exitT || ev.t));
     const net = tr ? D.netR(tr, COST) : ev.r;
-    const p = paperOf(state, sym.name, "normal");
-    const told = tr && state.sent[`${sym.name}|normal|livestop|${tr.t}`];
+    const p = paperOf(state, sym.name, rule);
+    const told = tr && state.sent[`${sym.name}|${rule}|livestop|${tr.t}`];
     return `${told ? "" : lateHead}${told ? "📒" : "🔴"} ${tag} — <b>${told ? "final result of the stopped trade" : `stop hit at ${fmt(ev.price)}`}</b>
-Trade closed: <b>${R(net)}</b> after fees and funding (${R(ev.r)} before), entry ${fmt(ev.entry)}. ${legacy ? "Normal is switched off, so it gives no new signals for now." : `Waiting for the next ${SYSTEM === "filters" ? "signal" : "breakout"}.`}
-📒 Paper trades with Normal since ${sinceText("normal")}: ${p.n} trade${p.n === 1 ? "" : "s"}, ${p.wins} win${p.wins === 1 ? "" : "s"}, <b>${R(p.total)}</b>
+Trade closed: <b>${R(net)}</b> after fees and funding (${R(ev.r)} before), entry ${fmt(ev.entry)}. ${off ? `${SHORT[rule]} is switched off, so it gives no new signals for now.` : `Waiting for the next ${SYSTEM === "filters" ? "signal" : "breakout"}.`}
+📒 Paper trades with ${SHORT[rule]} since ${sinceText(rule)}: ${p.n} trade${p.n === 1 ? "" : "s"}, ${p.wins} win${p.wins === 1 ? "" : "s"}, <b>${R(p.total)}</b>
 <i>${source} · candle ${when(ev.t)}</i>`;
   }
   return null;
@@ -404,13 +442,14 @@ function liveStop(res, live) {
 function liveStopMessage(sym, h, live, source, rule) {
   const up = h.how === "target" ? h.dir > 0 : h.dir < 0;
   return `${h.how === "target" ? (h.net > 0 ? "✅" : "⚪") : "🔴"} <b>${sym.name} · ${NAME[rule]}</b>${before(rule)} — <b>${h.how === "target" ? "closing price reached" : "stop hit"} at ${fmt(h.price)}</b>
-Price ${up ? "rose to" : "fell to"} ${fmt(up ? live.h : live.l)} during the open 4H candle; now ${fmt(live.c)}.
+Price ${up ? "rose to" : "fell to"} ${fmt(up ? live.h : live.l)} during the open ${rule === "second" ? "1H" : "4H"} candle; now ${fmt(live.c)}.
 The ${h.dir > 0 ? "long" : "short"} from ${fmt(h.entry)} is over: about <b>${R(h.net)}</b> after costs. If your ${h.how === "target" ? "closing" : "stop"} order didn't close it, close it now.
-<i>${source} · checked every 15 min · the paper result follows at the 4H close</i>`;
+<i>${source} · checked every 15 min · the paper result follows at the ${rule === "second" ? "1H" : "4H"} close</i>`;
 }
 
 function statusLine(sym, res, source) {
   if (REV) return revStatus(sym, res);
+  if (SEC) return secondStatus(sym, res);
   const p = res.position;
   if (SYSTEM === "filters" && !p && !res.pending) {
     const ck = res.now;
@@ -529,6 +568,7 @@ function saveState(s) {
   writeFileSync(STATE_FILE, JSON.stringify(s, null, 1));
 }
 
+const liveOf = (x, data) => x.rule === "second" ? data.live1 : data.live;      // Second entry trades start inside a 4H candle, so its open 1H candle is checked
 const state = loadState();
 loadLedger(state);
 await flushOutbox();
@@ -538,7 +578,7 @@ for (const sym of cfg.symbols.filter((s) => s.enabled)) {
   let data;
   try { data = await candles(sym); }
   catch (e) { problems.push(`${sym.name}: ${e.message}`); console.error(`${sym.name}: ${e.message}`); continue; }
-  let res, other = null;
+  let res, others = [];
   if (SYSTEM === "filters") {
     if (!data.daily || data.daily.length < 40) { problems.push(`${sym.name}: not enough daily candles for the filters`); continue; }
     const X = F.context({ "4h": data.c, "1d": data.daily }, "4h");
@@ -560,23 +600,26 @@ for (const sym of cfg.symbols.filter((s) => s.enabled)) {
     }
     res.rule = "normal";
     const v = F.replayReverse(X, { stopPct: STOP_PCT, sides: "both" }); v.rule = "reverse";
-    [res, other] = REV ? [v, res] : [res, v];
+    const all = { normal: res, reverse: v };
+    try { const h = await hourly(sym); data.live1 = h.live; all.second = F.replaySecond(X, h.closed, { sides: "both" }); all.second.rule = "second"; }
+    catch (e) { problems.push(`${sym.name}: ${e.message}`); console.error(`${sym.name}: ${e.message}`); if (SEC) continue; }
+    res = all[RULE]; others = RULES.filter((x) => x !== RULE && all[x]).map((x) => all[x]);
   } else { res = D.replay(data.c, { sides: sym.sides || "long" }); res.rule = "normal"; }
-  const runs = other ? [res, other] : [res];
+  const runs = [res, ...others];
   runs.forEach((x) => recordPaper(state, sym, x));
   status.push(statusLine(sym, res, data.source));
   opens[sym.name] = res.position && isLive(res) ? D.netR({ dir: res.position.dir, entry: res.position.entry, stop0: res.position.stop0, t: res.position.entryT, exit: res.last.c, exitT: res.last.t }, COST) : null;
-  items.push({ sym, data, res, other, runs });
+  items.push({ sym, data, res, others, runs });
   for (const x of runs) {
-    const open = sym.watchOnly || !isLive(x) ? null : bookOf(x, !!liveStop(x, data.live));
-    if (open) book.set(x === res ? sym.name : `${sym.name} (${x.rule})`, open);
+    const open = sym.watchOnly || !isLive(x) ? null : bookOf(x, !!liveStop(x, liveOf(x, data)));
+    if (open) book.set(x === res ? sym.name : `${sym.name} (${SHORT[x.rule]})`, open);
   }
 }
 // tell everybody once when the master switch changes (an emptied cache doesn't count as a change)
 const told = state.toldRule || (state.strategy === "reverse3" ? "reverse" : null);
 if (MODE === "auto" && items.length && told !== RULE) {
   if (told || now - NOW_ON.since < 3 * 86400) {
-    await send(switchMessage(items.filter((x) => x.other && isLive(x.other) && !liveStop(x.other, x.data.live)).map((x) => { const p = x.other.position || x.other.pending; return `${x.sym.name} ${p.dir > 0 ? "buy" : "sell"}, stop ${fmt(p.stop)}`; })));
+    await send(switchMessage(items.flatMap((x) => x.others.filter((o) => isLive(o) && !liveStop(o, liveOf(o, x.data))).map((o) => { const p = o.position || o.pending; return `${x.sym.name} ${p.dir > 0 ? "buy" : "sell"} (${SHORT[o.rule]}), stop ${fmt(p.stop)}`; }))));
     sentCount++;
   }
   state.toldRule = RULE;
@@ -605,8 +648,8 @@ for (const { sym, data, res, runs } of items) {
   const say = async (key, msg) => { if (state.sent[key] || !msg) return; await send(msg); state.sent[key] = now; sentCount++; };
   // the signal that is on, then trades that are still open from the other one: their stop moves and their end, no new signals
   for (const x of runs) {
-    const id = `${sym.name}|${x.rule}|`, hit = isLive(x) ? liveStop(x, data.live) : null;
-    if (hit) await say(`${id}livestop|${hit.entryT}`, liveStopMessage(sym, hit, data.live, data.source, x.rule));
+    const id = `${sym.name}|${x.rule}|`, hit = isLive(x) ? liveStop(x, liveOf(x, data)) : null;
+    if (hit) await say(`${id}livestop|${hit.entryT}`, liveStopMessage(sym, hit, liveOf(x, data), data.source, x.rule));
     const evs = x.events.filter((e) => e.t >= fromT && ["signal", "stop", "target", "exit"].includes(e.type) && (e.type !== "signal" || x === res) && mine(x.rule, entryOf(x, e)));
     for (const ev of evs) {
       const move = ev.type === "stop" || ev.type === "target";
@@ -633,12 +676,11 @@ if (wantSummary) {
     return `• ${nm}: ${p.n} closed${p.n ? `, ${p.wins} win${p.wins === 1 ? "" : "s"}, ${R(p.total)}` : ""}${o}`;
   });
   const acct = cfg.riskPct ? ` ≈ ${(sized * cfg.riskPct).toFixed(1)}% of the account at ${cfg.riskPct}% risk${SELL_SIZE !== 1 ? `, sells ${SELL_SIZE === 0.5 ? "half size" : SELL_SIZE + "×"} since 22 Dec` : ""}` : "";
-  const score = `\n\n📒 <b>Paper trades with ${REV ? "Reverse" : "Normal"} since ${sinceText()}</b> (after fees + funding)\n${rows.join("\n")}\nTotal: <b>${R(all)}</b> over ${n} closed trade${n === 1 ? "" : "s"}${n ? acct : ""}`;
+  const score = `\n\n📒 <b>Paper trades with ${SHORT[RULE]} since ${sinceText()}</b> (after fees + funding)\n${rows.join("\n")}\nTotal: <b>${R(all)}</b> over ${n} closed trade${n === 1 ? "" : "s"}${n ? acct : ""}`;
   const openPct = [...book.values()].reduce((a, b) => a + b.pct, 0);
-  const olds = items.filter((x) => x.other && x.other.position && isLive(x.other)).map(({ sym, other: o }) => `• <b>${sym.name}</b>: ${o.position.dir > 0 ? "buy" : "sell"} from ${fmt(o.position.entry)}, stop <b>${fmt(o.position.stop)}</b>${o.position.target ? `, close at <b>${fmt(o.position.target)}</b>` : ""} (${R(o.position.openR)})`);
-  const x2 = REV ? "normal" : "reverse", P2 = BOOKS[x2].since === Infinity ? null : names.reduce((a, nm) => { const p = paperOf(state, nm, x2); return { n: a.n + p.n, t: a.t + p.total }; }, { n: 0, t: 0 });
-  const other2 = P2 ? `\n${REV ? "Normal" : "Reverse"} while it was on: ${P2.n} closed, ${R(P2.t)}` : "";
-  const oldText = olds.length ? `\n\n🕰 <b>Still open from the ${REV ? "Normal" : "Reverse"} signal</b>\n${olds.join("\n")}` : "";
+  const olds = items.flatMap((x) => x.others.filter((o) => o.position && isLive(o)).map((o) => ({ sym: x.sym, o }))).map(({ sym, o }) => `• <b>${sym.name}</b> (${SHORT[o.rule]}): ${o.position.dir > 0 ? "buy" : "sell"} from ${fmt(o.position.entry)}, stop <b>${fmt(o.position.stop)}</b>${o.position.target ? `, close at <b>${fmt(o.position.target)}</b>` : ""} (${R(o.position.openR)})`);
+  const other2 = RULES.filter((x) => x !== RULE && BOOKS[x].since !== Infinity).map((x) => { const P = names.reduce((a, nm) => { const p = paperOf(state, nm, x); return { n: a.n + p.n, t: a.t + p.total }; }, { n: 0, t: 0 }); return `\n${SHORT[x]} while it was on: ${P.n} closed, ${R(P.t)}`; }).join("");
+  const oldText = olds.length ? `\n\n🕰 <b>Still open from before the switch</b>\n${olds.join("\n")}` : "";
   const risk = `\n\n🧮 <b>Open risk now: ${pc1(openPct)}</b>${MAX_RISK ? ` of ${pc1(MAX_RISK)}${openPct > MAX_RISK + 1e-9 ? " 🚨 over the limit" : ""}` : ""}${book.size ? ` (${bookText([...book])})` : " — no open trades"}`;
   const warn = problems.length ? `\n\n⚠️ ${problems.join("\n⚠️ ")}` : "";
   await send(`${head}\n${body}${oldText}${risk}${score}${other2}\n\n${T2Y}${warn}\n<i>Not financial advice.</i>`);

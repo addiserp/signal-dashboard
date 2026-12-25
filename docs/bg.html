@@ -1361,7 +1361,56 @@
       pending: q ? { dir: -q.dir, stop: own(L.c, -q.dir), target: q.stop, aplus: false } : null };
   }
 
-  const api = { FILTERS, KEYS, study, checks, context, runDonchian, runFiltersOnly, replayFilters, replayDonchian, reverse, replayReverse, masks, oscRating, oscLabel, summarize, maskOf, TF_SEC };
+  // The Second entry signal, live (25 Dec 2026). A 20-candle breakout on 4H with Oscillators + Ichimoku cloud agreeing is only the set-up:
+  //   1. price must first take that breakout's stop loss (2×ATR), within 60 candles;
+  //   2. then, within 60 candles, a 1H candle must close back past the breakout's entry price -> enter in the breakout's direction at the next 1H open.
+  // Stop loss = the lowest / highest price of the dip, later trailed to the 10-candle low / high of 4H. Cancelled if the dip gets deeper than 2× the first risk.
+  // h = closed 1H candles (they may start later than the 4H ones). Event times: t + 4 h = the moment the event was known, as for the other signals.
+  function replaySecond(X, h, opts = {}) {
+    const { c, sec } = X, SUB = 3600, N = sec / SUB, need = opts.need == null ? (1 << KEYS.indexOf("osc")) | (1 << KEYS.indexOf("ichimoku")) : opts.need;
+    const B = replayDonchian(X, { sides: opts.sides || "both", need, plus: 0 }), at1 = new Map(h.map((x, i) => [x.t, i])), at4 = new Map(c.map((x, i) => [x.t + sec, i]));
+    const base = B.trades.map((t) => ({ dir: t.dir, t: t.t, entry: t.entry, stop0: t.stop0 })); if (B.position) base.push({ dir: B.position.dir, t: B.position.entryT, entry: B.position.entry, stop0: B.position.stop0 });
+    const L = h[h.length - 1], events = [], trades = [], ins = []; let setup = null, position = null, pending = null;
+    for (const b of base) {
+      const i0 = at1.get(b.t); if (i0 == null) continue;
+      const { dir, entry: E, stop0: S } = b, D = dir * (E - S); if (!(D > 0)) continue;
+      let i = i0; const e1 = i0 + 60 * N; while (i < h.length && i < e1 && !(dir > 0 ? h[i].l <= S : h[i].h >= S)) i++;
+      if (i >= e1) continue;
+      if (i >= h.length) { setup = { step: 1, dir, entry: E, level: S, t: b.t, until: b.t + 60 * sec }; continue; }
+      let ext = dir > 0 ? Infinity : -Infinity, done = false; const e2 = i + 60 * N, hitT = h[i].t;
+      for (; i < h.length && i < e2; i++) {
+        ext = dir > 0 ? Math.min(ext, h[i].l) : Math.max(ext, h[i].h);
+        if (dir * (E - ext) > 2 * D) { done = true; break; }
+        if (dir * (h[i].c - E) > 0) { ins.push({ dir, i: i + 1, stop: ext, level: E, price: h[i].c, t: h[i].t + SUB }); done = true; break; }
+      }
+      if (!done && i >= h.length) setup = { step: 2, dir, entry: E, level: E, stop: ext, cancel: E - dir * 2 * D, t: b.t, hitT, until: hitT + 60 * sec };
+    }
+    ins.sort((a, b) => a.i - b.i); let busy = -1;
+    for (const q of ins) {
+      if (q.i <= busy) continue;                                                       // one trade at a time
+      events.push({ t: q.t - sec, type: "signal", dir: q.dir, price: q.price, stop: q.stop, level: q.level, entryT: q.t });
+      if (q.i >= h.length) { pending = { dir: q.dir, stop: q.stop, level: q.level, t: q.t, aplus: false }; break; }
+      const entry = h[q.i].o, risk = q.dir * (entry - q.stop); let s = q.stop, j = q.i, px = null;
+      if (!(risk > 0)) { events.push({ t: q.t - sec, type: "skipped", dir: q.dir, entryT: q.t }); continue; }
+      for (; j < h.length; j++) {
+        const x = h[j], k = j > q.i ? at4.get(x.t) : null;
+        if (k != null) { const n = q.dir > 0 ? Math.max(s, X.lo10[k]) : Math.min(s, X.hi10[k]); if (n !== s) { events.push({ t: x.t - sec, type: "stop", dir: q.dir, from: s, stop: n, price: c[k].c, entryT: h[q.i].t }); s = n; } }
+        if (q.dir > 0 ? x.l <= s : x.h >= s) { px = q.dir > 0 ? Math.min(x.o, s) : Math.max(x.o, s); break; }
+      }
+      if (px == null) {      // still open: the stop that holds from now on includes a 4H candle that has just closed
+        const k = at4.get(L.t + SUB); if (k != null) { const n = q.dir > 0 ? Math.max(s, X.lo10[k]) : Math.min(s, X.hi10[k]); if (n !== s) { events.push({ t: L.t + SUB - sec, type: "stop", dir: q.dir, from: s, stop: n, price: c[k].c, entryT: h[q.i].t }); s = n; } }
+        position = { dir: q.dir, entry, entryT: h[q.i].t, stop: s, stop0: q.stop, risk, aplus: false, openR: q.dir * (L.c - entry) / risk }; break;
+      }
+      busy = j; const r = q.dir * (px - entry) / risk;
+      trades.push({ dir: q.dir, t: h[q.i].t, exitT: h[j].t, entry, stop0: q.stop, exit: px, how: "stop", r, aplus: false });
+      events.push({ t: h[j].t + SUB - sec, type: "exit", dir: q.dir, price: px, entry, entryT: h[q.i].t, exitT: h[j].t, r, how: "stop" });
+    }
+    events.sort((a, b) => a.t - b.t);
+    if (setup && setup.until <= L.t + SUB) setup = null;
+    return { events, trades, position, pending, setup: position || pending ? null : setup, last: { t: c[c.length - 1].t, c: L.c }, atr: B.atr, hi20: B.hi20, lo20: B.lo20, now: B.now };
+  }
+
+  const api = { FILTERS, KEYS, study, checks, context, runDonchian, runFiltersOnly, replayFilters, replayDonchian, reverse, replayReverse, replaySecond, masks, oscRating, oscLabel, summarize, maskOf, TF_SEC };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.DonchianFilters = api;
 })(typeof window !== "undefined" ? window : globalThis);
@@ -1390,7 +1439,7 @@ async function tlFetch(s, interval) {
 // ---- hourly check ----
 function load(key, fallback) { try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : fallback; } catch (e) { return fallback; } }
 function save(key, val) { try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {} }
-// ---- both signals and the master switch, copied from index.html ----
+// ---- the signals and the master switch, copied from index.html ----
 const A4_TREND200 = new Set(["XAUUSDT", "PAXGUSDT"]);
 // Gold signals are worked out on PAXG (gold-backed token, Binance spot) in the app, the live screen, the phone check and Telegram alike:
 // it is what gold was backtested on and GitHub's servers can read it. The chart still shows XAUUSDT.
@@ -1434,9 +1483,9 @@ function a4OpenRisk(r, riskPct) {      // sells of the Normal signal run at half
 // ---------- the two signals and the master switch ----------
 // docs/strategy.json on GitHub says which signal is on (Telegram, live screen, and the app unless this phone has its own choice).
 // Each period: which signal, from when. A trade belongs to the signal that was on when it was entered, and is followed to its end after a switch.
-const A4_SELL_SIZE = 0.5, A4_DAY = "2026-11-28", A4_STOP = 3, A4_NAME = { normal: "Normal", reverse: "Reverse" };
-const A4_SW_URL = "https://raw.githubusercontent.com/addiserp/signal-dashboard/main/docs/strategy.json", A4_SW0 = [{ rule: "normal", since: "2026-11-28T00:00:00Z" }, { rule: "reverse", since: "2026-12-25T00:00:00Z" }];
-const a4SwOk = (a) => Array.isArray(a) && a.length > 0 && a.every((p) => (p.rule === "normal" || p.rule === "reverse") && Date.parse(p.since) > 0);
+const A4_SELL_SIZE = 0.5, A4_DAY = "2026-11-28", A4_STOP = 3, A4_NAME = { normal: "Normal", reverse: "Reverse", second: "Second entry" }, A4_RULES = ["second", "normal", "reverse"];
+const A4_SW_URL = "https://raw.githubusercontent.com/addiserp/signal-dashboard/main/docs/strategy.json", A4_SW0 = [{ rule: "normal", since: "2026-11-28T00:00:00Z" }, { rule: "reverse", since: "2026-12-25T00:00:00Z" }, { rule: "second", since: "2026-12-25T16:40:40Z" }];
+const a4SwOk = (a) => Array.isArray(a) && a.length > 0 && a.every((p) => A4_RULES.includes(p.rule) && Date.parse(p.since) > 0);
 const a4Master = () => { const a = load("tvdash.a4Master", null); return a4SwOk(a) ? a : A4_SW0; };
 const a4IsLive = () => typeof LIVE_MODE !== "undefined" && LIVE_MODE;      // the live screen always follows the master switch
 const a4Own = () => { const a = a4IsLive() ? null : load("tvdash.a4Own", null); return a4SwOk(a) ? a : null; };
@@ -1467,20 +1516,32 @@ function a4Normal(X, c, d, sym) {
 }
 // Reverse: the opposite side of every 20-candle breakout. SELL after a close above the 20-candle high, BUY after a close below the low.
 // Stop loss 3% from the entry, never moved. The trade closes at the breakout trade's trailing stop, so that closing price moves.
-// a4Run: the signal that is on; .other = the other one (its open trades are still followed, and it feeds "Which signal is doing better?").
+// Second entry: a 20-candle breakout with Oscillators + Ichimoku agreeing must first lose its 2×ATR stop. When a 1H candle then closes back past
+// the breakout's entry, enter in the breakout's direction; stop at the end of the dip, later the 10-candle low / high of 4H. Needs 1H candles:
+const A4_H1 = {};      // symbol -> closed 1H candles of the last 83 days
+async function a4H1(s) {
+  const src = a4Src({ market: "spot", ...s }), old = A4_H1[s.sym], now = Date.now() / 1000;
+  if (old && old[old.length - 1].t + 7200 > now) return old;                                     // no new 1H close yet
+  const a = await tlFetch(src, "1h"), more = old && old[old.length - 1].t >= a[0].t ? old.filter((x) => x.t < a[0].t) : a.length < 1000 ? [] : (await tlFetch(src, `1h&endTime=${a[0].t * 1000 - 1}`));
+  return A4_H1[s.sym] = more.concat(a).filter((x) => x.t + 3600 <= now).slice(-2000);
+}
+// a4Run: the signal that is on; .others = the other ones (their open trades are still followed, and they feed "Which signal is doing better?").
 function a4Run(c, d, sym) {
-  const X = DonchianFilters.context({ "4h": c, "1d": d }, "4h"), all = { normal: a4Normal(X, c, d, sym), reverse: DonchianFilters.replayReverse(X, { stopPct: A4_STOP, sides: "both" }) };
-  for (const rule of ["normal", "reverse"]) {
+  const X = DonchianFilters.context({ "4h": c, "1d": d }, "4h"), h = A4_H1[sym], all = { normal: a4Normal(X, c, d, sym), reverse: DonchianFilters.replayReverse(X, { stopPct: A4_STOP, sides: "both" }) };
+  all.second = h && h.length > 100 ? DonchianFilters.replaySecond(X, h, { sides: "both" }) : { events: [], trades: [], position: null, pending: null, setup: null, last: { t: c[c.length - 1].t, c: c[c.length - 1].c }, hi20: all.reverse.hi20, lo20: all.reverse.lo20, atr: all.reverse.atr, noH: true };
+  for (const rule of A4_RULES) {
     const q = all[rule]; q.rule = rule; q.gold = A4_TREND200.has(sym); q.X = X;
     q.early = !!q.position && !a4Mine(rule, q.position.entryT);                                  // entered while this signal was off
-    q.latePend = !!q.pending && !a4Mine(rule, q.last.t + 14400);
+    q.latePend = !!q.pending && !a4Mine(rule, q.pending.t || q.last.t + 14400);
     if (q.latePend) q.pending = null;
   }
-  const r = all[a4Rule()]; r.other = all[a4Rule() === "normal" ? "reverse" : "normal"];
+  const r = all[a4Rule()]; r.others = A4_RULES.filter((x) => x !== a4Rule()).map((x) => all[x]);
   r.X = X;
   return r;
 }
-const A4_2Y = { reverse: { ALL: [467, 50, 9, 31], BTCUSDT: [155, 62, 5, 15], ETHUSDT: [150, 55, 5, 16], ZECUSDT: [162, 34, -1, 19], XAUUSDT: [157, 55, -19, 23], SOLUSDT: [162, 47, -1, 18], BNBUSDT: [148, 59, -6, 14], XRPUSDT: [163, 49, -5, 21], LINKUSDT: [161, 45, -9, 25], NEARUSDT: [161, 37, -8, 19], DOGEUSDT: [152, 45, -7, 18], ADAUSDT: [157, 41, -19, 26] },
+const A4_2Y = {
+  second: { ALL: [115, 48, 64, 5], BTCUSDT: [37, 51, 23, 3], ETHUSDT: [46, 39, 17, 3], ZECUSDT: [32, 56, 14, 2], XAUUSDT: [25, 28, -4, 7], SOLUSDT: [35, 31, 0, 7], BNBUSDT: [33, 36, 1, 4], XRPUSDT: [31, 39, 7, 4], LINKUSDT: [35, 20, -8, 10], NEARUSDT: [25, 40, -3, 4], DOGEUSDT: [39, 38, 7, 5], ADAUSDT: [29, 34, 2, 4] },
+  reverse: { ALL: [467, 50, 9, 31], BTCUSDT: [155, 62, 5, 15], ETHUSDT: [150, 55, 5, 16], ZECUSDT: [162, 34, -1, 19], XAUUSDT: [157, 55, -19, 23], SOLUSDT: [162, 47, -1, 18], BNBUSDT: [148, 59, -6, 14], XRPUSDT: [163, 49, -5, 21], LINKUSDT: [161, 45, -9, 25], NEARUSDT: [161, 37, -8, 19], DOGEUSDT: [152, 45, -7, 18], ADAUSDT: [157, 41, -19, 26] },
   normal: { ALL: [167, 32, 142, 8], BTCUSDT: [65, 31, 25, 6], ETHUSDT: [70, 30, 16, 10], ZECUSDT: [32, 41, 66, 4], XAUUSDT: [44, 52, 29, 4], SOLUSDT: [69, 28, 7, 6], BNBUSDT: [73, 29, 0, 13], XRPUSDT: [69, 28, 9, 8], LINKUSDT: [70, 29, 3, 12], NEARUSDT: [67, 34, 5, 11], DOGEUSDT: [67, 36, 16, 7], ADAUSDT: [70, 33, 5, 5] } };
 const fmt = (x) => x >= 1000 ? x.toLocaleString("en-US", { maximumFractionDigits: 0 }) : x >= 1 ? x.toFixed(2) : x.toPrecision(4);
 async function bgCheck() {
@@ -1494,8 +1555,9 @@ async function bgCheck() {
       const c = (await tlFetch(a4Src(s), "4h")).filter((x) => x.t + 14400 <= now);
       const d = (await tlFetch(a4Src(s), "1d")).filter((x) => x.t + 86400 <= now);
       if (c.length < 240 || d.length < 40) { log.push(s.name + ": not enough candles"); continue; }
+      try { await a4H1(s); } catch (e) { log.push(s.name + ": no 1H candles (" + e.message + ")"); }
       const r = a4Run(c, d, s.sym);
-      for (const q of [r, r.other]) { const open = r.gold ? null : a4OpenRisk(q, risk); if (open) book.push([s.name + (q === r ? "" : " (" + A4_NAME[q.rule] + ")"), open]); }
+      for (const q of [r, ...r.others]) { const open = r.gold ? null : a4OpenRisk(q, risk); if (open) book.push([s.name + (q === r ? "" : " (" + A4_NAME[q.rule] + ")"), open]); }
       log.push(s.name + ": " + (r.pending ? "SIGNAL" : r.position && !r.early ? "in a trade" : "waiting") + " (" + A4_NAME[r.rule] + ")");
       const tell = (key, title, body, sig) => {
         if (sent[key]) return;
@@ -1504,15 +1566,15 @@ async function bgCheck() {
       };
       const net = (x) => (x >= 0 ? "+" : "") + x.toFixed(2) + "R";
       // the signal that is on, then trades still open from the other one: their moves and their end, no new signals
-      for (const q of [r, r.other]) {
-        const N = q.rule === "normal", who = q === r ? "" : A4_NAME[q.rule] + " trade: ", id = s.sym + "|" + (N ? "n" : "r") + "|", fresh = q.events.filter((e) => now - (e.t + 14400) < 8 * 3600), pick = (type) => fresh.filter((e) => e.type === type).pop();
-        const end = pick("exit"), was = end && q.trades.find((t) => t.exitT === end.t), move = q.position && !q.early ? pick(N ? "stop" : "target") : null, ev = q === r && q.pending ? pick("signal") : null;
+      for (const q of [r, ...r.others]) {
+        const S2 = q.rule === "second", N = q.rule !== "reverse", who = q === r ? "" : A4_NAME[q.rule] + " trade: ", id = s.sym + "|" + q.rule[0] + "|", fresh = q.events.filter((e) => now - (e.t + 14400) < 8 * 3600), pick = (type) => fresh.filter((e) => e.type === type).pop();
+        const end = pick("exit"), was = end && q.trades.find((t) => t.exitT === (end.exitT || end.t)), move = q.position && !q.early ? pick(N ? "stop" : "target") : null, ev = q === r && (q.pending || (S2 && q.position && !q.early && now - q.position.entryT < 4 * 3600)) ? pick("signal") : null;      // a 1H signal is new for one hour only, and the phone may check later
         if (was && a4Mine(q.rule, was.t)) tell(id + "exit|" + end.t, (end.r > 0 ? "✅ " : "🔴 ") + s.name + (N || end.how === "stop" ? " — stop loss hit" : " — closing price reached"), who + "The " + (end.dir > 0 ? "buy" : "sell") + " from " + fmt(end.entry) + " closed at " + fmt(end.price) + ": " + net(end.r) + " before fees.");
-        if (move && move.t >= q.position.entryT) tell(id + "move|" + move.t, (N ? "🔼 " : "🎯 ") + s.name + (N ? " — move your stop" : " — move your closing price"), who + (N ? "Move the stop of the " + (move.dir > 0 ? "buy" : "sell") + " to " + fmt(move.stop) + " (was " + fmt(move.from) + ")." : "Close the " + (move.dir > 0 ? "buy" : "sell") + " at " + fmt(move.target) + " (was " + fmt(move.from) + "). The stop loss stays at " + fmt(q.position.stop) + "."));
+        if (move && move.t + 14400 > q.position.entryT) tell(id + "move|" + move.t, (N ? "🔼 " : "🎯 ") + s.name + (N ? " — move your stop" : " — move your closing price"), who + (N ? "Move the stop of the " + (move.dir > 0 ? "buy" : "sell") + " to " + fmt(move.stop) + " (was " + fmt(move.from) + ")." : "Close the " + (move.dir > 0 ? "buy" : "sell") + " at " + fmt(move.target) + " (was " + fmt(move.from) + "). The stop loss stays at " + fmt(q.position.stop) + "."));
         if (!ev) continue;
         const old = (now - ev.t - 14400) / 3600, T = A4_2Y[q.rule], t2 = T[s.sym] || T.ALL;
         tell(id + ev.t + "|" + ev.dir, (ev.dir > 0 ? "🟢 " : "🔻 ") + s.name + " — " + (ev.dir > 0 ? "BUY" : "SELL") + " signal (" + A4_NAME[q.rule] + ")",
-          "4H close " + fmt(ev.price) + " · stop loss " + fmt(ev.stop) + (N ? " (2×ATR)." + (ev.dir < 0 ? " Half size." : "") : " (3%) · close at " + fmt(ev.target) + ".") + (old > 1.5 ? " This closed " + Math.round(old) + " h ago: check the price before you enter." : "") + " 2-year test" + (T[s.sym] ? "" : " (BTC, ETH, ZEC)") + ": " + (t2[2] >= 0 ? "+" : "−") + Math.abs(t2[2]) + "%, " + t2[1] + "% wins, worst drop " + t2[3] + "%." + (r.gold ? " Watch only." : ""), true);
+          (S2 ? "1H" : "4H") + " close " + fmt(ev.price) + " · stop loss " + fmt(ev.stop) + (S2 ? " (the end of the dip)." : N ? " (2×ATR)." + (ev.dir < 0 ? " Half size." : "") : " (3%) · close at " + fmt(ev.target) + ".") + (old > 1.5 ? " This closed " + Math.round(old) + " h ago: check the price before you enter." : "") + " 2-year test" + (T[s.sym] ? "" : " (BTC, ETH, ZEC)") + ": " + (t2[2] >= 0 ? "+" : "−") + Math.abs(t2[2]) + "%, " + t2[1] + "% wins, worst drop " + t2[3] + "%." + (r.gold ? " Watch only." : ""), true);
       }
     } catch (e) { log.push(s.name + ": " + e.message); }
   }

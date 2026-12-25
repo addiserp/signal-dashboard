@@ -6,7 +6,7 @@ on:
       signal:
         description: "Which signal should Telegram, the live screen and the app use?"
         type: choice
-        options: [normal, reverse]
+        options: [second, normal, reverse]
         required: true
 permissions:
   contents: write
