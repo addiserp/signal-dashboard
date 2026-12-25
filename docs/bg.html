@@ -1406,6 +1406,25 @@ function a4InHours(h, ms) {
   const q = (t) => +t.slice(0, 2) * 60 + +t.slice(3, 5), a = q(h.from), b = q(h.to), d = new Date(ms), m = d.getHours() * 60 + d.getMinutes();
   return a === b || (a < b ? m >= a && m < b : m >= a || m < b);
 }
+// ==== options levels (start) ====
+// Deribit options, no key: where the options' gamma is largest. Dealers are assumed to be long calls and short puts (the usual simple model).
+// callWall / putWall = strike with the most call / put gamma; flip = price nearest to now where the total changes sign; net = $ per 1% move.
+function optLevels(rows, spot, now) {
+  const M = { JAN: 0, FEB: 1, MAR: 2, APR: 3, MAY: 4, JUN: 5, JUL: 6, AUG: 7, SEP: 8, OCT: 9, NOV: 10, DEC: 11 }, O = [];
+  for (const x of rows || []) {
+    const a = String(x.instrument_name).split("-"), m = /^(\d+)([A-Z]{3})(\d\d)$/.exec(a[1] || ""); if (!m || a.length !== 4) continue;
+    const T = (Date.UTC(2000 + +m[3], M[m[2]], +m[1], 8) - now) / 31536e6, iv = x.mark_iv / 100, K = +a[2];
+    if (T > 0 && iv > 0 && x.open_interest > 0 && K > 0) O.push({ K, call: a[3] === "C", T, iv, oi: x.open_interest });
+  }
+  if (O.length < 50 || !(spot > 0)) return null;
+  const g = (x, S) => { const v = x.iv * Math.sqrt(x.T), d = (Math.log(S / x.K) + x.iv * x.iv * x.T / 2) / v; return Math.exp(-d * d / 2) / Math.sqrt(2 * Math.PI) / v * x.oi * S * 0.01; };
+  const net = (S) => O.reduce((a, x) => a + (x.call ? 1 : -1) * g(x, S), 0), C = {}, P = {};
+  for (const x of O) { const o = x.call ? C : P; o[x.K] = (o[x.K] || 0) + g(x, spot); }
+  const top = (o) => { let k = null; for (const q in o) if (k == null || o[q] > o[k]) k = q; return k == null ? null : +k; };
+  let flip = null, last = null; for (let f = 0.7; f <= 1.3001; f += 0.002) { const S = spot * f, v = net(S); if (last && v * last.v < 0) { const z = last.S + (S - last.S) * Math.abs(last.v) / (Math.abs(last.v) + Math.abs(v)); if (flip == null || Math.abs(z - spot) < Math.abs(flip - spot)) flip = z; } last = { S, v }; }
+  return { spot, call: top(C), put: top(P), flip: flip == null ? null : Math.round(flip), net: net(spot), n: O.length };
+}
+// ==== options levels (end) ====
 // Total open risk = what every open trade would still lose at its stop, in % of the account. Buys and sells have the same size.
 function a4OpenRisk(r, riskPct) {      // sells of the Normal signal run at half size; its stop follows price, so a trade can be free of risk
   const p = r.position, k = (d) => r.rule === "normal" && d < 0 ? riskPct * A4_SELL_SIZE : riskPct;
