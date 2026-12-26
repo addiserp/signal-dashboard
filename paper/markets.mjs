@@ -28,17 +28,19 @@ function runs(m, { h, c, d }) {
   return { second: F.replaySecond(X, h, { sides: "both" }), normal: F.replayDonchian(X, { need: 42, plus: 0, sides: m.sides, allow: (k, dir) => side(c[k].t + 14400 + sh) === dir }), reverse: F.replayReverse(X, { stopPct: 3, sides: "both" }) };
 }
 const net = (m, rule, dir, entry, stop0, exit, hours) => ((dir * (exit - entry)) - (m.fee / 100 * (entry + exit) + m.fund / 100 * hours / 8 * entry)) / Math.abs(entry - stop0) * (rule === "normal" && dir < 0 ? 0.5 : 1);      // Normal sells half size
+const rsi = (c) => { let g = 0, l = 0; for (let i = 1; i < c.length; i++) { const x = c[i].c - c[i - 1].c, u = Math.max(0, x), d = Math.max(0, -x); if (i <= 14) { g += u / 14; l += d / 14; } else { g = (g * 13 + u) / 14; l = (l * 13 + d) / 14; } } return l ? 100 - 100 / (1 + g / l) : 100; };
 const num = (x) => +x.toPrecision(7), stat = (L) => { let e = 1, p = 1, dd = 0; for (const x of [...L].sort((a, b) => a.exitT - b.exitT)) { e *= 1 + x.net / 100; p = Math.max(p, e); dd = Math.max(dd, 1 - e / p); } return [L.length, Math.round(100 * L.filter((x) => x.net > 0).length / (L.length || 1)), +((e - 1) * 100).toFixed(1), +(dd * 100).toFixed(1)]; };
 let J = { start: START, note: "Paper test of three signals after fees, in R (1R = the amount risked). Closed trades are never changed. Written by paper/markets.mjs.", markets: {}, trades: [] };
 if (!BACK && existsSync(FILE)) J = { ...J, ...JSON.parse(readFileSync(FILE, "utf8")) };
 let ok = 0;
 for (const m of M) try {
-  const D = await load(m), R = runs(m, D), hrs = (t) => (t.exitT - t.t) / 3600 + 1;
+  const D = await load(m), R = runs(m, D), hrs = (t) => (t.exitT - t.t) / 3600 + 1, sh = m.shift || 0;
   if (BACK) { const from = Math.max(NOW - 2 * 365 * 86400, D.c[210].t); for (const rule of RULES) { const T = R[rule].trades.filter((t) => t.t >= from).map((t) => ({ ...t, net: net(m, rule, t.dir, t.entry, t.stop0, t.exit, hrs(t)) })); console.log("TEST", m.key.padEnd(7), rule.padEnd(8), JSON.stringify(stat(T)), "buys", JSON.stringify(stat(T.filter((t) => t.dir > 0))), "sells", JSON.stringify(stat(T.filter((t) => t.dir < 0))), "from", new Date(from * 1000).toISOString().slice(0, 10)); } ok++; continue; }
-  const K = { name: m.name, price: num(D.px), at: D.h[D.h.length - 1].t + 3600 + (m.shift || 0), open: {} };
+  const K = { name: m.name, price: num(D.px), at: D.h[D.h.length - 1].t + 3600 + sh, open: {}, last: {}, rsi: Math.round(rsi(D.c)) };
   for (const rule of RULES) {
-    for (const t of R[rule].trades) if (t.t + (m.shift || 0) >= START && !J.trades.some((x) => x.m === m.key && x.rule === rule && x.t === t.t)) { J.trades.push({ m: m.key, rule, dir: t.dir, t: t.t, exitT: t.exitT, entry: num(t.entry), stop0: num(t.stop0), exit: num(t.exit), net: +net(m, rule, t.dir, t.entry, t.stop0, t.exit, hrs(t)).toFixed(3) }); console.log("closed", m.key, rule); }
-    const p = R[rule].position; K.open[rule] = p && p.entryT + (m.shift || 0) >= START ? { dir: p.dir, t: p.entryT, entry: num(p.entry), stop: num(p.stop), ...(p.target ? { target: num(p.target) } : {}), r: +net(m, rule, p.dir, p.entry, p.stop0, D.px, (NOW - p.entryT) / 3600).toFixed(2) } : null;
+    K.last[rule] = R[rule].trades.slice(-5).map((t) => +net(m, rule, t.dir, t.entry, t.stop0, t.exit, hrs(t)).toFixed(2));
+    for (const t of R[rule].trades) if (t.t + (m.shift || 0) >= START && !J.trades.some((x) => x.m === m.key && x.rule === rule && x.t === t.t + sh)) { J.trades.push({ m: m.key, rule, dir: t.dir, t: t.t + sh, exitT: t.exitT + sh, entry: num(t.entry), stop0: num(t.stop0), exit: num(t.exit), net: +net(m, rule, t.dir, t.entry, t.stop0, t.exit, hrs(t)).toFixed(3) }); console.log("closed", m.key, rule); }
+    const p = R[rule].position; K.open[rule] = p && p.entryT + sh >= START ? { dir: p.dir, t: p.entryT + sh, entry: num(p.entry), stop: num(p.stop), ...(p.target ? { target: num(p.target) } : {}), r: +net(m, rule, p.dir, p.entry, p.stop0, D.px, (NOW - p.entryT) / 3600).toFixed(2) } : null;
   }
   J.markets[m.key] = K; ok++; console.log(m.key, K.price, "last 1H close", new Date(K.at * 1000).toISOString(), RULES.map((r) => r + " " + (K.open[r] ? K.open[r].dir + " " + K.open[r].r + "R" : "-")).join(", "));
 } catch (e) { console.log(`::warning title=${m.key}::${e.message}`); if (BACK) console.log(e.stack); }

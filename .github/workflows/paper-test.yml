@@ -1,0 +1,27 @@
+name: Paper test
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "9 * * * *"
+permissions:
+  contents: write
+concurrency: paper-test
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "20" }
+      # the record lives on its own branch with one commit, so main stays small. If the branch exists but can't be read, stop: never start the record again
+      - name: Get the record
+        run: |
+          n=$(git ls-remote --heads origin paper-data) || exit 1
+          if [ -n "$n" ]; then git fetch -q --depth 1 origin paper-data && git show FETCH_HEAD:paper-test.json > paper-test.json; fi
+      - run: node paper/markets.mjs
+      - name: Save
+        run: |
+          mkdir /tmp/out && cp paper-test.json /tmp/out/ && cd /tmp/out && git init -q -b paper-data && git add . 
+          git -c user.name=research-bot -c user.email=research-bot@users.noreply.github.com commit -qm "paper test $(date -u +'%F %H:%M')"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" paper-data
