@@ -59,3 +59,16 @@ jobs:
           git commit -qm "paper: ledger $(date -u +%F' '%H:%M)"
           for i in 1 2 3 4 5; do git pull -q --rebase origin main && git push -q origin HEAD:main && exit 0; sleep $((i * 3)); done
           echo "::warning title=Paper ledger::could not push; the next run tries again"
+
+  # GitHub's own hourly schedule runs hours late, so the first check of each hour also starts the paper test (its own workflow; it can't stop the alerts)
+  paper:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      actions: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [ "$(date -u +%-M)" -lt 15 ] || [ "${{ github.event.inputs.mode }}" = "test" ] || exit 0
+          gh api -X POST "repos/${{ github.repository }}/actions/workflows/paper-test.yml/dispatches" -f ref=main || echo "::warning title=Paper test::could not start; next try in an hour"
