@@ -1,0 +1,2 @@
+import { execSync } from "node:child_process"; const go = (e) => { try { return execSync("node paper/markets.mjs", { env: { ...process.env, ...e }, maxBuffer: 1e8 }).toString(); } catch (x) { return x.stdout + "FAILED " + x.stderr; } };
+console.log(go({ MODE: "backtest" })); console.log("--- live run"); console.log(go({ PAPER_FILE: "/tmp/p.json" })); console.log(go({ PAPER_FILE: "/tmp/p.json" }).split("\n").pop()); console.log(execSync("cat /tmp/p.json").toString());
