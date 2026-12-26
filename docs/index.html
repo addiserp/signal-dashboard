@@ -2750,7 +2750,7 @@ function ptRender() {
   const sum = A4_RULES.map((k) => { const t = J.trades.filter((x) => x.rule === k); return `<td>${t.length ? hmR(t.reduce((a, x) => a + x.net, 0)) + ` <small class="neutral">${t.length}</small>` : "–"}</td>`; }).join("");
   const old = Date.now() / 1000 - J.updated > 4 * 3600, at = new Date(J.updated * 1000).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
   $("ptBox").innerHTML = `<div style="overflow-x:auto"><table class="tt"><thead><tr><th>Market</th>${A4_RULES.map((k) => `<th>${A4_NAME[k]}</th>`).join("")}</tr></thead><tbody>${PT_MK.map((m) => `<tr><td><b>${m[1]}</b></td>${A4_RULES.map((k) => cell(m[0], k)).join("")}</tr>`).join("")}<tr><td><b>Total</b></td>${sum}</tr></tbody></table></div>
-    <div class="msg">Since 26 Dec, after fees, whether a signal is on or off. The small number counts closed trades.${J.trades.length < 30 ? " Too few so far to judge a signal." : ""} Stocks, gold, oil and EUR/USD are paper only: no Telegram alerts.<br><span class="${old ? "dn" : "neutral"}">Updated ${at}${old ? ". This is late, so open trades may have changed" : ""}.</span></div>`;
+    <div class="msg">Since 26 Dec, after fees, whether a signal is on or off. The small number counts closed trades.${J.trades.length < 30 ? " Too few so far to judge a signal." : ""} QQQ, S&amp;P 500, oil and EUR/USD send no Telegram alerts. Gold alerts are watch only.<br><span class="${old ? "dn" : "neutral"}">Updated ${at}${old ? ". This is late, so open trades may have changed" : ""}.</span></div>`;
 }
 function swRender() {
   const on = a4Rule(), own = !!a4Own(), M = a4Master(), tg = M[M.length - 1], el = document.getElementById("swCard"), $ = (id) => document.getElementById(id);
