@@ -535,17 +535,17 @@
   .lv-tkg.u{background:rgba(22,163,74,.2)}.lv-tkg.d{background:rgba(220,38,38,.2)}.lv-tkg.m{background:rgba(100,116,139,.2)}
   .lv-tka{position:relative;flex:none;width:11vh;height:14vh;overflow:hidden}
   .lv-tka svg{position:absolute;left:0;width:11vh;height:7vh;fill:none;stroke-width:15;stroke-linecap:round;stroke-linejoin:round;opacity:0}
-  .u .lv-tka svg{stroke:#4ade80;animation:lvgu 1.2s linear infinite}.d .lv-tka svg{stroke:#f87171;animation:lvgd 1.2s linear infinite}.m .lv-tka svg{stroke:#cbd5e1;top:3.5vh;animation:lvgm 1.6s ease-in-out infinite}
+  .u .lv-tka svg{stroke:#4ade80;animation:lvgu 1.2s linear infinite}.d .lv-tka svg{stroke:#f87171;animation:lvgd 1.2s linear infinite}.m .lv-tka svg{stroke:#cbd5e1;top:4.3vh;left:1.4vh;width:8.2vh;height:5.2vh;animation:lvgm 1.6s ease-in-out infinite}
   .lv-tka svg:nth-child(2){animation-delay:-.4s!important}.lv-tka svg:nth-child(3){animation-delay:-.8s!important}.m .lv-tka svg:nth-child(n+2){display:none}
   @keyframes lvgu{0%{transform:translateY(10vh);opacity:0}30%,70%{opacity:1}100%{transform:translateY(-3vh);opacity:0}}
   @keyframes lvgd{0%{transform:translateY(-3vh);opacity:0}30%,70%{opacity:1}100%{transform:translateY(10vh);opacity:0}}
-  @keyframes lvgm{0%,100%{transform:translateX(-1.6vh);opacity:1}50%{transform:translateX(1.6vh);opacity:1}}
+  @keyframes lvgm{0%,100%{transform:translateX(-1.3vh);opacity:1}50%{transform:translateX(1.3vh);opacity:1}}
   .lv-tkt{min-width:0}.lv-tkt small{display:block;font-size:1.4vh;font-weight:700;color:#94a3b8;white-space:nowrap}.lv-tkt b{display:block;font-size:4vh;line-height:1.15;font-weight:900;white-space:nowrap}.u .lv-tkt b{color:#4ade80}.d .lv-tkt b{color:#f87171}
   .lv-tkt i{font-style:normal;font-size:2.6vh;font-weight:800;font-variant-numeric:tabular-nums}
   .lv-tkr{position:absolute;inset:0;display:grid;place-items:center;font-size:4vh;font-weight:900;color:#fff;transform:translateY(101%)}.lv-tkr.go{animation:lvres 1.7s ease}.lv-tkr.hit{background:#15803d}.lv-tkr.miss{background:#7f1d1d}
   @keyframes lvres{0%{transform:translateY(101%)}14%,82%{transform:none}100%{transform:translateY(-101%)}}
   .lv-tks{padding:1vh 1.4vh;border-left:1px solid #232a38;display:flex;flex-direction:column;justify-content:space-between;white-space:nowrap;min-width:0;overflow:hidden}
-  .lv-tks .s{font-size:1.5vh;color:#cbd5e1}.lv-tks .s b{font-size:3.4vh;color:#fff;margin-right:.6vh;font-variant-numeric:tabular-nums}.lv-tks .n{font-size:1.35vh;color:#94a3b8}.lv-tks .g{font-size:1.45vh;font-weight:800;color:#fde047}
+  .lv-tks .s{font-size:1.5vh;color:#cbd5e1}.lv-tks .s b{font-size:3.4vh;color:#fff;margin-inline-end:.8vh;font-variant-numeric:tabular-nums}.lv-tks .n{font-size:1.35vh;color:#94a3b8}.lv-tks .g{font-size:1.45vh;font-weight:800;color:#fde047}
   .lv-tks .o{display:flex;gap:.45vh;height:1.7vh;direction:ltr}.lv-tks .o i{width:1.7vh;height:1.7vh;border-radius:.4vh;background:#7f1d1d}.lv-tks .o i.h{background:#22c55e}
   body.lang-ar .lv-tkg,body.lang-ar .lv-tks,body.lang-ar .lv-tkc .w{direction:rtl}
   .lv-price.fu{color:#4ade80}.lv-price.fd{color:#f87171}.lv-price{transition:color .5s}
@@ -5831,7 +5831,7 @@ if (LIVE_MODE) (function liveMode() {
       buyUp: "Yoo 4H asii ol cufe biti", sellDn: "Yoo 4H asii gadi cufe gurguri", normRule: "Idilee: qorannoowwan 4 yoo walii galan cabsaa hordofna", earlyN: "Mallattoo haaraa itti aanu eegaa jira",
       optH: "Sadarkaa options · BTC fi ETH", optCall: "Keenyan olii", optPut: "Keenyan gadii", optFlip: "Jijjiirraa gamma", optCalm: "Sochii tasgabbaa'aa", optHot: "Sochii cimaa", optNote: "Tilmaama Deribit irraa · mallattoo miti", optTouch: "⚡ {s} {n} {p} tuqe · {t} EAT", updNow: "amma haaromfame", updMin: "daqiiqaa {n} dura haaromfame", mkOpen: "Gabaan banaa", mkClosed: "Gabaan cufaa · {t} booda banama",
       secRule: "Seensa lammaffaa: cabsaan dhaabbii isaa erga tuqee booda seenna", secReady: "QOPHAA'AA", secBuy: "Yoo 1H asii ol cufe biti", secSell: "Yoo 1H asii gadi cufe gurguri", secStop: "Dhaabbii cabsaa", secUp: "4H asii ol cufuu", secDn: "4H asii gadi cufuu", sec0: "Cabsaa eegaa jira", sec1: "Cabsaan itti fufa · gatiin dhaabbii hanga tuqutti eegna", sec2: "Dhaabbiin tuqame · amma cufiinsa 1H eegna",
-      tkH: "Tilmaama sekondii 10", tkU: "OL", tkD: "GADI", tkM: "GIDDUU", tkHit: "✔ SIRRII", tkMiss: "✘ DOGOGGORA", tkS: "har'a sirrii", tkB: "Tilmaama {n} · yeroo hunda “gidduu”: {m}", tkF: "Tapha, mallattoo miti", tkL: "Gatii kallattii", tkRe: "Deebi’ee wal qunnamaa jira…",
+      tkH: "Tilmaama sekondii 10", tkU: "OL", tkD: "GADI", tkM: "GIDDUU", tkHit: "✔ SIRRII", tkMiss: "✘ DOGOGGORA", tkS: "har'a sirrii", tkB: "{n} · yeroo hunda “gidduu”: {m}", tkF: "Tapha, mallattoo miti", tkL: "Gatii kallattii", tkRe: "Deebi’ee wal qunnamaa jira…",
       closeAt: "Cufi", sl3: "Dhaabbii 3%", sellIf: "Yoo 4H asii ol cufe gurguri", buyIf: "Yoo 4H asii gadi cufe biti", waitRev: "EEGAA JIRA", runs: "Cabsaan dhumaa itti fufa · mallattoo haaraa {p} booda", revRule: "Faallaa: cabsaa faallaa isaa fudhanna", bRev: "{s} · 4H · gatii {p} · dhaabbii {st} · cufi {t}", goldWatchR: "Warqee: hordofuu qofa",
       phaseH: "Sadarkaa gabaa · funding · open interest", scoreH: "📒 addis-4H {r} · bu'aa yaalii erga {d} as", anaH: "Xiinxala chaartii", tag: "XIINXALA",
       loading: "Fe'amaa jira…", loadingSym: "{s} fe'amaa jira…", slogan: "Chaartiin hin sobu", sub: "GALMAA'I", subbed: "GALMAA'AME ✓", notif: "🔔 Beeksisni banameera · kallattii haaraa hunda ilaali",
@@ -6261,13 +6261,13 @@ if (LIVE_MODE) (function liveMode() {
   const tkFresh = () => !!TK && TK.p > 0 && TK.sym === (tlSyms[tlActive] || {}).sym && Date.now() - TK.at < 6000;
   const tkDay = () => new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10);
   let tkScore = load("tvdash.tkScore", null); if (!tkScore || tkScore.d !== tkDay()) tkScore = { d: tkDay(), n: 0, h: 0, m: 0, o: [] };
-  function tkOpen(s) {      // one feed at a time: the symbol on screen
+  function tkOpen(s, old) {      // one feed at a time: the symbol on screen. old: the same symbol, connected again
     const gen = ++tkGen, y = s.sym.toLowerCase(), fut = s.market === "futures"; tkWs.forEach((w) => { try { w.onclose = null; w.close(); } catch (e) { /* already closed */ } }); tkWs = [];
-    TK = { sym: s.sym, s, p: 0, at: 0, open: Date.now(), pts: [], tr: [], book: null, band: null }; tkRound = null; tkView = null; tkBar = null;
+    TK = { sym: s.sym, s, p: 0, at: 0, open: Date.now(), pts: [], tr: [], book: null, band: null }; if (old) Object.assign(TK, { p: old.p, at: old.at, pts: old.pts, band: old.band, dir: old.dir, since: old.since }); else { TK.since = Date.now(); tkRound = null; tkView = null; tkBar = null; }
     tlFetch(s, "1m").then((a) => { if (gen !== tkGen) return; const c = a.slice(-61, -1), q = c.slice(1).reduce((x, k, i) => x + (k.c / c[i].c - 1) ** 2, 0) / (c.length - 1); TK.band = 0.36 * Math.sqrt(q / 6); }).catch(() => { if (gen === tkGen) TK.band = 5e-5; });
-    const on = (m) => { if (gen !== tkGen) return; const j = JSON.parse(m.data), d = j.data || j; if (d.e === "aggTrade") tkPrice(+d.p, (d.m ? -1 : 1) * d.q); else { const b = d.bids || d.b, a = d.asks || d.a; if (b && a && b.length && a.length) { const f = (x) => x.slice(0, 5).reduce((u, z) => u + +z[1], 0), B = f(b), A = f(a); TK.at = Date.now(); if (B + A > 0) TK.book = (B - A) / (B + A); if (!TK.p) tkPrice((+b[0][0] + +a[0][0]) / 2, 0); } } };
+    const on = (m) => { if (gen !== tkGen) return; const j = JSON.parse(m.data), d = j.data || j; if (d.e === "aggTrade") tkPrice(+d.p, (d.m ? -1 : 1) * d.q); else { const b = d.bids || d.b, a = d.asks || d.a; if (b && a && b.length && a.length) { const f = (x) => x.slice(0, 5).reduce((u, z) => u + +z[1], 0), B = f(b), A = f(a); TK.at = Date.now(); if (B + A > 0) TK.book = (B - A) / (B + A); if (!TK.p) tkPrice(+b[0][0], 0); } } };
     const alt = tkFail % 2, U = fut ? [`wss://fstream.binance.com/market/stream?streams=${y}@aggTrade`, `wss://fstream.binance.com/public/stream?streams=${y}@depth20@100ms`] : [`${alt ? "wss://stream.binance.com:9443" : "wss://data-stream.binance.vision"}/stream?streams=${y}@aggTrade/${y}@depth20@100ms`];
-    tkWs = U.map((u) => { try { const w = new WebSocket(u); w.onmessage = on; w.onclose = () => { if (gen === tkGen) TK.dead = true; }; return w; } catch (e) { return { close() {} }; } });
+    tkWs = U.map((u) => { try { const w = new WebSocket(u); w.onmessage = on; w.onclose = () => { if (gen === tkGen) { TK.dead = true; TK.book = null; } }; return w; } catch (e) { return { close() {} }; } });
   }
   function tkPrice(p, q) {
     if (!(p > 0)) return; const now = Date.now(), up = TK.p ? Math.sign(p - TK.p) : 0; TK.p = p; TK.at = now;
@@ -6326,10 +6326,10 @@ if (LIVE_MODE) (function liveMode() {
   function tkLoop() {
     requestAnimationFrame(tkLoop); const now = Date.now(); if (now - tkAt < 32) return; tkAt = now; const s = tlSyms[tlActive]; if (!s) return;
     if (!TK || TK.sym !== s.sym) { tkFail = 0; tkOpen(s); }
-    else if (now - Math.max(TK.at, TK.open) > 20e3 || (TK.dead && now - TK.open > 4000)) { tkFail++; const o = TK; tkOpen(s); if (tkFail > 1) { TK.p = o.p; TK.pts = o.pts; TK.at = o.at; } }      // connect again (Binance also closes every feed after 24 hours)
-    const quiet = now - Math.max(TK.at, TK.open) > 4000; if (quiet || (tkFail && !TK.book)) tkRest();
+    else if (now - Math.max(TK.at, TK.open) > 40e3 || (TK.dead && now - TK.open > (tkFail ? 30e3 : 3000))) { tkFail++; tkOpen(s, TK); }      // connect again (Binance also closes every feed after 24 hours)
+    const quiet = now - Math.max(TK.at, TK.open) > 4000; if (quiet || TK.dead || (tkFail && TK.book == null)) tkRest();
     const ok = tkFresh(); if (ok && TK.book != null) tkFail = 0;
-    const ready = ok && now - TK.open > 3000 && tkBand() != null; if (tkRound && now - tkRound.t >= TK_MS) tkEnd(); if (!tkRound && ready) tkStart(); else if (tkRound && !ok) { tkRound = null; tkCard(); }
+    const ready = ok && now - TK.since > 3000 && tkBand() != null; if (tkRound && now - tkRound.t >= TK_MS) tkEnd(); if (!tkRound && ready) tkStart(); else if (tkRound && !ok) { tkRound = null; tkCard(); }
     $("lvTkN").textContent = tkRound ? Math.max(0, Math.ceil((tkRound.t + TK_MS - now) / 1000)) + "s" : ""; const w = `${ok ? T("tkL") : `<b>${T("tkRe")}</b>`} · ${s.name.replace(/USDT$/, "")}`; if (w !== tkLoop.w) $("lvTkW").innerHTML = tkLoop.w = w;
     if (ok && now - (tkLoop.p || 0) > 200) { tkLoop.p = now; const el = $("lvPrice"), t = tkFmt(TK.p); if (TK.p !== tkLoop.v) { el.className = "lv-price " + (TK.p > tkLoop.v ? "fu" : "fd"); clearTimeout(tkLoop.f); tkLoop.f = setTimeout(() => { el.className = "lv-price"; }, 600); tkLoop.v = TK.p; } if (el.textContent !== t) el.textContent = t; try { tkCandle(); } catch (e) { /* the chart is being rebuilt */ } }
     try { tkDraw(now); } catch (e) { /* next frame */ }
