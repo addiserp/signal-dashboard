@@ -3,6 +3,7 @@
  "periods": [
   { "rule": "normal", "since": "2026-11-28T00:00:00Z" },
   { "rule": "reverse", "since": "2026-12-25T00:00:00Z" },
-  { "rule": "second", "since": "2026-12-25T16:40:40Z" }
+  { "rule": "second", "since": "2026-12-25T16:40:40Z" },
+  { "rule": "reverse", "since": "2026-12-26T15:49:35Z" }
  ]
 }
