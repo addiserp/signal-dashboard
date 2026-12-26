@@ -19,6 +19,10 @@ const bits = (names) => names.reduce((m, n) => m | (1 << F.KEYS.indexOf(n)), 0);
 const NEED = bits(cfg.filters || ["rays", "volume", "osc"]), PLUS = bits(cfg.aplus || ["structure"]);
 const LIVE_SINCE = Math.floor(Date.parse((cfg.liveSince || "2026-11-28") + "T00:00:00Z") / 1000);
 const now = Math.floor(Date.now() / 1000), DAY = 86400, TF = 4 * 3600;
+// master switch (docs/strategy.json): which signal is live since when — the Short follows the live one
+const PERIODS = JSON.parse(readFileSync(join(here, "..", "docs", "strategy.json"), "utf8")).periods.map((p) => ({ rule: p.rule, since: Math.floor(Date.parse(p.since) / 1000) })).sort((a, b) => a.since - b.since);
+const RULE_NOW = PERIODS[PERIODS.length - 1];
+const ruleAt = (t) => { let on = null; for (const p of PERIODS) if (p.since <= t) on = p.rule; return on; };
 
 // universe: kind "coin" (Binance spot, 24/7), "gold" (PAXGUSDT, 200-day, buys only), "stock" (Yahoo, US session 4H, buys only)
 // live: the symbol is in the live alert system (alerts/config.json); the others are scanned with the same rule but are not traded
@@ -44,6 +48,16 @@ async function getJSON(url, headers = {}) {
       return await r.json();
     } catch (e) { if (a === 3) throw e; await sleep(2000); }
   }
+}
+// closed 1H candles (about 83 days), for the Second entry signal (same as alerts/run.mjs)
+async function hourly(sym) {
+  let err;
+  for (const base of ["https://data-api.binance.vision/api/v3/klines", "https://api.binance.com/api/v3/klines"]) try {
+    let all = [], end = "";
+    for (let g = 0; g < 2; g++) { const j = await getJSON(`${base}?symbol=${sym}&interval=1h&limit=1000${end}`); if (!Array.isArray(j) || !j.length) throw new Error("no 1H candles"); all = j.concat(all); end = `&endTime=${j[0][0] - 1}`; if (j.length < 1000) break; }
+    return kl(all).filter((x) => x.t + 3600 <= now);
+  } catch (e) { err = e; }
+  throw err;
 }
 const kl = (j) => j.map((k) => ({ t: Math.floor(k[0] / 1000), o: +k[1], h: +k[2], l: +k[3], c: +k[4], v: +k[5] }));
 async function binance(sym) {
@@ -106,7 +120,7 @@ function smaAt(daily, n, t) {   // N-day average and close of the last daily can
 const CHECKS = ["breakout", "rays", "volume", "osc"];
 const NAMES = { breakout: "Breakout", rays: "Trend lines", volume: "Volume", osc: "Oscillators", structure: "Structure (A+)" };
 
-const out = { generated: new Date().toISOString(), rule: "Donchian 20 breakout + Trend lines + Volume + Oscillators on a closed 4H; 50-day side (gold 200-day, buys only; stocks buys only); A+ = 1D Structure", liveSince: cfg.liveSince, symbols: [], problems: [] };
+const out = { liveRule: RULE_NOW.rule, liveRuleSince: new Date(RULE_NOW.since * 1000).toISOString(), periods: PERIODS, generated: new Date().toISOString(), rule: "Donchian 20 breakout + Trend lines + Volume + Oscillators on a closed 4H; 50-day side (gold 200-day, buys only; stocks buys only); A+ = 1D Structure", liveSince: cfg.liveSince, symbols: [], problems: [] };
 for (const u of U) {
   try {
     const d = u.kind === "stock" ? await stock(u.src) : await binance(u.src);
@@ -155,6 +169,21 @@ for (const u of U) {
       daily: d.daily.slice(-260).map((x) => [x.t, +x.o.toPrecision(8), +x.h.toPrecision(8), +x.l.toPrecision(8), +x.c.toPrecision(8)]),
       candles: d.c.slice(-48).map((x) => [x.t, +x.o.toPrecision(8), +x.h.toPrecision(8), +x.l.toPrecision(8), +x.c.toPrecision(8)]),
     };
+    // the live signals of the master switch: Second entry (and Reverse trades entered while it was on, followed to their end)
+    if (u.kind !== "stock") {
+      try {
+        const h = await hourly(u.src), S2 = F.replaySecond(X, h, { sides: "both" }), RV = F.replayReverse(X, { stopPct: 3, sides: "both" });
+        const nr = (t) => D.netR(t, d.fee), openR = (p) => D.netR({ dir: p.dir, entry: p.entry, stop0: p.stop0, t: p.entryT, exit: d.price, exitT: now }, d.fee);
+        const pos = (p, rule) => p && ruleAt(p.entryT) === rule ? { dir: p.dir, entry: p.entry, entryT: p.entryT, stop: p.stop, target: p.target, r: openR(p), stopDistPct: (p.stop - d.price) / d.price * 100 } : null;
+        const ev = (res, rule) => res.events.filter((e) => e.t + TF > now - DAY && ["signal", "exit", "skipped"].includes(e.type) && ruleAt(e.entryT || e.t + TF) === rule)
+          .map((e) => ({ type: e.type, t: e.t, dir: e.dir, price: e.price, stop: e.stop, level: e.level, r: e.type === "exit" ? (() => { const t = res.trades.find((x) => x.exitT === e.exitT && x.dir === e.dir); return t ? nr(t) : e.r; })() : undefined }));
+        const closed = (res, rule) => res.trades.filter((t) => ruleAt(t.t) === rule).map((t) => ({ dir: t.dir, t: t.t, exitT: t.exitT, entry: t.entry, exit: t.exit, r: nr(t) }));
+        s.second = { setup: S2.setup, pending: S2.pending, position: pos(S2.position, "second"), events: ev(S2, "second"), trades: closed(S2, "second"), price: d.price };
+        s.reverse = { position: pos(RV.position, "reverse"), events: ev(RV, "reverse"), trades: closed(RV, "reverse") };
+        const st = S2.setup, f = (x) => +(+x).toPrecision(6);
+        console.log(`   SECOND ${u.label}: ${s.second.position ? `IN A ${s.second.position.dir > 0 ? "BUY" : "SELL"} entry ${f(s.second.position.entry)} stop ${f(s.second.position.stop)} ${s.second.position.r.toFixed(2)}R` : S2.pending ? `SIGNAL ${S2.pending.dir > 0 ? "BUY" : "SELL"} stop ${f(S2.pending.stop)}` : st ? `setup step ${st.step} ${st.dir > 0 ? "up" : "down"}-breakout entry ${f(st.entry)} · needs ${st.step === 1 ? `price to reach ${f(st.level)} (the breakout's stop)` : `a 1H close ${st.dir > 0 ? "above" : "below"} ${f(st.level)} (dip ${f(st.stop)}, cancel ${f(st.cancel)})`} until ${new Date(st.until * 1000).toISOString().slice(0, 16)}` : "no setup"}${s.second.events.length ? " | 24h: " + s.second.events.map((e) => `${e.type} ${e.dir > 0 ? "buy" : "sell"} ${f(e.price)}${e.r != null ? ` ${e.r.toFixed(2)}R` : ""}`).join(", ") : ""} | closed ${s.second.trades.length}${s.reverse.position ? ` | REVERSE open ${s.reverse.position.dir > 0 ? "buy" : "sell"} ${f(s.reverse.position.entry)} stop ${f(s.reverse.position.stop)} ${s.reverse.position.r.toFixed(2)}R` : ""}${s.reverse.events.length ? " | REVERSE 24h: " + s.reverse.events.map((e) => `${e.type} ${e.r != null ? e.r.toFixed(2) + "R" : ""}`).join(", ") : ""} | reverse closed ${s.reverse.trades.length}`);
+      } catch (e) { out.problems.push(`${u.label}: Second entry: ${e.message}`); console.log(`   SECOND ${u.label}: FAILED ${e.message}`); }
+    }
     out.symbols.push(s);
     const tick = (b) => (b ? "✅" : "❌");
     console.log(`${u.label.padEnd(5)} ${u.kind.padEnd(5)} ${String(+d.price.toPrecision(6)).padStart(10)} ${s.chg24 >= 0 ? "+" : ""}${s.chg24.toFixed(2)}% | ${trendLen}-day ${tr ? (tr.above ? "above" : "below") : "?"} → ${s.watching} | ${s.n}/4 now (${CHECKS.map((c) => tick(last.ok[c]) + NAMES[c]).join(" ")}${s.aplus ? " ⭐A+" : ""}) · day ${s.dayN.join("→")} | next ${side < 0 ? "close below" : "close above"} ${+level.toPrecision(6)} (${s.levelDistPct >= 0 ? "+" : ""}${s.levelDistPct.toFixed(2)}%)${position ? ` | IN A ${position.dir > 0 ? "LONG" : "SHORT"} entry ${+position.entry.toPrecision(6)} stop ${+position.stop.toPrecision(6)} ${position.r >= 0 ? "+" : ""}${position.r.toFixed(2)}R` : ""}${evs.length ? " | 24h: " + evs.map((e) => `${e.type}${e.dir < 0 ? " sell" : " buy"} ${+e.price.toPrecision(6)}${e.r != null ? ` ${e.r >= 0 ? "+" : ""}${e.r.toFixed(2)}R` : ""}`).join(", ") : ""}${s.live ? ` | paper since ${cfg.liveSince}: ${paper.n} trades, ${paper.wins} wins, ${paper.total >= 0 ? "+" : ""}${paper.total.toFixed(2)}R` : ""}`);
