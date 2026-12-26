@@ -6281,8 +6281,10 @@ if (LIVE_MODE) (function liveMode() {
   }
   function tkBand() { const H = tkMoves[TK.sym] || []; if (H.length >= 20) { const a = [...H].sort((x, y) => x - y); return a[Math.floor(a.length / 3)]; } return TK.band; }
   // the guess: more buy than sell orders waiting in the best 5 prices = up, the opposite = down, about equal = middle.
-  // research/guess66.mjs, 8 coins, 26 Dec 2026, 608 rounds: when it said up or down, the price went that way 47 times and the other way 24 times; in the other rounds it stayed in the middle
+  // Middle too when the last 3 rounds all stayed in the middle. research/quiet66.mjs, 8 coins, 1,136 rounds on 26 Dec 2026: right 48% (always "middle": 45%);
+  // it said up or down 309 times: 139 right, 68 the other way, 102 stayed in the middle
   function tkGuess() {
+    const last = (tkMoves[TK.sym] || []).slice(-3), bd = tkBand(); if (last.length === 3 && last.every((x) => x <= bd)) return 0;
     if (TK.book != null) return TK.book > .3 ? 1 : TK.book < -.3 ? -1 : 0;
     const now = Date.now(), o = TK.pts.filter((q) => q[0] <= now - 3000).pop(), m = o ? TK.p / o[1] - 1 : 0, b = tkBand() * .6; return m > b ? 1 : m < -b ? -1 : 0;      // no order book: the last 3 seconds
   }

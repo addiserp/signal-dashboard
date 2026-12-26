@@ -542,7 +542,7 @@
   @keyframes lvgm{0%,100%{transform:translateX(-1.3vh);opacity:1}50%{transform:translateX(1.3vh);opacity:1}}
   .lv-tkt{min-width:0}.lv-tkt small{display:block;font-size:1.4vh;font-weight:700;color:#94a3b8;white-space:nowrap}.lv-tkt b{display:block;font-size:4vh;line-height:1.15;font-weight:900;white-space:nowrap}.u .lv-tkt b{color:#4ade80}.d .lv-tkt b{color:#f87171}
   .lv-tkt i{font-style:normal;font-size:2.6vh;font-weight:800;font-variant-numeric:tabular-nums}
-  .lv-tkr{position:absolute;inset:0;display:grid;place-items:center;font-size:4vh;font-weight:900;color:#fff;transform:translateY(101%)}.lv-tkr.go{animation:lvres 1.7s ease}.lv-tkr.hit{background:#15803d}.lv-tkr.miss{background:#7f1d1d}
+  .lv-tkr{position:absolute;inset:0;display:grid;place-items:center;font-size:3.6vh;white-space:nowrap;font-weight:900;color:#fff;transform:translateY(101%)}.lv-tkr.go{animation:lvres 1.7s ease}.lv-tkr.hit{background:#15803d}.lv-tkr.miss{background:#7f1d1d}
   @keyframes lvres{0%{transform:translateY(101%)}14%,82%{transform:none}100%{transform:translateY(-101%)}}
   .lv-tks{padding:1vh 1.4vh;border-left:1px solid #232a38;display:flex;flex-direction:column;justify-content:space-between;white-space:nowrap;min-width:0;overflow:hidden}
   .lv-tks .s{font-size:1.5vh;color:#cbd5e1}.lv-tks .s b{font-size:3.4vh;color:#fff;margin-inline-end:.8vh;font-variant-numeric:tabular-nums}.lv-tks .n{font-size:1.35vh;color:#94a3b8}.lv-tks .g{font-size:1.45vh;font-weight:800;color:#fde047}
@@ -6281,8 +6281,10 @@ if (LIVE_MODE) (function liveMode() {
   }
   function tkBand() { const H = tkMoves[TK.sym] || []; if (H.length >= 20) { const a = [...H].sort((x, y) => x - y); return a[Math.floor(a.length / 3)]; } return TK.band; }
   // the guess: more buy than sell orders waiting in the best 5 prices = up, the opposite = down, about equal = middle.
-  // research/guess66.mjs, 8 coins, 26 Dec 2026, 608 rounds: when it said up or down, the price went that way 47 times and the other way 24 times; in the other rounds it stayed in the middle
+  // Middle too when the last 3 rounds all stayed in the middle. research/quiet66.mjs, 8 coins, 1,136 rounds on 26 Dec 2026: right 48% (always "middle": 45%);
+  // it said up or down 309 times: 139 right, 68 the other way, 102 stayed in the middle
   function tkGuess() {
+    const last = (tkMoves[TK.sym] || []).slice(-3), bd = tkBand(); if (last.length === 3 && last.every((x) => x <= bd)) return 0;
     if (TK.book != null) return TK.book > .3 ? 1 : TK.book < -.3 ? -1 : 0;
     const now = Date.now(), o = TK.pts.filter((q) => q[0] <= now - 3000).pop(), m = o ? TK.p / o[1] - 1 : 0, b = tkBand() * .6; return m > b ? 1 : m < -b ? -1 : 0;      // no order book: the last 3 seconds
   }
