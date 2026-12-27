@@ -536,6 +536,7 @@
   .lv-tka{position:relative;flex:none;width:12vh;height:12vh}.lv-tka svg{width:100%;height:100%;transform:rotate(-90deg)}.lv-tka circle{fill:none;stroke-width:9;stroke:#232a38}
   .lv-tka #lvBxC{stroke:#4ade80;stroke-linecap:round;stroke-dasharray:264}.d .lv-tka #lvBxC{stroke:#f87171}.lv-tka span{position:absolute;inset:0;display:grid;place-items:center;font-size:4.4vh;font-weight:900;font-variant-numeric:tabular-nums}
   .lv-tkg.d{animation:lvdg .35s linear infinite alternate}@keyframes lvdg{to{background:rgba(220,38,38,.45)}}
+  .lv-tkc .w i{font-style:normal;color:#f59e0b;font-weight:900}
   .lv-tkc .w em{font-style:normal;color:#fde047;font-weight:800;margin-inline-start:2vh}
   .lv-tks .m{font-size:1.45vh;font-weight:700;color:#cbd5e1}.lv-tks .m b{display:inline-block;line-height:2.3vh;font-size:1.65vh;padding:0 .9vh;border-radius:.6vh;margin-inline-start:.4vh;background:#334155;color:#fff}.lv-tks .m b.w{background:#ea580c}.lv-tks .m b.c{background:#0e7490}
   .lv-tkt{min-width:0}.lv-tkt small{display:block;font-size:1.4vh;font-weight:700;color:#94a3b8;white-space:nowrap}.lv-tkt b{display:block;font-size:3.6vh;line-height:1.15;font-weight:900;white-space:nowrap}.u .lv-tkt b{color:#4ade80}.d .lv-tkt b{color:#f87171}
@@ -1019,7 +1020,7 @@
     <div class="card-title">Risk notice and privacy</div>
     <div class="msg"><b>Risk.</b> Addis 4H is an information and education tool. It is not financial advice and it does not place trades. Trading with leverage can lose all your money. Check that trading is allowed where you live.<br><br><b>Privacy.</b> There is no account. Your symbols, account size and settings stay on this device. Prices, charts and market data load from other services (Binance, TradingView, Alternative.me, DefiLlama and GitHub), which can see your internet address like any website does.</div>
   </section>
-  <div class="msg">Addis 4H · version 67 · Charts never lie</div>
+  <div class="msg">Addis 4H · version 68 · Charts never lie</div>
 </div>
 
 <nav class="tabbar" id="tabbar" aria-label="Main menu"></nav>
@@ -5733,7 +5734,7 @@ if (!LIVE_MODE) {
 // &lang=am | &lang=ar | &lang=om    on-screen language: Amharic, Arabic (right to left) or Afaan Oromo; default English
 // &lang=auto                          switch language by the clock (&sched=06:00=ar,09:20=am,12:40=om,16:00=en, times in EAT)
 // &vix=CAPITALCOM:VIX              TradingView symbol for the VIX box under DXY
-// &tick=0                          hides the live price line and the 1-minute box
+// &tick=0                          hides the live price line and the 1-minute BTC box
 // &test=banner                     shows a sample signal banner after 5 s (to check the layout in OBS)
 if (LIVE_MODE) (function liveMode() {
   const P = new URLSearchParams(location.search);
@@ -5829,7 +5830,7 @@ if (LIVE_MODE) (function liveMode() {
       buyUp: "Yoo 4H asii ol cufe biti", sellDn: "Yoo 4H asii gadi cufe gurguri", normRule: "Idilee: qorannoowwan 4 yoo walii galan cabsaa hordofna", earlyN: "Mallattoo haaraa itti aanu eegaa jira",
       optH: "Sadarkaa options · BTC fi ETH", optCall: "Keenyan olii", optPut: "Keenyan gadii", optFlip: "Jijjiirraa gamma", optCalm: "Sochii tasgabbaa'aa", optHot: "Sochii cimaa", optNote: "Tilmaama Deribit irraa · mallattoo miti", optTouch: "⚡ {s} {n} {p} tuqe · {t} EAT", updNow: "amma haaromfame", updMin: "daqiiqaa {n} dura haaromfame", mkOpen: "Gabaan banaa", mkClosed: "Gabaan cufaa · {t} booda banama",
       secRule: "Seensa lammaffaa: cabsaan dhaabbii isaa erga tuqee booda seenna", secReady: "QOPHAA'AA", secBuy: "Yoo 1H asii ol cufe biti", secSell: "Yoo 1H asii gadi cufe gurguri", secStop: "Dhaabbii cabsaa", secUp: "4H asii ol cufuu", secDn: "4H asii gadi cufuu", sec0: "Cabsaa eegaa jira", sec1: "Cabsaan itti fufa · gatiin dhaabbii hanga tuqutti eegna", sec2: "Dhaabbiin tuqame · amma cufiinsa 1H eegna",
-      bxH: "Saanduqa daqiiqaa 1", bxIn: "KEESSA", bxDanger: "BALAA", bxHeld: "✔ DHAABBATE", bxBrk: "✘ CABE", bxS: "har'a dhaabbate", bxB: "Saanduqa {n} · galma: 80%", bxAsk: "Ni dhaabbata moo ni caba? Chaatii irratti barreessi", bxNext: "Daq. 5 itti aanu:", bxCalm: "TASGABBII", bxWild: "JABAA", bxP: "Sa'a 24 keessatti sirrii: {p}", tkF: "Tapha, mallattoo miti", tkL: "Gatii kallattii", tkRe: "Deebi’ee wal qunnamaa jira…",
+      bxH: "daqiiqaa 1", bxIn: "KEESSA", bxDanger: "BALAA", bxHeld: "✔ DHAABBATE", bxBrk: "✘ CABE", bxS: "har'a dhaabbate", bxB: "Saanduqa {n} · galma: 80%", bxAsk: "Ni dhaabbata moo ni caba? Chaatii irratti barreessi", bxNext: "Daq. 5 itti aanu:", bxCalm: "TASGABBII", bxWild: "JABAA", bxP: "Sa'a 24 keessatti sirrii: {p}", tkF: "Tapha, mallattoo miti", tkL: "Gatii kallattii", tkRe: "Deebi’ee wal qunnamaa jira…",
       closeAt: "Cufi", sl3: "Dhaabbii 3%", sellIf: "Yoo 4H asii ol cufe gurguri", buyIf: "Yoo 4H asii gadi cufe biti", waitRev: "EEGAA JIRA", runs: "Cabsaan dhumaa itti fufa · mallattoo haaraa {p} booda", revRule: "Faallaa: cabsaa faallaa isaa fudhanna", bRev: "{s} · 4H · gatii {p} · dhaabbii {st} · cufi {t}", goldWatchR: "Warqee: hordofuu qofa",
       phaseH: "Sadarkaa gabaa · funding · open interest", scoreH: "📒 addis-4H {r} · bu'aa yaalii erga {d} as", anaH: "Xiinxala chaartii", tag: "XIINXALA",
       loading: "Fe'amaa jira…", loadingSym: "{s} fe'amaa jira…", slogan: "Chaartiin hin sobu", sub: "GALMAA'I", subbed: "GALMAA'AME ✓", notif: "🔔 Beeksisni banameera · kallattii haaraa hunda ilaali",
@@ -6060,7 +6061,7 @@ if (LIVE_MODE) (function liveMode() {
     if (bsChart && !bsChart.__live) { bsChart.applyOptions({ layout: { fontSize: 14 } }); bsChart.__live = true; }
     const s = tlSyms[tlActive];
     const c4 = tlData["4h"], last = (tlData["15m"] || c4)[(tlData["15m"] || c4).length - 1];
-    const price = tkFresh() ? TK.p : last.c;
+    const price = cpFresh() ? CP.p : last.c;
     const h1 = tlData["1h"] || [];
     const ago = h1.length > 25 ? h1[h1.length - 25].c : null;
     const chg = ago ? (price - ago) / ago * 100 : null;
@@ -6255,14 +6256,31 @@ if (LIVE_MODE) (function liveMode() {
 
   // ---------- live price, trade by trade, the 1-minute box and the calm or wild meter (a show with an honest score; it never touches the signals) ----------
   // The box: will the price stay this close for 60 seconds? Its size comes from the last 15 and 60 one-minute candles times BX_K, which held about 8 of 10 times:
-  // research/boxlive67.mjs replays the screen second by second (18 to 25 Dec 2026, 56,236 boxes): 80.0% held; BTC 80, ETH 80, ZEC 80, SOL 82, NEAR 78, worst day 76, best 84. Gold and stocks were not tested.
+  // research/boxlive67.mjs replays the screen second by second (18 to 25 Dec 2026, 56,236 boxes): 80.0% held; BTC 80, ETH 80, ZEC 80, SOL 82, NEAR 78, worst day 76, best 84.
   // The meter: the next 5 minutes move more than the usual 5 minutes of the last 24 hours = wild. Right 65-68% on the same coins.
   const TICK_ON = P.get("tick") !== "0", BX_MS = 60e3, BX_K = 1.2, BX_SHOW = 3200; if (!TICK_ON) document.body.classList.add("notick");
   let TK = null, tkWs = [], tkGen = 0, tkRound = null, tkOver = null, tkAt = 0, tkView = null, tkFail = 0, tkPoll = 0, tkBar = null, tkBits = [];
-  const tkFresh = () => !!TK && TK.p > 0 && TK.sym === (tlSyms[tlActive] || {}).sym && Date.now() - TK.at < 6000;
-  const tkHold = () => TICK_ON && Date.now() < nextAt + 70e3 && (!!tkRound || (!!tkOver && Date.now() - tkOver.end < BX_SHOW));      // the next symbol waits until the box is finished
+  // the box always follows BTC, whatever the big chart shows. CP is a second, smaller feed for the symbol on the chart (header price and last candle)
+  const BX_SYM = { name: "BTCUSDT", market: "spot", sym: "BTCUSDT" }, tkFresh = () => !!TK && TK.p > 0 && Date.now() - TK.at < 6000;
+  let CP = null, cpWs = null, cpGen = 0, cpPoll = 0, cpFail = 0;
+  const cpKey = (s) => s.market + s.sym, cpSame = (s) => s.sym === BX_SYM.sym && s.market !== "futures", cpFresh = () => !!CP && CP.p > 0 && CP.k === cpKey(tlSyms[tlActive] || {}) && Date.now() - CP.at < 6000;
+  function cpOpen(s, old) {
+    const gen = ++cpGen, y = s.sym.toLowerCase(); if (cpWs) { try { cpWs.onclose = null; cpWs.close(); } catch (e) { /* already closed */ } } cpWs = null; CP = { k: cpKey(s), sym: s.sym, p: old ? old.p : 0, at: old ? old.at : 0, open: Date.now(), msg: 0, dead: false }; tkBar = old ? tkBar : null; if (cpSame(s)) return;
+    try { cpWs = new WebSocket(s.market === "futures" ? `wss://fstream.binance.com/market/stream?streams=${y}@aggTrade` : `${cpFail % 2 ? "wss://stream.binance.com:9443" : "wss://data-stream.binance.vision"}/stream?streams=${y}@aggTrade`); cpWs.onmessage = (m) => { if (gen !== cpGen) return; const j = JSON.parse(m.data), d = j.data || j; if (+d.p > 0) { CP.p = +d.p; CP.at = CP.msg = Date.now(); cpFail = 0; } }; cpWs.onclose = () => { if (gen === cpGen) CP.dead = true; }; } catch (e) { CP.dead = true; }
+  }
+  async function cpRest(s, now) {      // no trade for 4 seconds: ask for the price
+    if (now - cpPoll < 2000) return; cpPoll = now; const gen = cpGen;
+    try { const r = await fetch((s.market === "futures" ? "https://fapi.binance.com/fapi/v1/ticker/price?symbol=" : "https://data-api.binance.vision/api/v3/ticker/price?symbol=") + s.sym, { cache: "no-store" }), j = await r.json(); if (gen === cpGen && +j.price > 0) { CP.p = +j.price; CP.at = Date.now(); } } catch (e) { /* try again */ }
+  }
+  function cpTick(now) {
+    const s = tlSyms[tlActive]; if (!s) return; if (!CP || CP.k !== cpKey(s)) { cpFail = 0; cpOpen(s); }
+    if (cpSame(s)) { CP.p = TK.p; CP.at = TK.at; } else { if (CP.dead && now - CP.open > (cpFail ? 30e3 : 3000) || now - Math.max(CP.msg, CP.open) > 120e3) { cpFail++; cpOpen(s, CP); } if (now - Math.max(CP.msg, CP.open) > 4000) cpRest(s, now); }
+    if (!cpFresh() || now - (cpTick.p || 0) <= 200) return; cpTick.p = now; const el = $("lvPrice"), t = tkFmt(CP.p, 0, CP.k);
+    if (CP.k !== cpTick.k) { cpTick.k = CP.k; cpTick.v = CP.p; } if (CP.p !== cpTick.v) { el.className = "lv-price " + (CP.p > cpTick.v ? "fu" : "fd"); clearTimeout(cpTick.f); cpTick.f = setTimeout(() => { el.className = "lv-price"; }, 600); cpTick.v = CP.p; } if (el.textContent !== t) el.textContent = t;
+    try { tkCandle(); } catch (e) { /* the chart is being rebuilt */ }
+  }
   const tkDay = () => new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10), bxNew = () => ({ d: tkDay(), n: 0, h: 0, o: [] });
-  let bxScore = load("tvdash.bxScore", null); if (!bxScore || bxScore.d !== tkDay()) bxScore = bxNew();
+  let bxScore = load("tvdash.bxBtc", null); if (!bxScore || bxScore.d !== tkDay()) bxScore = bxNew();
   function tkOpen(s, old) {      // one feed at a time: the symbol on screen. old: the same symbol, connected again
     const gen = ++tkGen, y = s.sym.toLowerCase(), fut = s.market === "futures"; tkWs.forEach((w) => { try { w.onclose = null; w.close(); } catch (e) { /* already closed */ } }); tkWs = [];
     TK = { sym: s.sym, s, p: 0, at: 0, open: Date.now(), pts: [], book: false, v: null, vAt: 0, mAt: 0, wild: null };
@@ -6294,7 +6312,7 @@ if (LIVE_MODE) (function liveMode() {
   function bxStart() { const b = TK.v * BX_K, now = Date.now(); tkRound = { sym: TK.sym, t: now, p: TK.p, b, hi: TK.p * (1 + b), lo: TK.p * (1 - b) }; tkOver = null; bxCard(); }
   function bxEnd(held) {
     const R = tkRound; tkRound = null; if (!R) return; R.end = Date.now(); R.held = held; tkOver = R;
-    if (!R.gap) { if (bxScore.d !== tkDay()) bxScore = bxNew(); bxScore.n++; bxScore.h += held ? 1 : 0; bxScore.o = bxScore.o.concat(held ? 1 : 0).slice(-12); save("tvdash.bxScore", bxScore); }      // boxes with a broken feed are shown but not counted
+    if (!R.gap) { if (bxScore.d !== tkDay()) bxScore = bxNew(); bxScore.n++; bxScore.h += held ? 1 : 0; bxScore.o = bxScore.o.concat(held ? 1 : 0).slice(-12); save("tvdash.bxBtc", bxScore); }      // boxes with a broken feed are shown but not counted
     R.burst = true; const el = $("lvTkR"); el.textContent = T(held ? "bxHeld" : "bxBrk"); el.className = "lv-tkr"; void el.offsetWidth; el.className = "lv-tkr go " + (held ? "hit" : "miss"); bxShow(); bxCard();
   }
   const bxNear = (R) => Math.abs(TK.p / R.p - 1) / R.b;
@@ -6304,10 +6322,10 @@ if (LIVE_MODE) (function liveMode() {
   }
   function bxShow() { const z = bxScore; $("lvTkS").innerHTML = `<b>${z.n ? Math.round(100 * z.h / z.n) + "%" : "–"}</b>${T("bxS")}`; $("lvTkB").textContent = T("bxB", { n: z.n }); $("lvTkO").innerHTML = z.o.map((x) => `<i class="${x ? "h" : ""}"></i>`).join(""); }
   function tkCandle() {      // the last candle on the chart follows the price between two loads
-    if (!TICK_ON || !tkFresh() || !tlData || !bsCandles || !bsLastKey) return; const [i, tf] = bsLastKey.split("|"), sec = { "5m": 300, "15m": 900, "30m": 1800, "1h": 3600, "4h": 14400, "1d": 86400 }[tf], a = tlData[tf]; if (+i !== tlActive || !sec || !a || !a.length) return;
+    if (!TICK_ON || !cpFresh() || !tlData || !bsCandles || !bsLastKey) return; const [i, tf] = bsLastKey.split("|"), sec = { "5m": 300, "15m": 900, "30m": 1800, "1h": 3600, "4h": 14400, "1d": 86400 }[tf], a = tlData[tf]; if (+i !== tlActive || !sec || !a || !a.length) return;
     const l = a[a.length - 1], t = Math.floor(Date.now() / 1000 / sec) * sec, k = tf + t; if (t < l.t || t > l.t + sec) return;
-    if (!tkBar || tkBar.k !== k) tkBar = { k, o: TK.p, h: TK.p, l: TK.p }; tkBar.h = Math.max(tkBar.h, TK.p); tkBar.l = Math.min(tkBar.l, TK.p); const same = l.t === t;
-    bsCandles.update({ time: t, open: same ? l.o : tkBar.o, high: same ? Math.max(l.h, tkBar.h) : tkBar.h, low: same ? Math.min(l.l, tkBar.l) : tkBar.l, close: TK.p });
+    if (!tkBar || tkBar.k !== k) tkBar = { k, o: CP.p, h: CP.p, l: CP.p }; tkBar.h = Math.max(tkBar.h, CP.p); tkBar.l = Math.min(tkBar.l, CP.p); const same = l.t === t;
+    bsCandles.update({ time: t, open: same ? l.o : tkBar.o, high: same ? Math.max(l.h, tkBar.h) : tkBar.h, low: same ? Math.min(l.l, tkBar.l) : tkBar.l, close: CP.p });
   }
   function tkDraw(now) {
     const c = $("lvTkC"), W = c.clientWidth, H = c.clientHeight; if (!W || !H) return; if (c.width !== W || c.height !== H) { c.width = W; c.height = H; } const x = c.getContext("2d"); x.clearRect(0, 0, W, H);
@@ -6327,21 +6345,21 @@ if (LIVE_MODE) (function liveMode() {
     const pu = (now % 1000) / 1000; x.fillStyle = lc; x.globalAlpha = .5 * (1 - pu); x.beginPath(); x.arc(nx, Y(V.p), H * (.03 + .1 * pu), 0, 7); x.fill(); x.globalAlpha = 1; x.beginPath(); x.arc(nx, Y(V.p), H * .036, 0, 7); x.fill();
     x.font = `800 ${Math.round(fs * 1.7)}px system-ui,sans-serif`; const tx = tkFmt(TK.p), tw = x.measureText(tx).width, left = nx - H * .08 - tw > 4; x.textAlign = left ? "right" : "left"; x.textBaseline = "bottom"; x.lineWidth = 5; x.strokeStyle = "#0d121b"; const ty = Math.min(H - 4, Math.max(H * .36, Y(V.p) - H * .05)), px = left ? nx - H * .07 : nx + H * .07; x.strokeText(tx, px, ty); x.fillStyle = "#fff"; x.fillText(tx, px, ty);
   }
-  const tkDec = {}; function tkFmt(p, edge) { const d = edge ? tkDec[TK.sym] || 0 : tkDec[TK.sym] = Math.min(6, Math.max(tkDec[TK.sym] || 0, (String(p).split(".")[1] || "").length)); return p.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d }); }
+  const tkDec = {}; function tkFmt(p, edge, key = "box") { const d = edge ? tkDec[key] || 0 : tkDec[key] = Math.min(6, Math.max(tkDec[key] || 0, (String(p).split(".")[1] || "").length)); return p.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d }); }
   function tkLoop() {
-    requestAnimationFrame(tkLoop); const now = Date.now(); if (now - tkAt < 32) return; tkAt = now; const s = tlSyms[tlActive]; if (!s) return;
-    if (!TK || TK.sym !== s.sym) { tkFail = 0; tkOpen(s); }
+    requestAnimationFrame(tkLoop); const now = Date.now(); if (now - tkAt < 32) return; tkAt = now; const s = BX_SYM;
+    if (!TK) tkOpen(s);
     else if (now - Math.max(TK.at, TK.open) > 40e3 || (TK.dead && now - TK.open > (tkFail ? 30e3 : 3000))) { tkFail++; tkOpen(s, TK); }      // connect again (Binance also closes every feed after 24 hours)
     const quiet = now - Math.max(TK.at, TK.open) > 4000; if (quiet || TK.dead || (tkFail && !TK.book)) tkRest();
     const ok = tkFresh(); if (ok && TK.book) tkFail = 0; bxLoad(now);
     if (tkRound && !ok) { tkRound = null; bxCard(); }      // no price: the box is cancelled, not counted
     if (tkRound && now - tkRound.t >= BX_MS) bxEnd(true);
-    const last = list.length < 2 && !reqQueue.length && !req; if (!tkRound && ok && TK.v && now - TK.since > 1500 && (!tkOver || now - tkOver.end > BX_SHOW) && (last || now < nextAt - 1500)) bxStart();
-    bxCard(); const w = `${ok ? T("tkL") : `<b>${T("tkRe")}</b>`} · ${s.name.replace(/USDT$/, "")}<em>${T("bxAsk")}</em>`; if (w !== tkLoop.w) $("lvTkW").innerHTML = tkLoop.w = w;
-    if (ok && now - (tkLoop.p || 0) > 200) { tkLoop.p = now; const el = $("lvPrice"), t = tkFmt(TK.p); if (TK.p !== tkLoop.v) { el.className = "lv-price " + (TK.p > tkLoop.v ? "fu" : "fd"); clearTimeout(tkLoop.f); tkLoop.f = setTimeout(() => { el.className = "lv-price"; }, 600); tkLoop.v = TK.p; } if (el.textContent !== t) el.textContent = t; try { tkCandle(); } catch (e) { /* the chart is being rebuilt */ } }
+    if (!tkRound && ok && TK.v && now - TK.since > 1500 && (!tkOver || now - tkOver.end > BX_SHOW)) bxStart();
+    bxCard(); const w = `${ok ? T("tkL") : `<b>${T("tkRe")}</b>`} · <i>BTC</i><em>${T("bxAsk")}</em>`; if (w !== tkLoop.w) $("lvTkW").innerHTML = tkLoop.w = w;
+    cpTick(now);
     try { tkDraw(now); } catch (e) { /* next frame */ }
   }
-  if (TICK_ON) { $("lvTkH").textContent = T("bxH"); $("lvTkF").textContent = T("tkF"); bxCard(); bxShow(); bxMeter(); requestAnimationFrame(tkLoop); }
+  if (TICK_ON) { $("lvTkH").textContent = "BTC · " + T("bxH"); $("lvTkF").textContent = T("tkF"); bxCard(); bxShow(); bxMeter(); requestAnimationFrame(tkLoop); }
 
   // every 5 minutes: check the whole rotation for new signals
   async function scanAll() {
@@ -6502,8 +6520,7 @@ if (LIVE_MODE) (function liveMode() {
     const tfLeft = Math.max(0, Math.round((tfAt - Date.now()) / 1000));
     $("lvNext").textContent = (tfIdx < TFS.length - 1 ? T("nextTf", { tf: tfName(TFS[tfIdx + 1]), t: mmss(tfLeft) }) : "") + (req ? T(reqQueue.length ? "nextReq" : "rotation", { t: mmss(left) }) : list.length > 1 ? T("nextSym", { s: nx.name, t: mmss(left) }) : "") + (LANG_AUTO && SCHED.length > 1 ? " · " + T("nextLang", { l: LNAME[SCHED[(schedAt() + 1) % SCHED.length].lang], t: SCHED[(schedAt() + 1) % SCHED.length].hm }) : "");
     $("lvBar").style.width = (100 - left / (ROT_MIN * 60) * 100).toFixed(1) + "%";
-    if (left === 0 && req && !tkHold()) endReq();
-    else if (left === 0 && tkHold()) { /* finish the box first */ }
+    if (left === 0 && req) endReq();
     else if (left === 0 && reqQueue.length) startReq(reqQueue.shift());
     else if (list.length > 1 && left === 0) go((pos + 1) % list.length);
     if (Date.now() - lastScan > 5 * 60e3) scanAll();
