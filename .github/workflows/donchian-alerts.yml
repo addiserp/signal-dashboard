@@ -1,0 +1,74 @@
+name: Donchian 4H alerts
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"     # backup only — GitHub often runs this hours late; cron-job.org (see alerts/README.md) does the real 15-min trigger. every 15 minutes (4H candles close at 00, 04, 08, 12, 16, 20 UTC = 03, 07, 11, 15, 19, 23 Addis Ababa)
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "test = send the current status now · auto = normal check (used by cron-job.org)"
+        type: choice
+        options: [auto, test, summary]
+        default: auto
+
+permissions:
+  contents: write      # saves docs/paper-ledger.json when a paper trade closes
+
+concurrency:
+  group: donchian-alerts
+  cancel-in-progress: false
+
+jobs:
+  alert:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      # remembers which alerts were already sent, so each one arrives only once
+      - uses: actions/cache/restore@v4
+        with:
+          path: .alert-state
+          key: alert-state-${{ github.run_id }}
+          restore-keys: alert-state-
+
+      - name: Check signals and send Telegram alerts
+        env:
+          # repository secrets (recommended); repository variables with the same names also work
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN || vars.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID || vars.TELEGRAM_CHAT_ID }}
+          MODE: ${{ github.event.inputs.mode || 'auto' }}
+        run: node alerts/run.mjs
+
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: .alert-state
+          key: alert-state-${{ github.run_id }}
+
+      - name: Save the paper results in the repository
+        if: always()
+        run: |
+          git add docs/paper-ledger*.json 2>/dev/null || exit 0
+          git diff --cached --quiet && exit 0
+          git config user.name "alerts-bot" && git config user.email "alerts-bot@users.noreply.github.com"
+          git commit -qm "paper: ledger $(date -u +%F' '%H:%M)"
+          for i in 1 2 3 4 5; do git pull -q --rebase origin main && git push -q origin HEAD:main && exit 0; sleep $((i * 3)); done
+          echo "::warning title=Paper ledger::could not push; the next run tries again"
+
+  # GitHub's own hourly schedule runs hours late, so the first check of each hour also starts the paper test (its own workflow; it can't stop the alerts)
+  paper:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      actions: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [ "$(date -u +%-M)" -lt 15 ] || [ "${{ github.event.inputs.mode }}" = "test" ] || exit 0
+          gh api -X POST "repos/${{ github.repository }}/actions/workflows/paper-test.yml/dispatches" -f ref=main || echo "::warning title=Paper test::could not start; next try in an hour"

@@ -1,0 +1,38 @@
+name: 4H scan
+# Daily scan for the "4H Scan" Short: scores the last day of closed 4H candles of the major coins, gold and US stocks with the
+# addis-4H Signals rule and reviews the past 24 h of signals. Saves scan.json to the "scan" branch (see shorts/README.md).
+on:
+  workflow_dispatch:
+    inputs:
+      coins:
+        description: "coins (Binance spot, USDT pairs)"
+        default: "BTC,ETH,SOL,BNB,XRP,DOGE,ADA,AVAX,LINK,ZEC"
+      stocks:
+        description: "US stocks / ETFs (Yahoo); none = crypto only (weekends)"
+        default: "QQQ,SPY,NVDA,TSLA,AAPL,MSFT,META,MSTR"
+      gold:
+        description: "1 = include gold (PAXGUSDT), 0 = not (weekends)"
+        default: "1"
+permissions:
+  contents: write
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Scan
+        env:
+          SCAN_COINS: ${{ github.event.inputs.coins }}
+          SCAN_STOCKS: ${{ github.event.inputs.stocks }}
+          SCAN_GOLD: ${{ github.event.inputs.gold }}
+        run: node shorts/scan.mjs
+      - name: Save scan.json to the "scan" branch
+        run: |
+          mkdir -p /tmp/out && cp scan/scan.json /tmp/out/
+          git config user.name "scan-bot" && git config user.email "scan-bot@users.noreply.github.com"
+          git checkout --orphan scan-tmp && git rm -rq --cached . && rm -rf ./*
+          cp /tmp/out/scan.json . && git add scan.json && git commit -qm "4H scan $(date -u +%F' '%H:%M)" && git push -fq origin HEAD:refs/heads/scan
