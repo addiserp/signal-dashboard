@@ -400,7 +400,7 @@
   .lv-reqbox .m{font-size:1.7vh;color:#94a3b8;margin-top:1vh}
   .lv-reqbox .m.err{color:#f87171}.lv-reqbox .m.ok{color:#4ade80}
   .lv-nfa{margin-left:auto;font-weight:900;font-size:1.8vh;letter-spacing:.04em;color:#fde047;border:.25vh solid #f59e0b;background:rgba(245,158,11,.12);padding:.6vh 1.1vh;border-radius:.8vh;white-space:nowrap}
-  body.lang-om .lv-gchip .gk,body.lang-om .lv-gchip .g7{display:none}.lv-right{margin-left:.8vh;text-align:right;font-variant-numeric:tabular-nums}
+  body.lang-om .lv-gchip .gk,body.lang-om .lv-gchip .g7{display:none}.lv-right{min-width:18.6vh;margin-left:.8vh;text-align:right;font-variant-numeric:tabular-nums}
   #lvClock{font-size:2.4vh;font-weight:800}
   #lvNext{color:#8a93a6;font-size:1.4vh}
   .lv-bar{position:absolute;left:0;bottom:0;height:.35vh;background:#2563eb;width:0}
@@ -538,7 +538,7 @@
   .lv-tkg.d{animation:lvdg .35s linear infinite alternate}@keyframes lvdg{to{background:rgba(220,38,38,.45)}}
   .lv-tkc .w em{font-style:normal;color:#fde047;font-weight:800;margin-inline-start:2vh}
   .lv-tks .m{font-size:1.45vh;font-weight:700;color:#cbd5e1}.lv-tks .m b{font-size:1.75vh;padding:.1vh .9vh;border-radius:.6vh;margin-inline-start:.4vh;background:#334155;color:#fff}.lv-tks .m b.w{background:#ea580c}.lv-tks .m b.c{background:#0e7490}
-  .lv-tkt{min-width:0}.lv-tkt small{display:block;font-size:1.4vh;font-weight:700;color:#94a3b8;white-space:nowrap}.lv-tkt b{display:block;font-size:4vh;line-height:1.15;font-weight:900;white-space:nowrap}.u .lv-tkt b{color:#4ade80}.d .lv-tkt b{color:#f87171}
+  .lv-tkt{min-width:0}.lv-tkt small{display:block;font-size:1.4vh;font-weight:700;color:#94a3b8;white-space:nowrap}.lv-tkt b{display:block;font-size:3.6vh;line-height:1.15;font-weight:900;white-space:nowrap}.u .lv-tkt b{color:#4ade80}.d .lv-tkt b{color:#f87171}
   .lv-tkt i{font-style:normal;font-size:2.6vh;font-weight:800;font-variant-numeric:tabular-nums}
   .lv-tkr{position:absolute;inset:0;display:grid;place-items:center;font-size:3.6vh;white-space:nowrap;font-weight:900;color:#fff;transform:translateY(101%)}.lv-tkr.go{animation:lvres 3s ease}.lv-tkr.hit{background:#15803d}.lv-tkr.miss{background:#7f1d1d}
   @keyframes lvres{0%{transform:translateY(101%)}8%,90%{transform:none}100%{transform:translateY(-101%)}}
@@ -5754,7 +5754,7 @@ if (LIVE_MODE) (function liveMode() {
       buyUp: "Buy if 4H closes above", sellDn: "Sell if 4H closes below", normRule: "Normal: we follow the breakout when 4 checks agree", earlyN: "Waiting for the next new signal",
       optH: "Options levels · BTC and ETH", optCall: "Call wall", optPut: "Put wall", optFlip: "Gamma flip", optCalm: "Calmer moves", optHot: "Stronger moves", optNote: "Estimate from Deribit options · not a signal", optTouch: "⚡ {s} touched the {n} {p} · {t} EAT", updNow: "updated just now", updMin: "updated {n} min ago", mkOpen: "Market open", mkClosed: "Market closed · opens in {t}",
       secRule: "Second entry: we enter after the breakout has lost its stop", secReady: "GET READY", secBuy: "Buy if 1H closes above", secSell: "Sell if 1H closes below", secStop: "Stop of the breakout", secUp: "4H close above", secDn: "4H close below", sec0: "Waiting for a breakout", sec1: "Breakout runs · we wait until price takes its stop", sec2: "The stop was taken · now we wait for the 1H close",
-      bxH: "1-minute box", bxIn: "INSIDE", bxDanger: "DANGER", bxHeld: "✔ HELD", bxBrk: "✘ BROKEN", bxS: "held today", bxB: "{n} boxes · aim: 80%", bxAsk: "HOLD or BREAK? Type it in the chat", bxNext: "Next 5 min:", bxCalm: "CALM", bxWild: "WILD", bxP: "Meter right in 24h: {p}", tkF: "A game, not a signal", tkL: "Live price line", tkRe: "Reconnecting…",
+      bxH: "1-minute box", bxIn: "INSIDE", bxDanger: "DANGER", bxHeld: "✔ HELD", bxBrk: "✘ BROKEN", bxS: "held today", bxB: "Boxes: {n} · aim: 80%", bxAsk: "HOLD or BREAK? Type it in the chat", bxNext: "Next 5 min:", bxCalm: "CALM", bxWild: "WILD", bxP: "Meter right in 24h: {p}", tkF: "A game, not a signal", tkL: "Live price line", tkRe: "Reconnecting…",
       closeAt: "Close at", sl3: "Stop loss 3%", sellIf: "Sell if 4H closes above", buyIf: "Buy if 4H closes below", waitRev: "WAITING", runs: "Last breakout still runs · new signals after {p}", revRule: "Reverse: we take the other side of the breakout", bRev: "{s} · 4H · price {p} · stop loss {st} · close at {t}", goldWatchR: "Gold: watch only",
       phaseH: "Market phase · funding · open interest", scoreH: "📒 addis-4H {r} · paper results since {d}", anaH: "Chart analysis", tag: "ANALYSIS",
       loading: "Loading…", loadingSym: "Loading {s}…", slogan: "Charts never lie", sub: "SUBSCRIBE", subbed: "SUBSCRIBED ✓", notif: "🔔 Notifications on · see every new live",
@@ -6255,7 +6255,7 @@ if (LIVE_MODE) (function liveMode() {
 
   // ---------- live price, trade by trade, the 1-minute box and the calm or wild meter (a show with an honest score; it never touches the signals) ----------
   // The box: will the price stay this close for 60 seconds? Its size comes from the last 15 and 60 one-minute candles times BX_K, which held about 8 of 10 times:
-  // research/box67.mjs, 60 days to 27 Dec 2026, checked on the last 30: BTC 83.8%, ETH 82.2%, SOL 81.6%, ZEC 79.8%, NEAR 77.9%. Gold and stocks were not tested.
+  // research/boxlive67.mjs replays the screen second by second (18 to 25 Dec 2026, 56,236 boxes): 80.0% held; BTC 80, ETH 80, ZEC 80, SOL 82, NEAR 78, worst day 76, best 84. Gold and stocks were not tested.
   // The meter: the next 5 minutes move more than the usual 5 minutes of the last 24 hours = wild. Right 65-68% on the same coins.
   const TICK_ON = P.get("tick") !== "0", BX_MS = 60e3, BX_K = 1.2, BX_SHOW = 3200; if (!TICK_ON) document.body.classList.add("notick");
   let TK = null, tkWs = [], tkGen = 0, tkRound = null, tkOver = null, tkAt = 0, tkView = null, tkFail = 0, tkPoll = 0, tkBar = null, tkBits = [];
