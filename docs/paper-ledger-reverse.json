@@ -2,8 +2,33 @@
  "system": "addis-4H Reverse",
  "since": "2026-12-25",
  "note": "Paper trades of the live rule, after fees and funding, in R (1R = the amount risked). Written by alerts/run.mjs when a trade closes; past trades are never changed.",
- "closed": 0,
- "wins": 0,
- "totalR": 0,
- "trades": []
+ "closed": 2,
+ "wins": 2,
+ "totalR": 1.14,
+ "trades": [
+  {
+   "sym": "ETHUSDT",
+   "sys": "reverse3",
+   "dir": -1,
+   "t": 1798200000,
+   "exitT": 1798416000,
+   "entry": 1610.18,
+   "stop0": 1658.4854,
+   "exit": 1556.06,
+   "net": 1.0609318212870642,
+   "size": 1
+  },
+  {
+   "sym": "Gold (XAU)",
+   "sys": "reverse3",
+   "dir": 1,
+   "t": 1798416000,
+   "exitT": 1798416000,
+   "entry": 3597.33,
+   "stop0": 3489.4101,
+   "exit": 3609.655,
+   "net": 0.07914796992955221,
+   "size": 1
+  }
+ ]
 }
