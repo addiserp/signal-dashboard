@@ -2,9 +2,9 @@
  "system": "addis-4H Reverse",
  "since": "2026-12-25",
  "note": "Paper trades of the live rule, after fees and funding, in R (1R = the amount risked). Written by alerts/run.mjs when a trade closes; past trades are never changed.",
- "closed": 3,
+ "closed": 4,
  "wins": 3,
- "totalR": 1.25,
+ "totalR": 0.21,
  "trades": [
   {
    "sym": "ETHUSDT",
@@ -40,6 +40,18 @@
    "stop0": 3461.6293,
    "exit": 3583.876,
    "net": 0.10677384418372148,
+   "size": 1
+  },
+  {
+   "sym": "ZECUSDT",
+   "sys": "reverse3",
+   "dir": -1,
+   "t": 1798560000,
+   "exitT": 1798560000,
+   "entry": 849.7,
+   "stop0": 875.191,
+   "exit": 875.191,
+   "net": -1.0355,
    "size": 1
   }
  ]
