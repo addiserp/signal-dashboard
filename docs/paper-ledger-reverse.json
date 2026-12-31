@@ -2,9 +2,9 @@
  "system": "addis-4H Reverse",
  "since": "2026-12-25",
  "note": "Paper trades of the live rule, after fees and funding, in R (1R = the amount risked). Written by alerts/run.mjs when a trade closes; past trades are never changed.",
- "closed": 6,
- "wins": 5,
- "totalR": 1.16,
+ "closed": 8,
+ "wins": 7,
+ "totalR": 3.43,
  "trades": [
   {
    "sym": "ETHUSDT",
@@ -76,6 +76,30 @@
    "stop0": 3439.6297,
    "exit": 3563.9,
    "net": 0.11475281607590732,
+   "size": 1
+  },
+  {
+   "sym": "BTCUSDT",
+   "sys": "reverse3",
+   "dir": -1,
+   "t": 1798689600,
+   "exitT": 1798732800,
+   "entry": 51128.11,
+   "stop0": 52661.9533,
+   "exit": 49411.672999999995,
+   "net": 1.0796027772198142,
+   "size": 1
+  },
+  {
+   "sym": "ETHUSDT",
+   "sys": "reverse3",
+   "dir": -1,
+   "t": 1798689600,
+   "exitT": 1798732800,
+   "entry": 1645.06,
+   "stop0": 1694.4118,
+   "exit": 1584.461,
+   "net": 1.1885124250787158,
    "size": 1
   }
  ]
