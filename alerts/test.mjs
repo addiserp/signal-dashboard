@@ -77,7 +77,8 @@ const say = (m) => process.argv[2] === "-v" && m && console.log(m[1] + "\n");
   const { createRequire } = await import("node:module"), F = createRequire(import.meta.url)("./dfilters.js"), { path, group } = await import("./test-path.mjs"), T = Math.floor(Date.now() / 1000), got = { signal: [], stop: [], exit: [], open: [], sweep: [], first: [] };
   for (let seed = 1; seed < 1400 && (got.signal.length < 3 || got.exit.length < 2 || got.stop.length < 2 || !got.open.length || !got.sweep.length); seed++) {
     const h = path(seed * 7919, T), cl = (a, s) => a.filter((x) => x.t + s <= T), c = cl(group(h, 14400), 14400).slice(-999), R = F.replaySecond(F.context({ "4h": c, "1d": cl(group(h, 86400), 86400) }, "4h"), cl(h, 3600).slice(-1999)), from = c[c.length - 1].t;
-    for (const e of R.events) if (e.t >= from - (e.type === "signal" ? 40 * 3600 : 0) && got[e.type]) got[e.type].push(seed * 7919); if (R.position) got.open.push(seed * 7919); if (R.setup) got[R.setup.step === 2 ? "sweep" : "first"].push(seed * 7919); }
+    for (const e of R.events) if (e.t >= from - (e.type === "signal" ? 40 * 3600 : 0) && got[e.type] && (e.type !== "stop" || R.position)) got[e.type].push(seed * 7919);      // a stop move of a trade that has ended since is rightly not told
+    if (R.position) got.open.push(seed * 7919); if (R.setup) got[R.setup.step === 2 ? "sweep" : "first"].push(seed * 7919); }
   const S0 = JSON.stringify(per(["normal", DAY0], ["second", "2026-11-29T00:00:00Z"])), clean = (m) => !/undefined|NaN|\$\{|null/.test(m[1]);
   console.log("     (paths found: " + Object.entries(got).map(([k, v]) => `${k} ${v.length}`).join(", ") + ")");
   const go = (seed, env = {}, d = box()) => ({ d, ...run(d, { ...env, CONFIG_PATCH: env.CONFIG_PATCH || S0, SEEDPATH: String(seed) }) });
