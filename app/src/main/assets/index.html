@@ -733,10 +733,11 @@
   <div class="hm-h">My symbols <small id="hmNext"></small></div>
   <div class="hm-list" id="hmList"></div>
   <section class="tv-card" id="ptCard">
-    <div class="card-title">Paper test <small>Three signals on seven markets</small></div>
+    <div class="card-title">Paper test <small>Four signals on seven markets</small></div>
     <div id="ptBox"><div class="msg">Loading…</div></div>
-    <details class="in"><summary>2-year test of each market</summary><div style="overflow-x:auto"><table class="tt"><thead><tr><th>Market</th><th>Second entry</th><th>Normal</th><th>Reverse</th></tr></thead><tbody id="ptTest"></tbody></table></div>
-      <div class="msg">Account change over 2 years with 1% risk per trade after fees, and the number of trades. Outside crypto, only Normal on gold made a clear profit. Results with few trades say little.</div></details>
+    <details class="in"><summary>2-year test of each market</summary><div style="overflow-x:auto"><table class="tt"><thead><tr><th>Market</th><th>Second entry</th><th>Normal</th><th>Reverse</th><th>Sweep</th></tr></thead><tbody id="ptTest"></tbody></table></div>
+      <div class="msg">Account change over 2 years with 1% risk per trade after fees, and the number of trades. Outside crypto, only gold made a clear profit, with Normal and Sweep. Results with few trades say little.</div></details>
+    <details class="in"><summary>What is Sweep?</summary><div class="msg">Paper only, since 1 Jan 2027. It can't be switched on and sends no alerts.<br><br>A 4H candle goes past yesterday's high or low and closes back inside. If price then closes past the last swing point the other way within 12 candles, it enters in that direction, only when the daily average agrees. Stop: the end of the sweep. Target: 2 times the risk. BTC and EUR/USD both ways, the other markets buys only.<br><br>In the 2-year test it gained on gold, ZEC and a little on BTC, and lost on the other four markets. It is here to be watched, not followed.</div></details>
     <details class="in"><summary>Telegram record since 28 Nov</summary><div class="msg" id="hmSince"></div><div id="hmPaper"><div class="msg">Loading…</div></div></details>
   </section>
   <div class="msg">Paper results replay the rules on real prices, after fees and funding. They are not real trades, and past results don't promise future ones. Not financial advice.</div>
@@ -1020,7 +1021,7 @@
     <div class="card-title">Risk notice and privacy</div>
     <div class="msg"><b>Risk.</b> Addis 4H is an information and education tool. It is not financial advice and it does not place trades. Trading with leverage can lose all your money. Check that trading is allowed where you live.<br><br><b>Privacy.</b> There is no account. Your symbols, account size and settings stay on this device. Prices, charts and market data load from other services (Binance, TradingView, Alternative.me, DefiLlama and GitHub), which can see your internet address like any website does.</div>
   </section>
-  <div class="msg">Addis 4H · version 68 · Charts never lie</div>
+  <div class="msg">Addis 4H · version 69 · Charts never lie</div>
 </div>
 
 <nav class="tabbar" id="tabbar" aria-label="Main menu"></nav>
@@ -2754,10 +2755,11 @@ function swApply() {
   try { dcRender(); } catch (e) { /* chart not loaded yet */ }
 }
 function rsi14(c) { let g = 0, l = 0; for (let i = 1; i < c.length; i++) { const x = c[i].c - c[i - 1].c, u = Math.max(0, x), d = Math.max(0, -x); if (i <= 14) { g += u / 14; l += d / 14; } else { g = (g * 13 + u) / 14; l = (l * 13 + d) / 14; } } return l ? 100 - 100 / (1 + g / l) : 100; }
-// ==== paper test: the three signals on seven markets, worked out every hour on GitHub (paper/markets.mjs), because a browser can't load stock prices ====
+// ==== paper test: the four signals on seven markets, worked out every hour on GitHub (paper/markets.mjs), because a browser can't load stock prices ====
 const PT_URL = "https://raw.githubusercontent.com/addiserp/signal-dashboard/paper-data/paper-test.json";
 const PT_MK = [["BTC", "BTC"], ["ZEC", "ZEC"], ["QQQ", "QQQ"], ["SPY", "S&amp;P 500"], ["GOLD", "Gold"], ["OIL", "Oil"], ["EURUSD", "EUR/USD"]];
-const PT_2Y = { BTC: [[23, 37], [25.2, 65], [5, 155]], ZEC: [[14.2, 32], [67.9, 31], [0.4, 161]], QQQ: [[0.6, 7], [0.1, 8], [-6.1, 43]], SPY: [[-0.5, 12], [-4.3, 10], [-2.5, 49]], GOLD: [[-3.5, 25], [28.8, 44], [-18.4, 157]], OIL: [[0.3, 17], [2.9, 22], [-15.8, 114]], EURUSD: [[0.9, 30], [-2.6, 57], [-1, 116]] };      // second, normal, reverse: [account %, trades], paper/markets.mjs MODE=backtest, 26 Dec 2024 to 26 Dec 2026
+const PT_RULES = [...A4_RULES, "sweep"], PT_NAME = { ...A4_NAME, sweep: "Sweep" };      // the sweep is paper only: it is not one of the master switch signals
+const PT_2Y = { BTC: [[23, 37], [25.2, 65], [5, 155], [1.1, 32]], ZEC: [[14.2, 32], [67.9, 31], [0.4, 161], [2.6, 12]], QQQ: [[0.6, 7], [0.1, 8], [-6.1, 43], [-10.8, 18]], SPY: [[-0.5, 12], [-4.3, 10], [-2.5, 49], [-9.2, 18]], GOLD: [[-3.5, 25], [28.8, 44], [-18.4, 157], [10.9, 22]], OIL: [[0.3, 17], [2.9, 22], [-15.8, 114], [-1.1, 12]], EURUSD: [[0.9, 30], [-2.6, 57], [-1, 116], [-6, 24]] };      // second, normal, reverse, sweep (to 1 Jan 2027): [account %, trades], paper/markets.mjs MODE=backtest, 26 Dec 2024 to 26 Dec 2026
 const ptOk = (j) => j && j.markets && Array.isArray(j.trades) ? j : null, ptR = (x) => (x >= 0 ? "+" : "") + x.toFixed(2) + "R";
 let ptData = ptOk(load("tvdash.paper", null)), ptErr = "";
 async function ptLoad() {
@@ -2771,10 +2773,10 @@ function ptRender() {
   $("ptTest").innerHTML = PT_MK.map((m) => `<tr><td><b>${m[1]}</b></td>${PT_2Y[m[0]].map((q) => `<td>${pc(q[0])} <small class="neutral">${q[1]}</small></td>`).join("")}</tr>`).join("");
   if (!J) { $("ptBox").innerHTML = `<div class="msg${ptErr ? " err" : ""}">${ptErr ? "Couldn't load the paper test. It tries again in 10 minutes." : "Loading…"}</div>`; return; }
   const cell = (m, k) => { const t = J.trades.filter((x) => x.m === m && x.rule === k), o = J.markets[m] && J.markets[m].open[k]; return `<td>${t.length ? hmR(t.reduce((a, x) => a + x.net, 0)) + ` <small class="neutral">${t.length}</small>` : o ? "" : "–"}${o ? `${t.length ? "<br>" : ""}<small>${o.dir > 0 ? "Buy" : "Sell"} open ${ptR(o.r)}</small>` : ""}</td>`; };
-  const sum = A4_RULES.map((k) => { const t = J.trades.filter((x) => x.rule === k); return `<td>${t.length ? hmR(t.reduce((a, x) => a + x.net, 0)) + ` <small class="neutral">${t.length}</small>` : "–"}</td>`; }).join("");
+  const sum = PT_RULES.map((k) => { const t = J.trades.filter((x) => x.rule === k); return `<td>${t.length ? hmR(t.reduce((a, x) => a + x.net, 0)) + ` <small class="neutral">${t.length}</small>` : "–"}</td>`; }).join("");
   const old = Date.now() / 1000 - J.updated > 4 * 3600, at = new Date(J.updated * 1000).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
-  $("ptBox").innerHTML = `<div style="overflow-x:auto"><table class="tt"><thead><tr><th>Market</th>${A4_RULES.map((k) => `<th>${A4_NAME[k]}</th>`).join("")}</tr></thead><tbody>${PT_MK.map((m) => `<tr><td><b>${m[1]}</b></td>${A4_RULES.map((k) => cell(m[0], k)).join("")}</tr>`).join("")}<tr><td><b>Total</b></td>${sum}</tr></tbody></table></div>
-    <div class="msg">Since 26 Dec, after fees, whether a signal is on or off. The small number counts closed trades.${J.trades.length < 30 ? " Too few so far to judge a signal." : ""} QQQ, S&amp;P 500, oil and EUR/USD send no Telegram alerts. Gold alerts are watch only.<br><span class="${old ? "dn" : "neutral"}">Updated ${at}${old ? ". This is late, so open trades may have changed" : ""}.</span></div>`;
+  $("ptBox").innerHTML = `<div style="overflow-x:auto"><table class="tt"><thead><tr><th>Market</th>${PT_RULES.map((k) => `<th>${PT_NAME[k]}</th>`).join("")}</tr></thead><tbody>${PT_MK.map((m) => `<tr><td><b>${m[1]}</b></td>${PT_RULES.map((k) => cell(m[0], k)).join("")}</tr>`).join("")}<tr><td><b>Total</b></td>${sum}</tr></tbody></table></div>
+    <div class="msg">Since 26 Dec (Sweep since 1 Jan), after fees, whether a signal is on or off. The small number counts closed trades.${J.trades.length < 30 ? " Too few so far to judge a signal." : ""} QQQ, S&amp;P 500, oil and EUR/USD send no Telegram alerts. Gold alerts are watch only.<br><span class="${old ? "dn" : "neutral"}">Updated ${at}${old ? ". This is late, so open trades may have changed" : ""}.</span></div>`;
 }
 function swRender() {
   const on = a4Rule(), own = !!a4Own(), M = a4Master(), tg = M[M.length - 1], el = document.getElementById("swCard"), $ = (id) => document.getElementById(id);
