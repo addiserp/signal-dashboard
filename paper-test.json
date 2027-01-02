@@ -1,0 +1,24 @@
+{
+ "start": 1798308000,
+ "updated": 1798923657,
+ "note": "Paper test of four signals after fees, in R (1R = the amount risked). Closed trades are never changed. Written by paper/markets.mjs.",
+ "markets": {
+  "BTC": {"name":"Bitcoin","price":47198.61,"at":1798923600,"open":{"second":null,"normal":{"dir":-1,"t":1798848000,"entry":47381.01,"stop":49115.51,"r":0.04},"reverse":{"dir":1,"t":1798848000,"entry":47381.01,"stop":45959.58,"target":49115.51,"r":-0.17},"sweep":null},"last":{"second":[-0.73,2.82,-0.46,2.02],"normal":[-0.96,3.72,-0.52,1.89,-0.51],"reverse":[1.64,0.68,-1.05,0.84,1.08],"sweep":[-1.11,1.9,1.91,-1.04,-1.05]},"rsi":37},
+  "ZEC": {"name":"Zcash","price":929.4,"at":1798923600,"open":{"second":null,"normal":null,"reverse":null,"sweep":null},"last":{"second":[-0.31,-0.24,0.04],"normal":[-1.02,-1.02,-0.91,-1.02,3.16],"reverse":[1.94,-1.03,-1.04,2.7,-1.03],"sweep":[-1.02]},"rsi":44},
+  "QQQ": {"name":"QQQ (Nasdaq 100)","price":662.52,"at":1798752600,"open":{"second":null,"normal":null,"reverse":{"dir":1,"t":1798734600,"entry":659.26,"stop":639.4822,"target":669.5303,"r":0.11},"sweep":null},"last":{"second":[0.39,-0.54,-0.06,0.11,-0.44],"normal":[0.54,-0.69,-1.31,4.12,-0.37],"reverse":[0.92,-1.04,0.7,0.7,-1.1],"sweep":[-1.12,1.76,-1.11,-1.07,-1.27]},"rsi":44},
+  "SPY": {"name":"S&P 500 (SPY)","price":723.41,"at":1798752600,"open":{"second":null,"normal":null,"reverse":{"dir":1,"t":1798734600,"entry":721.01,"stop":699.3797,"target":728.076,"r":0.06},"sweep":null},"last":{"second":[0.67,0.4,-0.44,-0.41,0.68],"normal":[-1,1.2,-0.77,0.61,-1.12],"reverse":[0.38,0.42,-1.06,-1.09,-0.42],"sweep":[-1.22,-1.1,-1.25,-1.9,-1.52]},"rsi":43},
+  "GOLD": {"name":"Gold","price":3533.67,"at":1798923600,"open":{"second":null,"normal":null,"reverse":null,"sweep":null},"last":{"second":[-0.06,-0.76,-0.09],"normal":[],"reverse":[0.43,-0.09,0.08,0.11,0.12],"sweep":[]},"rsi":40},
+  "OIL": {"name":"Oil (WTI)","price":80.64,"at":1798754400,"open":{"second":null,"normal":null,"reverse":null,"sweep":null},"last":{"second":[2.12,1.09,-0.85,-0.76,-0.04],"normal":[1.86,-1.03,-0.48,-0.13,-0.86],"reverse":[0.88,0.62,-1.03,-1.04,-1.05],"sweep":[-1.07,1.95,-1.04,1.91,-1.04]},"rsi":56},
+  "EURUSD": {"name":"EUR/USD","price":1.054407,"at":1798844400,"open":{"second":null,"normal":{"dir":-1,"t":1798531200,"entry":1.066553,"stop":1.061233,"r":1.94},"reverse":{"dir":1,"t":1798531200,"entry":1.066553,"stop":1.034556,"target":1.061233,"r":-0.4},"sweep":null},"last":{"second":[-1.03,-1.05,1.08,0.46,0.54],"normal":[-0.53,-0.54,-0.12,-0.52,-0.02],"reverse":[0.14,-0.24,0.12,0.16,-0.02],"sweep":[-1.05,-1.2,1.87,-1.1,1.8]},"rsi":27}
+ },
+ "trades": [
+  {"m":"GOLD","rule":"reverse","dir":1,"t":1798416000,"exitT":1798416000,"entry":3597.33,"stop0":3489.41,"exit":3609.655,"net":0.08},
+  {"m":"GOLD","rule":"reverse","dir":1,"t":1798430400,"exitT":1798430400,"entry":3568.69,"stop0":3461.629,"exit":3583.876,"net":0.108},
+  {"m":"ZEC","rule":"reverse","dir":-1,"t":1798560000,"exitT":1798560000,"entry":849.7,"stop0":875.191,"exit":875.191,"net":-1.034},
+  {"m":"OIL","rule":"reverse","dir":1,"t":1798473600,"exitT":1798617600,"entry":79.52,"stop0":77.1344,"exit":77.1344,"net":-1.05},
+  {"m":"BTC","rule":"reverse","dir":1,"t":1798444800,"exitT":1798660800,"entry":48008.23,"stop0":46567.98,"exit":49299.99,"net":0.838},
+  {"m":"GOLD","rule":"reverse","dir":1,"t":1798560000,"exitT":1798718400,"entry":3546.01,"stop0":3439.63,"exit":3563.9,"net":0.116},
+  {"m":"BTC","rule":"reverse","dir":-1,"t":1798689600,"exitT":1798732800,"entry":51128.11,"stop0":52661.95,"exit":49411.67,"net":1.081},
+  {"m":"ZEC","rule":"normal","dir":1,"t":1798560000,"exitT":1798848000,"entry":849.7,"stop0":809.35,"exit":978.9,"net":3.158}
+ ]
+}
