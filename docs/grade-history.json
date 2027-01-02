@@ -149,5 +149,6 @@
 {"date":"2026-12-28","score":38,"exact":37.99,"raw":37.99,"letter":"D","bottom":83,"price":49024,"unknown":0,"parts":{"trend":10,"flows":48,"macro":53,"momentum":17,"events":100,"deriv":66,"cycle":100}},
 {"date":"2026-12-29","score":38,"exact":38.2,"raw":38.2,"letter":"D","bottom":84,"price":48075,"unknown":0,"parts":{"trend":10,"flows":52,"macro":50,"momentum":14,"events":100,"deriv":67,"cycle":100}},
 {"date":"2026-12-30","score":36,"exact":36.45,"raw":36.45,"letter":"D","bottom":84,"price":50000,"unknown":0,"parts":{"trend":10,"flows":56,"macro":25,"momentum":30,"events":100,"deriv":68,"cycle":100}},
-{"date":"2026-12-31","score":35,"exact":35.41,"raw":35.41,"letter":"D","bottom":73,"price":49383,"unknown":0,"parts":{"trend":10,"flows":57,"macro":19,"momentum":29,"events":100,"deriv":60,"cycle":85}}
+{"date":"2026-12-31","score":35,"exact":35.41,"raw":35.41,"letter":"D","bottom":73,"price":49383,"unknown":0,"parts":{"trend":10,"flows":57,"macro":19,"momentum":29,"events":100,"deriv":60,"cycle":85}},
+{"date":"2027-01-01","score":32,"exact":32.17,"raw":32.17,"letter":"D","bottom":79,"price":47381,"unknown":0,"parts":{"trend":10,"flows":53,"macro":20,"momentum":13,"events":100,"deriv":73,"cycle":85}}
 ]
